@@ -273,7 +273,36 @@ local function checkWindowOptions(Monolith, target)
     assert(destroyed:RequestClose() and destroyed.Scope.closed)
 end
 
+local function checkAdditionalManagers(Monolith, target)
+    local window = Monolith.CreateWindow(target, {
+        ThemePreset = "Midnight",
+        Localization = { Dictionaries = { en = { heading = "Display", label = "Enabled {name}" }, es = { heading = "Pantalla", label = "Activar {name}" } } },
+    })
+    local tab = window:CreateTab({ Title = "Display", TitleKey = "heading" })
+    local section = tab:Section({ Title = "Options" })
+    local toggle = section:Toggle({ Title = "Enabled", TitleKey = "label", TranslationParams = { name = "UI" }, Id = "translated" })
+    assert(toggle.Root.Name == "Enabled UI")
+    assert(window:SetLanguage("es") and tab.Title == "Pantalla" and toggle.Root.Name == "Activar UI")
+    assert(window:SetLanguage("unknown") and tab.Title == "Display")
+    assert(window:GetTheme().Accent == Color3.fromHex("83A8F6"))
+    assert(window:UseTheme("OLED") and window:GetTheme().Window == Color3.new())
+    assert(not window:UseTheme("missing"))
+    local key = section:Keybind({ Title = "Shortcut", Id = "shortcut", Default = "Ctrl + K", Mode = "Hold" })
+    local extra = window.Keybinds:Register({ Id = "other", Key = "Ctrl + K", Callback = function() end })
+    local bindings = window.Keybinds:List()
+    assert(#bindings == 2 and bindings[1].Conflict and bindings[2].Conflict)
+    assert(key:SetValue("Shift + K") and not window.Keybinds:List()[1].Conflict)
+    extra:Destroy()
+    assert(#window.Keybinds:List() == 1)
+    key:Destroy()
+    assert(#window.Keybinds:List() == 0)
+    window:Destroy()
+    assert(next(window.Localization.Bindings) == nil)
+end
+
 return function(target)
+    checkAdditionalManagers(require(storage.Monolith), target)
+    checkAdditionalManagers(require(storage.MonolithBundle), target)
     checkWindowOptions(require(storage.Monolith), target)
     checkWindowOptions(require(storage.MonolithBundle), target)
     checkManagers(require(storage.Monolith), target)

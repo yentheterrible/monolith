@@ -10,6 +10,8 @@ local Palette = require(script.Parent.Palette)
 local Mobile = require(script.Parent.Mobile)
 local Branding = require(script.Parent.Branding)
 local Theme = require(script.Parent.Theme)
+local Keybinds = require(script.Parent.Keybinds)
+local Localization = require(script.Parent.Localization)
 local Profiles = require(script.Parent.Profiles)
 local Scope = require(script.Parent.Scope)
 local UI = require(script.Parent.UI)
@@ -32,7 +34,12 @@ end
 
 function Window.new(parent, options)
     options = options or {}
-    local theme = Theme.new(options.Theme, C.Accent)
+    local colors = options.Theme
+    if options.ThemePreset then
+        colors = assert(Theme.Resolve(options.ThemePreset, colors))
+    end
+    local theme = Theme.new(colors, C.Accent)
+    local localization = Localization.new(options.Localization)
     local material = Material.new(options.Material, theme.Colors)
     local mobileSettings = Mobile.Validate(options.MobileLauncher)
     local closeBehavior = options.CloseBehavior or (if options.OnClose then "Callback" else "Destroy")
@@ -92,6 +99,7 @@ function Window.new(parent, options)
         FocusBase = options.DisplayOrder or 20,
         Material = material,
         Theme = theme,
+        Localization = localization,
         CloseBehavior = closeBehavior,
         OnClose = options.OnClose,
         Icons = options.Icons or Icons.new(),
@@ -383,10 +391,22 @@ function Window.new(parent, options)
         window:Focus()
     end
     window.Notifications = Notifications.new(window)
+    window.Keybinds = Keybinds.new(window)
     window.CommandPalette = Palette.new(window)
     window.MobileLauncher = Mobile.new(window, surface, mobileSettings)
     window.MobileLauncher:Refresh()
     return window
+end
+
+function Window:Translate(key, fallback, parameters)
+    return self.Localization:Translate(key, fallback, parameters)
+end
+
+function Window:SetLanguage(language)
+    if self.Scope.closed or self.Destroying then
+        return false, "Window is destroyed"
+    end
+    return self.Localization:SetLanguage(language)
 end
 
 function Window:GetTheme()
@@ -411,6 +431,18 @@ function Window:SetTheme(colors, reset)
     end
     self.Theme:Refresh(changed)
     return true
+end
+
+function Window:GetThemePresets()
+    return Theme.Presets()
+end
+
+function Window:UseTheme(name, overrides)
+    local colors, reason = Theme.Resolve(name, overrides)
+    if not colors then
+        return false, reason
+    end
+    return self:SetTheme(colors, true)
 end
 
 function Window:ResetTheme()
@@ -490,6 +522,9 @@ function Window:Focus()
         table.remove(group, index)
         table.insert(group, self)
         previous:_closePopup()
+        if previous.Keybinds then
+            previous.Keybinds:Cancel()
+        end
     end
     if self.Scope.closed or self.Destroying then
         return false
@@ -530,6 +565,9 @@ function Window:AcquireModal(close)
         return nil, "Window is destroyed"
     end
     self.Modal = close
+    if self.Keybinds then
+        self.Keybinds:Cancel()
+    end
     return function()
         if self.Modal == close then
             self.Modal = nil
@@ -604,6 +642,9 @@ function Window:SetVisible(visible)
             return false
         end
     else
+        if self.Keybinds then
+            self.Keybinds:Cancel()
+        end
         self:_setDrawer(false)
         self:_closeModal()
         self:_closePopup()
@@ -678,6 +719,9 @@ function Window:_setDrawer(open)
 end
 
 function Window:_show(tab)
+    if self.Keybinds then
+        self.Keybinds:Cancel()
+    end
     self:_closePopup()
     if self.Scope.closed then
         return
@@ -814,6 +858,21 @@ function Window:_createTab(options, parent)
     local owner = if parent then parent.Scope else self.Scope
     owner:Own(tab.Scope)
     self.Navigation:Add(tab, parent, options)
+    if options.TitleKey then
+        local function translate()
+            local title = self:Translate(options.TitleKey, options.Title, options.TranslationParams)
+            tab.Title = title
+            label.Text = title
+            button.Name = title
+            tab.Page.Name = title
+            if self.Active == tab then
+                self.Title.Text = title
+            end
+            self.Navigation:Refresh()
+        end
+        self.Localization:Bind(tab.Scope, translate)
+        translate()
+    end
     return tab
 end
 
@@ -968,6 +1027,21 @@ local function addSection(owner, parent, tab, options, order)
         section.Root:Destroy()
     end)
     owner:Own(section.Scope)
+    if options.TitleKey or options.DescriptionKey then
+        local header = composition.Root:FindFirstChild("Header")
+        local title = header and header:FindFirstChild("Title", true)
+        local description = header and header:FindFirstChild("Description", true)
+        local function translate()
+            if title then
+                title.Text = tab.Window:Translate(options.TitleKey, options.Title, options.TranslationParams)
+            end
+            if description then
+                description.Text = tab.Window:Translate(options.DescriptionKey, options.Description, options.TranslationParams)
+            end
+        end
+        tab.Window.Localization:Bind(scope, translate)
+        translate()
+    end
     return section
 end
 

@@ -6,12 +6,15 @@ local registerStandard = require(script.Parent.StandardControls)
 local Scope = require(script.Parent.Scope)
 local UI = require(script.Parent.UI)
 local Value = require(script.Parent.Value)
+local Keybinds = require(script.Parent.Keybinds)
 local C = UI.Color
 local Controls = {}
 
 local function row(section, options, widgets, scope, handle)
     local props = table.clone(options)
     props.Icons = section.Window.Icons
+    props.Title = section.Window:Translate(options.TitleKey, options.Title, options.TranslationParams)
+    props.Description = section.Window:Translate(options.DescriptionKey, options.Description, options.TranslationParams)
     props.Controls = widgets
     props.LayoutOrder = section:NextOrder()
     local ok, composition = pcall(Components.Row, section.Body, props)
@@ -119,6 +122,17 @@ local function row(section, options, widgets, scope, handle)
         scope:Give(function()
             table.clear(original)
         end)
+        if options.TitleKey or options.DescriptionKey then
+            section.Window.Localization:Bind(scope, function()
+                if options.TitleKey then
+                    handle:SetTitle(section.Window:Translate(options.TitleKey, options.Title, options.TranslationParams))
+                end
+                if options.DescriptionKey then
+                    handle:SetDescription(section.Window:Translate(options.DescriptionKey, options.Description, options.TranslationParams))
+                end
+            end)
+        end
+        handle.SearchDescription = props.Description
         if options.Disabled then
             handle:SetDisabled(true)
         end
@@ -444,66 +458,25 @@ function Controls.Input(section, options)
     return handle
 end
 
-local modifiers = {
-    { "Ctrl", Enum.KeyCode.LeftControl, Enum.KeyCode.RightControl },
-    { "Alt", Enum.KeyCode.LeftAlt, Enum.KeyCode.RightAlt },
-    { "Shift", Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift },
-}
-
-local function keyName(value)
-    if typeof(value) == "EnumItem" and value.EnumType == Enum.KeyCode then
-        value = value.Name
-    end
-    if type(value) ~= "string" or value == "Unknown" then
-        return nil
-    end
-    local parts = value:split(" + ")
-    local base = table.remove(parts)
-    local ok, key = pcall(function()
-        return Enum.KeyCode[base]
-    end)
-    if not ok or not key or base == "Unknown" then
-        return nil
-    end
-    local ordered = {}
-    for _, item in ipairs(modifiers) do
-        if key == item[2] or key == item[3] then
-            return nil
-        end
-        local index = table.find(parts, item[1])
-        if index then
-            table.insert(ordered, item[1])
-            table.remove(parts, index)
-        end
-    end
-    if #parts > 0 then
-        return nil
-    end
-    table.insert(ordered, base)
-    return table.concat(ordered, " + ")
-end
-
-local function inputChord(input)
-    if not keyName(input.KeyCode) then
-        return nil
-    end
-    local chord = {}
-    for _, item in ipairs(modifiers) do
-        if Input:IsKeyDown(item[2]) or Input:IsKeyDown(item[3]) then
-            table.insert(chord, item[1])
-        end
-    end
-    table.insert(chord, input.KeyCode.Name)
-    return table.concat(chord, " + ")
-end
-
 function Controls.Keybind(section, options)
-    local handle = make(section, options, "K", keyName)
-    local recording = false
-    local control
+    local mode = options.Mode or "Press"
+    assert(mode == "Press" or mode == "Hold" or mode == "Toggle", "Invalid keybind mode")
+    local handle = make(section, options, "K", Keybinds.Normalize)
+    local manager = section.Window.Keybinds
+    local control, entry
     control = UI.Button(handle.Scope, nil, "", function()
-        recording = not recording
-        control.Text = if recording then "Press a key" else handle:GetValue()
+        if manager.Recording and manager.Recording.Entry == entry then
+            manager:CancelCapture()
+        elseif manager:Capture(entry, function(key)
+            if not handle.Scope.closed then
+                if key then
+                    handle:SetValue(key)
+                end
+                control.Text = handle:GetValue()
+            end
+        end) then
+            control.Text = "Press a key"
+        end
     end, 104, 28)
     control.FontFace = UI.Medium
     control.TextSize = 14
@@ -512,36 +485,35 @@ function Controls.Keybind(section, options)
     handle.Paint = function(value)
         control.Text = value
     end
-    handle.Scope:Connect(Input.InputBegan, function(input, consumed)
-        if
-            handle.Disabled
-            or not handle.Root.Visible
-            or not section.Window.Root.Visible
-            or not section.Window.PageVisible(section)
-            or Input:GetFocusedTextBox()
-        then
-            return
+    handle.Close = function()
+        if manager.Recording and manager.Recording.Entry == entry then
+            manager:CancelCapture()
         end
-        local chord = inputChord(input)
-        if recording then
-            if not chord then
-                return
-            end
-            recording = false
-            if input.KeyCode == Enum.KeyCode.Escape then
-                handle.Paint(handle:GetValue())
-            else
-                handle:SetValue(chord)
-                handle.Paint(handle:GetValue())
-            end
-        elseif not consumed and chord == handle:GetValue() and options.OnPressed then
-            local ok, reason = pcall(options.OnPressed)
-            if not ok then
-                warn("[Monolith] Keybind: " .. tostring(reason))
+        if entry and entry.Mode == "Hold" and entry.Active then
+            entry.Active = false
+            entry.HeldChord = nil
+            if options.OnPressed then
+                local ok, reason = pcall(options.OnPressed, false)
+                if not ok then
+                    warn("[Monolith] Keybind: " .. tostring(reason))
+                end
             end
         end
-    end)
+    end
     handle.Root = row(section, options, { control }, handle.Scope, handle)
+    entry = manager:Register({
+        Title = options.Title,
+        Id = options.Id,
+        GetChord = function()
+            return handle:GetValue()
+        end,
+        Mode = mode,
+        Available = function()
+            return not handle.Scope.closed and not handle.Disabled and handle.Root.Visible
+                and (options.Global == true or section.Window.PageVisible(section))
+        end,
+        Callback = options.OnPressed or function() end,
+    }, handle.Scope)
     handle.Paint(handle:GetValue())
     return handle
 end

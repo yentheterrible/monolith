@@ -15,4 +15,6 @@ If the formatter reports differences, run StyLua on `src examples tests`, then r
 
 Before tagging a release, verify actual desktop and touch input, including close/minimize/maximize/restore, launch-icon modes and drag behavior, compact traffic-light controls, icon delivery, keyboard focus, color changes and popup cleanup. Offline captures and emulator fixtures do not prove real-device compatibility.
 
-The initial public release also needs a project license, version and changelog. Advanced controls, comprehensive theme presets/foreground customization, centralized keybindings, localization and full accessibility support remain unfinished. Do not label this branch a completed v1.0 release until those requirements are either completed or explicitly deferred.
+The initial public release also needs a project license, version and changelog. Advanced controls, comprehensive theme presets/foreground customization, full accessibility support, full light-theme coverage and additional advanced controls remain unfinished. Do not label this branch a completed v1.0 release until those requirements are either completed or explicitly deferred.
+
+Centralized keybind dispatch (Press/Hold/Toggle), conflict reporting, opt-in live translations and five dark-oriented theme presets are implemented in source. Their native fixtures have not been executed yet.
