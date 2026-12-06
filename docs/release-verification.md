@@ -20,3 +20,5 @@ The initial public release also needs a project license, version and changelog. 
 Centralized keybind dispatch (Press/Hold/Toggle), conflict reporting, opt-in live translations and five dark-oriented theme presets are implemented in source. Their native fixtures have not been executed yet.
 
 Advanced controls now include progress, badges, paged searchable selection, multi-selection, a two-to-six-stop gradient editor, line/bar charts and modal dialogs. The source and bundled fixtures cover value validation, profile round-trips, popup/modal cleanup and destruction. Native execution remains pending.
+
+Data display controls include paged list boxes, searchable/sortable tables, expandable trees, a text-only code viewer, asset-ID image gallery, animated loading indicator and empty states. The gallery does not guarantee Roblox asset availability, and the viewer does not execute code. Native tests are pending.

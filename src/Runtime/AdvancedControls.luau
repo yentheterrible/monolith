@@ -1,5 +1,4 @@
 local UI = require(script.Parent.UI)
-local Scope = require(script.Parent.Scope)
 local C = UI.Color
 
 local function finite(value)
@@ -391,7 +390,12 @@ return function(Controls, row, make)
                 local stops = {}
                 for index = 1, #draft.Stops do
                     local field = fields[index]
-                    table.insert(stops, { Position = tonumber(field.Position.Text), Color = field.Color.Text, Transparency = tonumber(field.Transparency.Text) })
+                    local transparency = tonumber(field.Transparency.Text)
+                    if transparency == nil then
+                        status.Text = "Transparency must be a number (0–1)."
+                        return false
+                    end
+                    table.insert(stops, { Position = tonumber(field.Position.Text), Color = field.Color.Text, Transparency = transparency })
                 end
                 local candidate = gradientValue({ Rotation = tonumber(rotation.Text), Stops = stops })
                 if candidate then
