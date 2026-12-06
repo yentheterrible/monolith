@@ -552,7 +552,8 @@ return function(Controls, row, make)
                 low, high = math.min(low, 0), math.max(high, 0)
             end
             local span = math.max(high - low, 0.000001)
-            local w = math.max(16, if plot.AbsoluteSize.X > 16 then plot.AbsoluteSize.X - 16 else width - 16)
+            local scale = drawing.AbsoluteSize.Y / height
+            local w = if scale > 0 and drawing.AbsoluteSize.X > 0 then math.max(16, drawing.AbsoluteSize.X / scale) else width - 16
             local accent = section.Window.Theme.Colors.Accent
             local function y(number)
                 return height - 4 - (number - low) / span * (height - 8)

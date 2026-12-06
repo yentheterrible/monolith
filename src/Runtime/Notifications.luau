@@ -91,7 +91,7 @@ function Notifications:_mount(item)
     local title = UI.Label(panel, item.Title, 26, 10, 234, 22, 15)
     title.FontFace = UI.Medium
     title.TextTruncate = Enum.TextTruncate.AtEnd
-    local description = UI.Label(panel, item.Description, 26, 34, 272, 32, 13, C.Muted)
+    local description = UI.Label(panel, item.Description, 26, 34, 238, 32, 13, C.Muted)
     description.TextWrapped = true
     description.TextYAlignment = Enum.TextYAlignment.Top
     local close = UI.Button(scope, panel, "×", function()

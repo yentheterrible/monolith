@@ -241,7 +241,8 @@ function Window.new(parent, options)
     end
     local history = UI.Frame(root, WIDTH - 82, 15, 62, 28, C.Surface, 14)
     history.Position = UDim2.new(1, -82, 0, 15)
-    UI.Frame(history, 30, 7, 1, 14, C.Edge).BackgroundTransparency = 0.68
+    local historyDivider = UI.Frame(history, 30, 7, 1, 14, C.Edge)
+    historyDivider.BackgroundTransparency = 0.68
     window.Back = chrome(history, "Back", 0, -1, function()
         window:MoveHistory(-1)
     end)
@@ -269,8 +270,10 @@ function Window.new(parent, options)
     drag.Name = "WindowDragArea"
     drag.Size = UDim2.new(1, -CONTENT_X - 90, 0, 56)
     local actionsWidth = #actionsOptions * 34
+    local titlebarActions
     if actionsWidth > 0 then
         local actions = UI.Frame(root, 0, 13, actionsWidth, 32)
+        titlebarActions = actions
         actions.Position = UDim2.new(1, -92 - actionsWidth, 0, 13)
         for index, action in ipairs(actionsOptions) do
             local button = UI.Button(scope, actions, action.Icon and "" or action.Title, function()
@@ -331,7 +334,17 @@ function Window.new(parent, options)
         window.ContentX = content
         local titleX = if compact then 62 else content + 14
         window.Title.Position = UDim2.fromOffset(titleX, 10)
-        window.Title.Size = UDim2.new(1, -titleX - 101 - actionsWidth, 0, 39)
+        window.Title.Size = UDim2.new(1, -titleX - (if compact then 113 else 101) - actionsWidth, 0, 39)
+        history.Size = if compact then UDim2.fromOffset(88, 44) else UDim2.fromOffset(62, 28)
+        history.Position = if compact then UDim2.new(1, -100, 0, 6) else UDim2.new(1, -82, 0, 15)
+        historyDivider.Position = if compact then UDim2.fromOffset(43, 12) else UDim2.fromOffset(30, 7)
+        window.Back.Size = if compact then UDim2.fromOffset(44, 44) else UDim2.fromOffset(30, 30)
+        window.Forward.Size = window.Back.Size
+        window.Back.Position = UDim2.fromOffset(0, if compact then 0 else -1)
+        window.Forward.Position = UDim2.fromOffset(if compact then 44 else 32, if compact then 0 else -1)
+        if titlebarActions then
+            titlebarActions.Position = UDim2.new(1, -(if compact then 108 else 92) - actionsWidth, 0, 13)
+        end
         drag.Position = UDim2.fromOffset(if compact then 52 else content, 0)
         drag.Size = UDim2.new(1, -(if compact then 52 else content) - 90 - actionsWidth, 0, 56)
         rule.Position = UDim2.fromOffset(content, 57)
