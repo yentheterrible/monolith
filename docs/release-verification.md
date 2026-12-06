@@ -13,6 +13,6 @@ powershell -NoProfile -ExecutionPolicy RemoteSigned -File tools/check-native.ps1
 
 If the formatter reports differences, run StyLua on `src examples tests`, then rebuild with `node tools/bundle.mjs` and repeat the checks. The check script covers formatting, lint, Luau compilation, source/bundle runtime assertions, standard components, performance fixtures, native renderer captures and LSP. Review the generated screenshots in `.dev-tools/checks/`.
 
-Before tagging a release, verify actual desktop and touch input, including close/minimize/maximize/restore, launch-icon modes and drag behavior, icon delivery, keyboard focus, color changes and popup cleanup. Offline captures and emulator fixtures do not prove real-device compatibility.
+Before tagging a release, verify actual desktop and touch input, including close/minimize/maximize/restore, launch-icon modes and drag behavior, compact traffic-light controls, icon delivery, keyboard focus, color changes and popup cleanup. Offline captures and emulator fixtures do not prove real-device compatibility.
 
 The initial public release also needs a project license, version and changelog. Advanced controls, comprehensive theme presets/foreground customization, centralized keybindings, localization and full accessibility support remain unfinished. Do not label this branch a completed v1.0 release until those requirements are either completed or explicitly deferred.

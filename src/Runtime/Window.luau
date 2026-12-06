@@ -145,6 +145,7 @@ function Window.new(parent, options)
         drawSymbol(button, symbol, C.Muted)
         return button
     end
+    local trafficControls = {}
     local function traffic(symbol, x, color, action)
         local button = UI.Button(scope, rail, "", action, 21, 24)
         button.Name = symbol
@@ -154,13 +155,16 @@ function Window.new(parent, options)
         local glyph = drawSymbol(dot, symbol, C.Window)
         UI.New("UIScale", glyph, { Scale = 0.58 })
         glyph.Visible = false
+        table.insert(trafficControls, { Symbol = symbol, X = x, Button = button, Dot = dot, Glyph = glyph })
         scope:Connect(button.MouseEnter, function()
-            dot.BackgroundColor3 = color:Lerp(C.Text, 0.22)
-            glyph.Visible = true
+            if button.Interactable then
+                dot.BackgroundColor3 = color:Lerp(C.Text, 0.22)
+                glyph.Visible = true
+            end
         end)
         scope:Connect(button.MouseLeave, function()
             dot.BackgroundColor3 = color
-            glyph.Visible = false
+            glyph.Visible = window.Compact == true
         end)
     end
     if options.TrafficLights ~= false then
@@ -297,6 +301,18 @@ function Window.new(parent, options)
     window.NavToggle = navToggle
     local function layout(compact)
         window.Compact = compact
+        for index, entry in ipairs(trafficControls) do
+            entry.Button.Size = if compact then UDim2.fromOffset(42, 42) else UDim2.fromOffset(21, 24)
+            entry.Button.Position = if compact
+                then UDim2.fromOffset(8 + (index - 1) * 46, 8)
+                else UDim2.fromOffset(entry.X, 11)
+            entry.Dot.Position = if compact then UDim2.fromOffset(14, 14) else UDim2.fromOffset(4, 5)
+            local enabled = not compact or entry.Symbol ~= "Maximize"
+            entry.Button.Interactable = enabled
+            entry.Button.Selectable = enabled
+            entry.Dot.BackgroundTransparency = if enabled then 0 else 0.48
+            entry.Glyph.Visible = compact
+        end
         local content = if compact then 12 else CONTENT_X
         window.ContentX = content
         local titleX = if compact then 55 else content + 14
