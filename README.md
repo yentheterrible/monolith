@@ -121,3 +121,9 @@ Section:ColorPicker({
     end
 })
 ```
+
+### Additional APIs
+
+`Window:UseTheme("Midnight")` selects a preset; `Window:GetThemePresets()` lists available presets. Supply `Localization = { Language = "en", Dictionaries = { en = { title = "Settings" } } }` and use `TitleKey` / `DescriptionKey` on controls. `SetLanguage` updates bound labels. Keybinds accept `Mode = "Press" | "Hold" | "Toggle"` and `Global = true` for window-wide activation; `Window.Keybinds:List()` reports conflicts.
+
+Advanced constructors: `Progress`, `Badge`, `SearchableDropdown`, `MultiSelect`, `GradientEditor`, `LineChart`, `BarChart`. Each has the standard value API. `Window:Dialog({ Title = "Confirm", Description = "Continue?", Actions = { { Id = "ok", Title = "OK" } } })` opens a scoped modal. These additions are pending native regression testing.

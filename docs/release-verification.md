@@ -18,3 +18,5 @@ Before tagging a release, verify actual desktop and touch input, including close
 The initial public release also needs a project license, version and changelog. Advanced controls, comprehensive theme presets/foreground customization, full accessibility support, full light-theme coverage and additional advanced controls remain unfinished. Do not label this branch a completed v1.0 release until those requirements are either completed or explicitly deferred.
 
 Centralized keybind dispatch (Press/Hold/Toggle), conflict reporting, opt-in live translations and five dark-oriented theme presets are implemented in source. Their native fixtures have not been executed yet.
+
+Advanced controls now include progress, badges, paged searchable selection, multi-selection, a two-to-six-stop gradient editor, line/bar charts and modal dialogs. The source and bundled fixtures cover value validation, profile round-trips, popup/modal cleanup and destruction. Native execution remains pending.

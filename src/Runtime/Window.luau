@@ -12,6 +12,7 @@ local Branding = require(script.Parent.Branding)
 local Theme = require(script.Parent.Theme)
 local Keybinds = require(script.Parent.Keybinds)
 local Localization = require(script.Parent.Localization)
+local Dialog = require(script.Parent.Dialog)
 local Profiles = require(script.Parent.Profiles)
 local Scope = require(script.Parent.Scope)
 local UI = require(script.Parent.UI)
@@ -502,6 +503,10 @@ end
 
 function Window:RestoreWindow()
     return self:SetVisible(true)
+end
+
+function Window:Dialog(options)
+    return Dialog.Open(self, options)
 end
 
 function Window:Notify(options)

@@ -3,6 +3,7 @@ local Gui = game:GetService("GuiService")
 local Components = require(script.Parent.Parent.Components)
 local Editor = require(script.Parent.ColorEditor)
 local registerStandard = require(script.Parent.StandardControls)
+local registerAdvanced = require(script.Parent.AdvancedControls)
 local Scope = require(script.Parent.Scope)
 local UI = require(script.Parent.UI)
 local Value = require(script.Parent.Value)
@@ -610,4 +611,5 @@ function Controls.ColorPicker(section, options)
 end
 
 registerStandard(Controls, row, make)
+registerAdvanced(Controls, row, make)
 return Controls
