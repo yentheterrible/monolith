@@ -107,3 +107,17 @@ local window = Monolith.CreateWindow(parent, {
 The launcher supports `Auto` (touch-preferred input), `On` and `Off`, configurable position and anchor, and its own icon and tint. It inherits the window logo unless overridden. The ordinary restore control remains available if the launcher is disabled. `window:SetMobileLauncherMode(mode)` changes the mode at runtime. `SetLogo(identifier, color?)` accepts a catalog icon or numeric Roblox image ID; `SetLogo(nil)` restores the built-in mark.
 
 `Minimize()` hides the window and closes overlays; `RestoreWindow()` restores it. `SetMaximized(true/false)` updates geometry. `RequestClose()` honors `CloseBehavior` (`Destroy`, `Hide` or `Callback`); an `OnClose` callback returning false vetoes the close. These changes need native input and rendering verification.
+
+### Custom colors
+
+Pass `Theme = { Accent = Color3.fromHex("A99BEB"), Sidebar = Color3.fromHex("252437") }` when creating a window. Use `window:SetTheme({ Accent = color, Window = color, Sidebar = color, Group = color, Popup = color })` to update supplied colors. `GetTheme()` returns a copy; `ResetTheme()` restores defaults. The supported control accents and role-based surfaces update without replacing the window. Full foreground, typography, theme presets and accessibility theming are still in development.
+
+```lua
+Section:ColorPicker({
+    Title = "Accent color",
+    Default = Window:GetTheme().Accent,
+    Callback = function(value)
+        Window:SetTheme({ Accent = value.Color })
+    end
+})
+```

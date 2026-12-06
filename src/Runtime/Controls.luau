@@ -203,7 +203,7 @@ function Controls.Toggle(section, options)
     handle.Paint = function(value)
         control.Text = if value then "On" else "Off"
         control.TextTransparency = 1
-        local track = if value then C.Accent else C.Hover
+        local track = if value then section.Window.Theme.Colors.Accent else C.Hover
         control.BackgroundColor3 = if hovered then track:Lerp(C.Text, 0.16) else track
         dot.Position = UDim2.fromOffset(if value then 21 else 3, 3)
     end
@@ -217,6 +217,9 @@ function Controls.Toggle(section, options)
     end)
     handle.Root = row(section, options, { control }, handle.Scope, handle)
     handle.Paint(handle:GetValue())
+    section.Window.Theme:Bind(handle.Scope, function()
+        handle.Paint(handle:GetValue())
+    end)
     return handle
 end
 
@@ -236,7 +239,10 @@ function Controls.Slider(section, options)
     control.Name = "Slider"
     local target = UI.Frame(control, 0, 0, 147, 28)
     local track = UI.Frame(target, 0, 12, 147, 4, C.Rule, 2)
-    local fill = UI.Frame(track, 0, 0, 0, 4, C.Accent:Lerp(C.Rule, 0.2), 2)
+    local fill = UI.Frame(track, 0, 0, 0, 4, section.Window.Theme.Colors.Accent:Lerp(C.Rule, 0.2), 2)
+    section.Window.Theme:Bind(handle.Scope, function(accent)
+        fill.BackgroundColor3 = accent:Lerp(C.Rule, 0.2)
+    end)
     local dot = UI.Frame(track, 0, 2, 13, 13, C.Text, 7)
     dot.AnchorPoint = Vector2.new(0.5, 0.5)
     local number = UI.Entry(control, "", 155, 2, 43, 24)
@@ -541,7 +547,7 @@ function Controls.Keybind(section, options)
 end
 
 function Controls.ColorPicker(section, options)
-    local handle = make(section, options, C.Accent, Editor.Normalize, Editor.Equal)
+    local handle = make(section, options, section.Window.Theme.Colors.Accent, Editor.Normalize, Editor.Equal)
     local close, control, swatch
     local painting = false
     local function paint(value)

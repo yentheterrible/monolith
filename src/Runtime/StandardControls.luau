@@ -129,7 +129,7 @@ return function(Controls, row, make)
             mixed.Visible = value == "mixed"
             button.Text = if value == "mixed" then "Mixed" elseif value then "Checked" else "Unchecked"
             button.BackgroundColor3 = if value
-                then C.Accent:Lerp(C.Text, if hovered then 0.15 else 0)
+                then section.Window.Theme.Colors.Accent:Lerp(C.Text, if hovered then 0.15 else 0)
                 elseif hovered then C.Hover
                 else C.Control
             border.Enabled = value == false
@@ -144,6 +144,9 @@ return function(Controls, row, make)
         end)
         row(section, options, { button }, scope, handle)
         handle.Paint(handle:GetValue())
+        section.Window.Theme:Bind(scope, function()
+            handle.Paint(handle:GetValue())
+        end)
         return handle
     end
 
@@ -203,7 +206,11 @@ return function(Controls, row, make)
             if not segmented then
                 local indicator = UI.Frame(button, 5, 7, 14, 14, C.Control, 7)
                 UI.New("UIStroke", indicator, { Color = C.Edge, Transparency = 0.3 })
-                bead = UI.Frame(indicator, 4, 4, 6, 6, C.Accent, 3)
+                local dot = UI.Frame(indicator, 4, 4, 6, 6, section.Window.Theme.Colors.Accent, 3)
+                bead = dot
+                section.Window.Theme:Bind(scope, function(accent)
+                    dot.BackgroundColor3 = accent
+                end)
             end
             local hover = false
             local function render()
@@ -313,7 +320,10 @@ return function(Controls, row, make)
         local group = UI.Frame(nil, 0, 0, width, 54)
         local target = UI.Frame(group, 7, 27, width - 14, 27)
         local track = UI.Frame(target, 0, 12, width - 14, 4, C.Rule, 2)
-        local fill = UI.Frame(track, 0, 0, 0, 4, C.Accent:Lerp(C.Rule, 0.2), 2)
+        local fill = UI.Frame(track, 0, 0, 0, 4, section.Window.Theme.Colors.Accent:Lerp(C.Rule, 0.2), 2)
+        section.Window.Theme:Bind(scope, function(accent)
+            fill.BackgroundColor3 = accent:Lerp(C.Rule, 0.2)
+        end)
         local dots = {
             UI.Frame(track, 0, 2, 13, 13, C.Text, 7),
             UI.Frame(track, 0, 2, 13, 13, C.Text, 7),

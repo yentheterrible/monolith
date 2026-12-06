@@ -224,8 +224,13 @@ local function checkWindowOptions(Monolith, target)
     local window = Monolith.CreateWindow(target, {
         CloseBehavior = "Hide",
         Logo = "lucide:settings",
+        Theme = { Accent = Color3.fromHex("9D82DC"), Window = Color3.fromHex("191629") },
         MobileLauncher = { Mode = "On", ShowWhenOpen = true, Size = 52 },
     })
+    local section = window:CreateTab({ Title = "Settings" }):Section({ Title = "Appearance" })
+    local toggle = section:Toggle({ Title = "Enabled", Default = true, Id = "enabled" })
+    local button = assert(toggle.Root:FindFirstChildWhichIsA("TextButton", true))
+    assert(button.BackgroundColor3 == Color3.fromHex("9D82DC"))
     assert(window.Brand.Icon and window.MobileLauncher.Button.Visible)
     assert(window:Minimize() and not window.Root.Visible and not window.Overlay.Visible)
     assert(window.MobileLauncher.Button.Visible and not window.Restore.Visible)
@@ -234,6 +239,11 @@ local function checkWindowOptions(Monolith, target)
     assert(window:RestoreWindow() and window.Root.Visible and window.Overlay.Visible and not window.Restore.Visible)
     assert(window:SetMaximized(true) and window:GetGeometry().Maximized)
     assert(window:SetMaximized(false) and not window:GetGeometry().Maximized)
+    assert(window:SetTheme({ Accent = Color3.fromHex("60CDA0"), Sidebar = Color3.fromHex("252437") }))
+    assert(button.BackgroundColor3 == Color3.fromHex("60CDA0"))
+    assert(not window:SetTheme({ Accent = "invalid" }))
+    assert(window:GetTheme().Accent == Color3.fromHex("60CDA0"))
+    assert(window:ResetTheme() and button.BackgroundColor3 == Color3.fromHex("72B4F1"))
     assert(window:SetLogo(nil) and window.Brand.Stone.Visible and not window.Brand.Icon)
     assert(not window:SetLogo({}))
     assert(window:RequestClose() and not window.Root.Visible and not window.Scope.closed)

@@ -64,7 +64,8 @@ function Notifications:_mount(item)
     end)
     Material.apply(panel, "Popup", window.Material)
     item.Scale = UI.New("UIScale", panel, {})
-    UI.Frame(panel, 12, 14, 5, 24, colors[item.Kind], 3)
+    local color = if item.Kind == "Info" then window.Theme.Colors.Accent else colors[item.Kind]
+    local indicator = UI.Frame(panel, 12, 14, 5, 24, color, 3)
     local title = UI.Label(panel, item.Title, 26, 10, 242, 22, 15)
     title.FontFace = UI.Medium
     title.TextTruncate = Enum.TextTruncate.AtEnd
@@ -77,7 +78,13 @@ function Notifications:_mount(item)
     close.Position = UDim2.fromOffset(282, 8)
     close.BackgroundTransparency = 1
     local track = UI.Frame(panel, 26, item.Height - 13, 272, 4, C.Control, 2)
-    local progress = UI.Frame(track, 0, 0, 0, 4, colors[item.Kind], 2)
+    local progress = UI.Frame(track, 0, 0, 0, 4, color, 2)
+    if item.Kind == "Info" then
+        window.Theme:Bind(scope, function(accent)
+            indicator.BackgroundColor3 = accent
+            progress.BackgroundColor3 = accent
+        end)
+    end
     item.PaintProgress = function()
         track.Visible = item.Progress ~= nil
         progress.Size = UDim2.fromScale(item.Progress or 0, 1)

@@ -13,6 +13,8 @@ export type Options = {
     Tint: Color3?,
 }
 
+export type Role = "Window" | "Sidebar" | "Group" | "Popup"
+
 export type Settings = {
     Opacity: number,
     SidebarOpacity: number?,
@@ -21,9 +23,10 @@ export type Settings = {
     Shadows: boolean,
     Borders: boolean,
     Tint: Color3?,
+    Colors: { [string]: Color3 }?,
+    Targets: { [GuiObject]: { Role: Role, CustomColor: Color3? } }?,
 }
 
-export type Role = "Window" | "Sidebar" | "Group" | "Popup"
 type Profile = {
     Base: Color3,
     Highlight: Color3,
@@ -74,7 +77,7 @@ local profiles: { [Role]: Profile } = {
     },
 }
 
-function Material.new(options: Options?): Settings
+function Material.new(options: Options?, colors: { [string]: Color3 }?): Settings
     local supplied: Options = options or {}
     local opacity = supplied.Opacity or 0.87
     assert(type(opacity) == "number" and opacity == opacity, "Material.Opacity must be a number")
@@ -97,6 +100,8 @@ function Material.new(options: Options?): Settings
         Shadows = supplied.Shadows ~= false,
         Borders = supplied.Borders ~= false,
         Tint = supplied.Tint,
+        Colors = colors,
+        Targets = if colors then setmetatable({}, { __mode = "k" }) else nil,
     })
 end
 
@@ -104,7 +109,11 @@ Material.Default = Material.new()
 
 function Material.apply(target: GuiObject, role: Role, settings: Settings, customColor: Color3?)
     local profile = profiles[role]
-    local base = customColor or profile.Base
+    if settings.Targets then
+        settings.Targets[target] = { Role = role, CustomColor = customColor }
+    end
+    local chosen = customColor or (settings.Colors and settings.Colors[role])
+    local base = chosen or profile.Base
     local transmission = (1 - settings.Opacity) * profile.Transmission
     local override = if role == "Sidebar"
         then settings.SidebarOpacity
@@ -125,8 +134,8 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
         light.Name = "MaterialLight"
         light.Rotation = profile.Angle
         target.BackgroundColor3 = Color3.new(1, 1, 1)
-        local highlight = if customColor then base:Lerp(Color3.new(1, 1, 1), 0.07) else tint(profile.Highlight)
-        local shade = if customColor then base:Lerp(Color3.new(), 0.12) else tint(profile.Shade)
+        local highlight = if chosen then base:Lerp(Color3.new(1, 1, 1), 0.07) else tint(profile.Highlight)
+        local shade = if chosen then base:Lerp(Color3.new(), 0.12) else tint(profile.Shade)
         local stops = {
             ColorSequenceKeypoint.new(0, if profile.HighlightAt then base:Lerp(highlight, 0.45) else highlight),
             ColorSequenceKeypoint.new(0.39, base),
@@ -163,11 +172,31 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
         end)
         if supported then
             shadow.BlurRadius = UDim.new(0, shadowProfile[1])
+            shadow.Name = "MaterialShadow"
             shadow.Color = Color3.new()
             shadow.Offset = UDim2.fromOffset(0, shadowProfile[2])
             shadow.Transparency = shadowProfile[3]
             shadow.ShowBehindParent = true
             shadow.Parent = target
+        end
+    end
+end
+
+function Material.refresh(settings: Settings, changed: { [string]: boolean })
+    local targets = settings.Targets
+    if not targets then
+        return
+    end
+    for target, binding in pairs(table.clone(targets)) do
+        if target.Parent == nil then
+            targets[target] = nil
+        elseif changed[binding.Role] and binding.CustomColor == nil then
+            for _, child in ipairs(target:GetChildren()) do
+                if child.Name == "MaterialLight" or child.Name == "MaterialRim" or child.Name == "MaterialShadow" then
+                    child:Destroy()
+                end
+            end
+            Material.apply(target, binding.Role, settings)
         end
     end
 end

@@ -299,11 +299,12 @@ function Editor.Open(host, anchor, current, options, recent, finish)
         close(true)
     end, 75)
     apply.Position = UDim2.fromOffset(291, 439)
-    local primary = Color3.fromHex("36577B")
+    local accent = options.Material and options.Material.Colors and options.Material.Colors.Accent or C.Accent
+    local primary = if accent == C.Accent then Color3.fromHex("36577B") else accent:Lerp(C.Window, 0.58)
     apply.BackgroundColor3 = primary
     apply.FontFace = UI.Medium
     scope:Connect(apply.MouseEnter, function()
-        apply.BackgroundColor3 = primary:Lerp(C.Accent, 0.26)
+        apply.BackgroundColor3 = primary:Lerp(accent, 0.26)
     end)
     scope:Connect(apply.MouseLeave, function()
         apply.BackgroundColor3 = primary

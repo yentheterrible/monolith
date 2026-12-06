@@ -9,6 +9,7 @@ local Notifications = require(script.Parent.Notifications)
 local Palette = require(script.Parent.Palette)
 local Mobile = require(script.Parent.Mobile)
 local Branding = require(script.Parent.Branding)
+local Theme = require(script.Parent.Theme)
 local Profiles = require(script.Parent.Profiles)
 local Scope = require(script.Parent.Scope)
 local UI = require(script.Parent.UI)
@@ -31,7 +32,8 @@ end
 
 function Window.new(parent, options)
     options = options or {}
-    local material = Material.new(options.Material)
+    local theme = Theme.new(options.Theme, C.Accent)
+    local material = Material.new(options.Material, theme.Colors)
     local mobileSettings = Mobile.Validate(options.MobileLauncher)
     local closeBehavior = options.CloseBehavior or (if options.OnClose then "Callback" else "Destroy")
     assert(closeBehavior == "Destroy" or closeBehavior == "Hide" or closeBehavior == "Callback", "Invalid CloseBehavior")
@@ -89,6 +91,7 @@ function Window.new(parent, options)
         FocusLayer = if owner == parent then surface else owner,
         FocusBase = options.DisplayOrder or 20,
         Material = material,
+        Theme = theme,
         CloseBehavior = closeBehavior,
         OnClose = options.OnClose,
         Icons = options.Icons or Icons.new(),
@@ -368,6 +371,30 @@ function Window.new(parent, options)
     window.MobileLauncher = Mobile.new(window, surface, mobileSettings)
     window.MobileLauncher:Refresh()
     return window
+end
+
+function Window:GetTheme()
+    return self.Theme:Get()
+end
+
+function Window:SetTheme(colors, reset)
+    if self.Scope.closed or self.Destroying then
+        return false, "Window is destroyed"
+    end
+    local ok, changed = self.Theme:Update(colors, reset == true)
+    if not ok then
+        return false, changed
+    end
+    Material.refresh(self.Material, changed)
+    if self.Compact and changed.Sidebar then
+        self.Rail.BackgroundTransparency = math.min(0.06, self.Rail.BackgroundTransparency)
+    end
+    self.Theme:Refresh(changed)
+    return true
+end
+
+function Window:ResetTheme()
+    return self:SetTheme({}, true)
 end
 
 function Window:SetLogo(identifier, color)
