@@ -91,6 +91,7 @@ export type Options = {
     Controls: { GuiObject }?,
     Actions: { GuiObject }?,
     LabelFraction: number?,
+    FullWidth: boolean?,
     LayoutOrder: number?,
     OnActivated: (() -> ())?,
     Value: (string | number)?,
@@ -288,14 +289,49 @@ function Components.Row(parent: Instance, options: Options)
         content.LayoutOrder = 1
     end
     padding(content, theme.Padding, theme.Gap + 2)
-    stack(content, false, theme.Gap)
+    local layout = stack(content, false, theme.Gap)
     local ok, label = pcall(copy, content, options, theme.Body, width)
     if not ok then
         root:Destroy()
         error(label, 0)
     end
     local inline = controls(content, options.Controls, 1 - width, theme.Gap)
+    local inlineLayout = assert(inline:FindFirstChildOfClass("UIListLayout"))
+    local widgets = options.Controls or {}
+    local preferred = 0
+    for index, widget in ipairs(widgets) do
+        preferred += math.max(0, widget.Size.X.Offset) + (if index > 1 then theme.Gap else 0)
+    end
+    local function fit()
+        local available = math.max(0, content.AbsoluteSize.X - 2 * theme.Padding)
+        local hasControls = #widgets > 0
+        local vertical = hasControls and (options.FullWidth == true or (available > 0 and available < preferred + 120 + theme.Gap))
+        layout.FillDirection = if vertical then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
+        layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+        inline.Visible = hasControls
+        if vertical or not hasControls then
+            label.Root.Size = UDim2.new(1, 0, 0, 0)
+            inline.Size = UDim2.fromScale(1, 0)
+            inlineLayout.FillDirection = if options.FullWidth or (available > 0 and preferred > available) then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
+            inlineLayout.HorizontalAlignment = if options.FullWidth then Enum.HorizontalAlignment.Left else Enum.HorizontalAlignment.Right
+        else
+            local reserved = math.max(preferred, available * (1 - width))
+            if available > 0 then
+                reserved = math.min(reserved, math.max(0, available - 120 - theme.Gap))
+            end
+            label.Root.Size = UDim2.new(1, -reserved - theme.Gap, 0, 0)
+            inline.Size = UDim2.fromOffset(reserved, 0)
+            inlineLayout.FillDirection = Enum.FillDirection.Horizontal
+            inlineLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+        end
+    end
+    root:SetAttribute("MonolithFullWidth", options.FullWidth == true)
+    local resize = content:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+    root.Destroying:Once(function()
+        resize:Disconnect()
+    end)
     root.Parent = parent
+    fit()
     if attachDivider and divider then
         attachDivider(root, divider)
     end

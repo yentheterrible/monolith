@@ -31,3 +31,7 @@ Native desktop and touch interactions must be verified: window controls, launche
 - Execute native fixtures, formatting, compilation, lint, type checking, visual comparisons and actual client tests.
 
 Version 0.1.0-dev is a development identifier, not a published release or a claim that runtime tests pass. Do not tag v1.0 while these requirements remain unverified or unresolved.
+
+## Visual refinement
+
+Responsive rows stack when the label and controls cannot fit. Collection widgets and charts use full-width rows. Searchable dropdowns share the standard dropdown visual treatment. Built-in missing navigation marks have native paths; other interface image icons show a neutral placeholder until assets load. The command palette provides an explicit close button and compact instructions; notifications limit compact stacks and reserve space around the launcher. These changes require another strict build and refreshed desktop/compact captures before acceptance.

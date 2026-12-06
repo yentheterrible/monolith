@@ -306,9 +306,9 @@ function Window.new(parent, options)
     end)
     local navToggle = UI.Button(scope, root, "", function()
         window:_setDrawer(not window.DrawerOpen)
-    end, 30, 30)
+    end, 44, 44)
     navToggle.Name = "ToggleNavigation"
-    navToggle.Position = UDim2.fromOffset(15, 13)
+    navToggle.Position = UDim2.fromOffset(9, 6)
     drawSymbol(navToggle, "Menu", C.Text)
     navToggle.Visible = false
     navToggle.ZIndex = 4
@@ -329,7 +329,7 @@ function Window.new(parent, options)
         end
         local content = if compact then 12 else CONTENT_X
         window.ContentX = content
-        local titleX = if compact then 55 else content + 14
+        local titleX = if compact then 62 else content + 14
         window.Title.Position = UDim2.fromOffset(titleX, 10)
         window.Title.Size = UDim2.new(1, -titleX - 101 - actionsWidth, 0, 39)
         drag.Position = UDim2.fromOffset(if compact then 52 else content, 0)
@@ -401,6 +401,12 @@ function Window.new(parent, options)
     window.CommandPalette = Palette.new(window)
     window.MobileLauncher = Mobile.new(window, surface, mobileSettings)
     window.MobileLauncher:Refresh()
+    local launcherButton = window.MobileLauncher.Button
+    for _, property in ipairs({ "AbsolutePosition", "AbsoluteSize", "Visible" }) do
+        scope:Connect(launcherButton:GetPropertyChangedSignal(property), function()
+            window.Notifications:_layout()
+        end)
+    end
     return window
 end
 

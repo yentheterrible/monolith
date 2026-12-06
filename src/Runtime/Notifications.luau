@@ -25,9 +25,14 @@ function Notifications.new(window)
         self:Destroy()
     end)
     window.Scope:Connect(window.Overlay:GetPropertyChangedSignal("AbsoluteSize"), function()
-        self:_layout()
+        self:_advance()
     end)
     return self
+end
+
+function Notifications:_limit()
+    local width = self.Window.Overlay.AbsoluteSize.X
+    return if width > 0 and width < 640 then 2 else 3
 end
 
 function Notifications:_layout()
@@ -35,23 +40,40 @@ function Notifications:_layout()
         return
     end
     local bounds = self.Window.Overlay.AbsoluteSize
+    local limit = self:_limit()
     local height = 0
-    for _, item in ipairs(self.Active) do
-        height += item.Height + 8
+    for index, item in ipairs(self.Active) do
+        item.Panel.Visible = index <= limit
+        if index <= limit then
+            height += item.Height + 8
+        end
     end
-    local scale = math.clamp(math.min((bounds.X - 32) / 320, (bounds.Y - 32) / height), 0.1, 1)
-    local y = -16
-    for _, item in ipairs(self.Active) do
-        item.Scale.Scale = scale
-        item.Panel.Position = UDim2.new(1, -16, 1, y)
-        y -= item.Height * scale + 8
+    local launcher = self.Window.MobileLauncher and self.Window.MobileLauncher.Button
+    local top = false
+    local available = bounds.Y - 32
+    if launcher and launcher.Visible then
+        local offset = launcher.AbsolutePosition.Y - self.Window.Overlay.AbsolutePosition.Y
+        local above = offset - 28
+        local below = bounds.Y - offset - launcher.AbsoluteSize.Y - 28
+        top = above >= below
+        available = math.min(available, math.max(above, below))
+    end
+    local scale = math.clamp(math.min((bounds.X - 32) / 320, available / height), 0.1, 1)
+    local y = if top then 16 else -16
+    for index, item in ipairs(self.Active) do
+        if index <= limit then
+            item.Scale.Scale = scale
+            item.Panel.AnchorPoint = Vector2.new(1, if top then 0 else 1)
+            item.Panel.Position = UDim2.new(1, -16, if top then 0 else 1, y)
+            y += (item.Height * scale + 8) * (if top then 1 else -1)
+        end
     end
 end
 
 function Notifications:_mount(item)
     local window = self.Window
     local scope = item.Scope
-    item.Height = if item.Action then 128 else 94
+    item.Height = if item.Action then 116 else 84
     local panel = UI.Frame(window.Overlay, 0, 0, 320, item.Height, C.Surface, 13)
     item.Panel = panel
     panel.Name = "MonolithNotification"
@@ -66,16 +88,16 @@ function Notifications:_mount(item)
     item.Scale = UI.New("UIScale", panel, {})
     local color = if item.Kind == "Info" then window.Theme.Colors.Accent else colors[item.Kind]
     local indicator = UI.Frame(panel, 12, 14, 5, 24, color, 3)
-    local title = UI.Label(panel, item.Title, 26, 10, 242, 22, 15)
+    local title = UI.Label(panel, item.Title, 26, 10, 234, 22, 15)
     title.FontFace = UI.Medium
     title.TextTruncate = Enum.TextTruncate.AtEnd
-    local description = UI.Label(panel, item.Description, 26, 34, 272, 38, 13, C.Muted)
+    local description = UI.Label(panel, item.Description, 26, 34, 272, 32, 13, C.Muted)
     description.TextWrapped = true
     description.TextYAlignment = Enum.TextYAlignment.Top
     local close = UI.Button(scope, panel, "×", function()
         item:Dismiss()
-    end, 26, 26)
-    close.Position = UDim2.fromOffset(282, 8)
+    end, 44, 44)
+    close.Position = UDim2.fromOffset(270, 0)
     close.BackgroundTransparency = 1
     local track = UI.Frame(panel, 26, item.Height - 13, 272, 4, C.Control, 2)
     local progress = UI.Frame(track, 0, 0, 0, 4, color, 2)
@@ -98,8 +120,8 @@ function Notifications:_mount(item)
             if not ok then
                 warn("[Monolith] Notification action: " .. tostring(reason))
             end
-        end, 132, 26)
-        action.Position = UDim2.fromOffset(166, 77)
+        end, 132, 32)
+        action.Position = UDim2.fromOffset(166, 68)
     end
     table.insert(self.Active, item)
     if item.Duration > 0 then
@@ -122,7 +144,7 @@ function Notifications:_advance()
         return
     end
     self.Advancing = true
-    while not self.Closed and not self.Clearing and #self.Active < 3 and #self.Queue > 0 do
+    while not self.Closed and not self.Clearing and #self.Active < self:_limit() and #self.Queue > 0 do
         local item = table.remove(self.Queue, 1)
         local ok, reason = pcall(self._mount, self, item)
         if not ok then

@@ -246,29 +246,46 @@ function Palette:Open()
         scope:Give(function()
             cover:Destroy()
         end)
-        local panel = UI.Frame(cover, 0, 0, 540, 394, C.Surface, 16)
+        local panel = UI.Frame(cover, 0, 0, 540, 430, C.Surface, 16)
         panel.Name = "CommandPalette"
         panel.Position = UDim2.fromScale(0.5, 0.44)
         panel.AnchorPoint = Vector2.new(0.5, 0.5)
         panel.Active = true
         Material.apply(panel, "Popup", window.Material)
         local scale = UI.New("UIScale", panel, {})
-        local function fit()
-            local size = cover.AbsoluteSize
-            scale.Scale = math.clamp(math.min((size.X - 24) / 540, (size.Y - 24) / 394), 0.1, 1)
-        end
-        scope:Connect(cover:GetPropertyChangedSignal("AbsoluteSize"), fit)
-        fit()
-        local search = UI.Entry(panel, "", 16, 16, 508, 42)
+        local search = UI.Entry(panel, "", 16, 16, 460, 44)
+        search.Size = UDim2.new(1, -80, 0, 44)
+        local closeButton = UI.Button(scope, panel, "×", function()
+            self:Close()
+        end, 44, 44)
+        closeButton.Name = "ClosePalette"
+        closeButton.Position = UDim2.new(1, -60, 0, 16)
+        closeButton.TextSize = 22
         search.Name = "Search"
         search.TextSize = 18
         search.PlaceholderText = "Search commands and settings..."
         search.TextXAlignment = Enum.TextXAlignment.Left
         UI.New("UIPadding", search, { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) })
-        local label = UI.Label(panel, "Results", 20, 62, 450, 24, 13, C.Muted)
-        local list = UI.Frame(panel, 12, 90, 516, 264)
-        local footer = UI.Label(panel, "↑ ↓  Navigate    Enter  Open    Esc  Close", 20, 360, 400, 22, 13, C.Muted)
+        local label = UI.Label(panel, "Results", 20, 64, 450, 24, 13, C.Muted)
+        label.Size = UDim2.new(1, -40, 0, 24)
+        local list = UI.Frame(panel, 12, 92, 516, 288)
+        list.Size = UDim2.new(1, -24, 0, 288)
+        local footer = UI.Label(panel, "", 20, 386, 400, 36, 13, C.Muted)
+        footer.Size = UDim2.new(1, -132, 0, 36)
+        footer.TextTruncate = Enum.TextTruncate.AtEnd
         footer.Name = "Shortcuts"
+        local function fit()
+            local size = cover.AbsoluteSize
+            local compact = size.X > 0 and size.X < 640
+            local width = if compact then math.clamp(size.X - 24, 320, 540) else 540
+            panel.Size = UDim2.fromOffset(width, 430)
+            scale.Scale = math.clamp(math.min((size.X - 24) / width, (size.Y - 24) / 430), 0.1, 1)
+            footer.Text = if compact or (Input.TouchEnabled and not Input.KeyboardEnabled)
+                then "Tap a result to open"
+                else "↑ ↓  Navigate    Enter  Open    Esc  Close"
+        end
+        scope:Connect(cover:GetPropertyChangedSignal("AbsoluteSize"), fit)
+        fit()
         local rows = {}
         local results = {}
         local selected = 1
@@ -284,8 +301,8 @@ function Palette:Open()
         end
         for index = 1, 6 do
             local button = UI.New("TextButton", list, {
-                Size = UDim2.fromOffset(516, 42),
-                Position = UDim2.fromOffset(0, (index - 1) * 44),
+                Size = UDim2.new(1, 0, 0, 46),
+                Position = UDim2.fromOffset(0, (index - 1) * 48),
                 BorderSizePixel = 0,
                 BackgroundColor3 = C.Hover,
                 AutoButtonColor = false,
@@ -293,11 +310,15 @@ function Palette:Open()
                 Visible = false,
             })
             UI.Round(button, 7)
-            local title = UI.Label(button, "", 12, 1, 340, 22, 15)
+            local title = UI.Label(button, "", 12, 2, 340, 22, 15)
+            title.Size = UDim2.new(0.7, -20, 0, 22)
             title.TextTruncate = Enum.TextTruncate.AtEnd
-            local detail = UI.Label(button, "", 12, 22, 340, 18, 12, C.Muted)
+            local detail = UI.Label(button, "", 12, 24, 340, 18, 12, C.Muted)
+            detail.Size = UDim2.new(0.7, -20, 0, 18)
             detail.TextTruncate = Enum.TextTruncate.AtEnd
-            local category = UI.Label(button, "", 364, 0, 140, 42, 12, C.Muted)
+            local category = UI.Label(button, "", 0, 0, 140, 46, 12, C.Muted)
+            category.Position = UDim2.new(0.7, 0, 0, 0)
+            category.Size = UDim2.new(0.3, -12, 0, 46)
             category.TextXAlignment = Enum.TextXAlignment.Right
             category.TextTruncate = Enum.TextTruncate.AtEnd
             rows[index] = { Button = button, Title = title, Detail = detail, Category = category }
@@ -327,12 +348,12 @@ function Palette:Open()
         end
         local back = UI.Button(scope, panel, "‹", function()
             move(-6)
-        end, 32, 25)
-        back.Position = UDim2.fromOffset(450, 359)
+        end, 44, 36)
+        back.Position = UDim2.new(1, -104, 0, 386)
         local nextPage = UI.Button(scope, panel, "›", function()
             move(6)
-        end, 32, 25)
-        nextPage.Position = UDim2.fromOffset(489, 359)
+        end, 44, 36)
+        nextPage.Position = UDim2.new(1, -54, 0, 386)
         local function refresh()
             results = self:Search(search.Text)
             selected = 1
@@ -366,7 +387,7 @@ function Palette:Open()
         end)
         refresh()
         task.defer(function()
-            if not scope.closed then
+            if not scope.closed and not (Input.TouchEnabled and not Input.KeyboardEnabled) then
                 search:CaptureFocus()
             end
         end)

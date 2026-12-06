@@ -317,10 +317,23 @@ return function(Controls, row, make)
             filter()
         end
         control = UI.Button(handle.Scope, nil, "", open, options.Width or 174, 32)
-        control.TextSize = 14
-        control.TextTruncate = Enum.TextTruncate.AtEnd
+        control.BackgroundTransparency = 0.4
+        control.TextTransparency = 1
+        UI.New("UIStroke", control, {
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+            Color = C.Rule,
+            Transparency = 0.15,
+        })
+        local valueLabel = UI.Label(control, "", 12, 0, 1, 32, 15)
+        valueLabel.Size = UDim2.new(1, -46, 0, 32)
+        valueLabel.FontFace = UI.Medium
+        valueLabel.TextTruncate = Enum.TextTruncate.AtEnd
+        local slot = UI.Frame(control, 0, 0, 26, 32)
+        slot.Position = UDim2.new(1, -30, 0, 0)
+        section.Window.Icons:CreateInterface(slot, "lucide:chevron-down", C.Muted)
         handle.Paint = function()
             control.Text = summary()
+            valueLabel.Text = control.Text
             if refresh then
                 refresh()
             end
@@ -524,8 +537,11 @@ return function(Controls, row, make)
         end, arrayEqual)
         local width, height = 210, 88
         local plot = UI.Frame(nil, 0, 0, width, height + 22, C.Surface, 7)
+        plot.Size = UDim2.new(1, 0, 0, height + 22)
         local drawing = UI.Frame(plot, 8, 5, width - 16, height)
+        drawing.Size = UDim2.new(1, -16, 0, height)
         local footer = UI.Label(plot, "", 8, height + 4, width - 16, 16, 11, C.Muted)
+        footer.Size = UDim2.new(1, -16, 0, 16)
         local function paint(value)
             drawing:ClearAllChildren()
             local low, high = math.huge, -math.huge
@@ -536,7 +552,7 @@ return function(Controls, row, make)
                 low, high = math.min(low, 0), math.max(high, 0)
             end
             local span = math.max(high - low, 0.000001)
-            local w = width - 16
+            local w = math.max(16, if plot.AbsoluteSize.X > 16 then plot.AbsoluteSize.X - 16 else width - 16)
             local accent = section.Window.Theme.Colors.Accent
             local function y(number)
                 return height - 4 - (number - low) / span * (height - 8)
@@ -575,7 +591,12 @@ return function(Controls, row, make)
             footer.Text = string.format("%.4g – %.4g", low, high)
         end
         handle.Paint = paint
-        row(section, options, { plot }, handle.Scope, handle)
+        local props = table.clone(options)
+        props.FullWidth = true
+        row(section, props, { plot }, handle.Scope, handle)
+        handle.Scope:Connect(plot:GetPropertyChangedSignal("AbsoluteSize"), function()
+            paint(handle:GetValue())
+        end)
         section.Window.Theme:Bind(handle.Scope, function()
             paint(handle:GetValue())
         end)

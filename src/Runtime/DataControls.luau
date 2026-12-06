@@ -8,6 +8,29 @@ local function scalar(value)
         or (type(value) == "number" and math.abs(value) < math.huge)
 end
 
+local function fullWidth(options, panel, width)
+    local props = table.clone(options)
+    props.FullWidth = true
+    panel.Size = UDim2.new(1, 0, 0, panel.Size.Y.Offset)
+    -- Convert horizontal coordinates of the collection's fixed slots to fractions.
+    -- Leave vertical hit targets and font sizes in pixels.
+    local function stretch(parent, designWidth)
+        for _, child in ipairs(parent:GetChildren()) do
+            if child:IsA("GuiObject") then
+                local position, size = child.Position, child.Size
+                local childWidth = size.X.Offset
+                if childWidth > 0 and size.X.Scale == 0 then
+                    child.Position = UDim2.new(position.X.Offset / designWidth, 0, position.Y.Scale, position.Y.Offset)
+                    child.Size = UDim2.new(childWidth / designWidth, 0, size.Y.Scale, size.Y.Offset)
+                    stretch(child, childWidth)
+                end
+            end
+        end
+    end
+    stretch(panel, width)
+    return props
+end
+
 local function own(section, row, options, widget, scope, handle)
     local root = row(section, options, { widget }, scope, handle)
     handle.Scope = scope
@@ -32,7 +55,7 @@ end
 
 local function pager(scope, panel, width, y, size, getCount, paint)
     local page = 1
-    local caption = UI.Label(panel, "", 44, y, width - 88, 26, 12, C.Muted)
+    local caption = UI.Label(panel, "", 44, y, width - 88, 30, 13, C.Muted)
     caption.TextXAlignment = Enum.TextXAlignment.Center
     local previous, nextButton
     local function update()
@@ -46,12 +69,12 @@ local function pager(scope, panel, width, y, size, getCount, paint)
     previous = UI.Button(scope, panel, "‹", function()
         page -= 1
         update()
-    end, 36, 26)
+    end, 36, 30)
     previous.Position = UDim2.fromOffset(0, y)
     nextButton = UI.Button(scope, panel, "›", function()
         page += 1
         update()
-    end, 36, 26)
+    end, 36, 30)
     nextButton.Position = UDim2.fromOffset(width - 36, y)
     return function(reset)
         if reset then
@@ -128,7 +151,7 @@ return function(Controls, row, make)
         handle.Paint = function()
             refresh(false)
         end
-        row(section, options, { panel }, scope, handle)
+        row(section, fullWidth(options, panel, width), { panel }, scope, handle)
         refresh(true)
         return handle
     end
@@ -282,7 +305,7 @@ return function(Controls, row, make)
         end
         scope:Connect(search:GetPropertyChangedSignal("Text"), filter)
         assert(handle:SetRows(options.Rows or {}))
-        return own(section, row, options, panel, scope, handle)
+        return own(section, row, fullWidth(options, panel, width), panel, scope, handle)
     end
 
     function Controls.TreeView(section, options)
@@ -389,7 +412,7 @@ return function(Controls, row, make)
             return selected
         end
         assert(handle:SetNodes(options.Nodes or {}))
-        return own(section, row, options, panel, scope, handle)
+        return own(section, row, fullWidth(options, panel, width), panel, scope, handle)
     end
 
     function Controls.CodeViewer(section, options)
@@ -415,7 +438,7 @@ return function(Controls, row, make)
         handle.Paint = function(value)
             label.Text = value
         end
-        row(section, options, { panel }, handle.Scope, handle)
+        row(section, fullWidth(options, panel, 240), { panel }, handle.Scope, handle)
         handle.Paint(handle:GetValue())
         return handle
     end
@@ -457,7 +480,7 @@ return function(Controls, row, make)
             return true
         end
         assert(handle:SetImages(options.Images or {}))
-        return own(section, row, options, panel, scope, handle)
+        return own(section, row, fullWidth(options, panel, width), panel, scope, handle)
     end
 
     function Controls.Spinner(section, options)
