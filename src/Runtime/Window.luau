@@ -101,6 +101,8 @@ function Window.new(parent, options)
         Material = material,
         Theme = theme,
         Localization = localization,
+        ReducedMotion = options.ReducedMotion == true,
+        MotionBindings = {},
         CloseBehavior = closeBehavior,
         OnClose = options.OnClose,
         Icons = options.Icons or Icons.new(),
@@ -399,6 +401,30 @@ function Window.new(parent, options)
     return window
 end
 
+function Window:BindMotion(scope, paint)
+    local token = {}
+    self.MotionBindings[token] = paint
+    scope:Give(function()
+        self.MotionBindings[token] = nil
+    end)
+end
+
+function Window:SetReducedMotion(enabled)
+    if self.Scope.closed or self.Destroying or type(enabled) ~= "boolean" then
+        return false
+    end
+    self.ReducedMotion = enabled
+    for token, paint in pairs(table.clone(self.MotionBindings)) do
+        if self.MotionBindings[token] == paint then
+            local ok, reason = pcall(paint)
+            if not ok then
+                warn("[Monolith] Motion update: " .. tostring(reason))
+            end
+        end
+    end
+    return true
+end
+
 function Window:Translate(key, fallback, parameters)
     return self.Localization:Translate(key, fallback, parameters)
 end
@@ -572,6 +598,9 @@ function Window:AcquireModal(close)
     self.Modal = close
     if self.Keybinds then
         self.Keybinds:Cancel()
+    end
+    if self.Scope.closed or self.Destroying or self.Modal ~= close then
+        return nil, "Window is unavailable"
     end
     return function()
         if self.Modal == close then

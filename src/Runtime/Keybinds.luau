@@ -74,9 +74,14 @@ function Keybinds.new(window)
         self:Cancel()
         table.clear(self.Down)
     end)
-    window.Scope:Connect(Input.TextBoxFocused, function()
-        self:Cancel()
+    local supported, signal = pcall(function()
+        return Input.TextBoxFocused
     end)
+    if supported and signal then
+        window.Scope:Connect(signal, function()
+            self:Cancel()
+        end)
+    end
     window.Scope:Give(function()
         self:Cancel()
         table.clear(self.Entries)
@@ -88,9 +93,14 @@ end
 
 function Keybinds:Available(entry)
     local window = self.Window
-    return not window.Scope.closed and not window.Destroying and window.Root.Visible
-        and window:IsFocused() and not window.Modal
-        and (not entry.Available or entry.Available())
+    if window.Scope.closed or window.Destroying or not window.Root.Visible or not window:IsFocused() or window.Modal then
+        return false
+    end
+    if entry.Available then
+        local ok, available = pcall(entry.Available)
+        return ok and available == true
+    end
+    return true
 end
 
 function Keybinds:Register(options, scope)
@@ -202,7 +212,8 @@ function Keybinds:_began(input, consumed)
         return
     end
     for _, entry in ipairs(table.clone(self.Entries)) do
-        if table.find(self.Entries, entry) and self:Available(entry) and entry.GetChord() == key then
+        local ok, value = pcall(entry.GetChord)
+        if table.find(self.Entries, entry) and self:Available(entry) and ok and Keybinds.Normalize(value) == key then
             if entry.Mode == "Hold" then
                 entry.Active = true
                 entry.HeldChord = key
@@ -243,9 +254,12 @@ function Keybinds:List()
     local result = {}
     local counts = {}
     for _, entry in ipairs(self.Entries) do
-        local key = entry.GetChord()
-        counts[key] = (counts[key] or 0) + 1
-        table.insert(result, { Id = entry.Id, Title = entry.Title, Key = key, Mode = entry.Mode, Active = entry.Active })
+        local ok, value = pcall(entry.GetChord)
+        local key = if ok then Keybinds.Normalize(value) else nil
+        if key then
+            counts[key] = (counts[key] or 0) + 1
+            table.insert(result, { Id = entry.Id, Title = entry.Title, Key = key, Mode = entry.Mode, Active = entry.Active })
+        end
     end
     for _, entry in ipairs(result) do
         entry.Conflict = counts[entry.Key] > 1

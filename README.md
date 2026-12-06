@@ -129,3 +129,5 @@ Section:ColorPicker({
 Advanced constructors: `Progress`, `Badge`, `SearchableDropdown`, `MultiSelect`, `GradientEditor`, `LineChart`, `BarChart`. Each has the standard value API. `Window:Dialog({ Title = "Confirm", Description = "Continue?", Actions = { { Id = "ok", Title = "OK" } } })` opens a scoped modal. These additions are pending native regression testing.
 
 Data display constructors: `ListBox`, `DataTable`, `TreeView`, `CodeViewer`, `ImageGallery`, `Spinner` and `EmptyState`. Tables support `SetRows`, `SetQuery` and `Sort`; trees support `SetNodes` and `SetExpanded`. See `examples/DataControls.story.luau` for examples.
+
+Use `ReducedMotion = true` or `Window:SetReducedMotion(true)` to stop loading indicator animation while retaining the indicator. Additional constructors include `Image`, `IconButton` (with `ButtonIcon`) and `ErrorState`. Current version: `Monolith.Version` (0.1.0-dev).

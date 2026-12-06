@@ -127,7 +127,7 @@ return function(Controls, row, make)
         assert(type(options.Columns) == "table" and #options.Columns >= 1 and #options.Columns <= 4, "Expected one to four columns")
         local columns, ids = {}, {}
         for _, column in ipairs(options.Columns) do
-            assert(type(column) == "table" and type(column.Id) == "string" and type(column.Title) == "string" and not ids[column.Id], "Invalid column")
+            assert(type(column) == "table" and type(column.Id) == "string" and type(column.Title) == "string" and column.Id ~= "_order" and not ids[column.Id], "Invalid column")
             ids[column.Id] = true
             table.insert(columns, table.clone(column))
         end
@@ -148,7 +148,8 @@ return function(Controls, row, make)
             for _, record in ipairs(source) do
                 local pieces = {}
                 for _, column in ipairs(columns) do
-                    table.insert(pieces, tostring(record[column.Id] or ""))
+                    local value = record[column.Id]
+                    table.insert(pieces, if value == nil then "" else tostring(value))
                 end
                 if string.find(string.lower(table.concat(pieces, " ")), query, 1, true) then
                     table.insert(filtered, record)
@@ -161,14 +162,13 @@ return function(Controls, row, make)
                         return a._order < b._order
                     end
                     local less
-                    if type(x) == "number" and type(y) == "number" then
+                    local kinds = { ["nil"] = 1, boolean = 2, number = 3, string = 4 }
+                    if type(x) ~= type(y) then
+                        less = kinds[type(x)] < kinds[type(y)]
+                    elseif type(x) == "number" then
                         less = x < y
                     else
-                        local sx, sy = tostring(x), tostring(y)
-                        if sx == sy then
-                            return a._order < b._order
-                        end
-                        less = sx < sy
+                        less = tostring(x) < tostring(y)
                     end
                     return if descending then not less else less
                 end)
@@ -466,11 +466,14 @@ return function(Controls, row, make)
         handle.Paint = function(active)
             stop()
             panel.Visible = active
-            if active then
+            if active and not section.Window.ReducedMotion then
                 tick()
             end
         end
         handle.Scope:Give(stop)
+        section.Window:BindMotion(handle.Scope, function()
+            handle.Paint(handle:GetValue())
+        end)
         section.Window.Theme:Bind(handle.Scope, function(accent)
             for _, dot in ipairs(segments) do
                 dot.BackgroundColor3 = accent
@@ -481,11 +484,11 @@ return function(Controls, row, make)
         return handle
     end
 
-    function Controls.EmptyState(section, options)
+    local function state(section, options, isError)
         local scope = Scope.new()
         local handle = {}
         local panel = UI.Frame(nil, 0, 0, 160, 38, C.Surface, 8)
-        local label = UI.Label(panel, options.Text or "Nothing to display", 8, 0, 144, 38, 13, C.Muted)
+        local label = UI.Label(panel, options.Text or (if isError then "Unable to load" else "Nothing to display"), 8, 0, 144, 38, 13, if isError then Color3.fromHex("E89A9C") else C.Muted)
         label.TextWrapped = true
         function handle:SetText(text)
             if scope.closed or type(text) ~= "string" then
@@ -495,5 +498,72 @@ return function(Controls, row, make)
             return true
         end
         return own(section, row, options, panel, scope, handle)
+    end
+
+    function Controls.EmptyState(section, options)
+        return state(section, options, false)
+    end
+
+    function Controls.ErrorState(section, options)
+        return state(section, options, true)
+    end
+
+    function Controls.Image(section, options)
+        local scope = Scope.new()
+        local handle = {}
+        local image = UI.New("ImageLabel", nil, {
+            Size = UDim2.fromOffset(180, 104),
+            BorderSizePixel = 0,
+            BackgroundColor3 = C.Surface,
+            ScaleType = Enum.ScaleType.Fit,
+        })
+        UI.Round(image, 8)
+        function handle:SetImage(value)
+            if scope.closed then
+                return false
+            end
+            if type(value) == "number" and value > 0 and value < math.huge and value % 1 == 0 then
+                value = "rbxassetid://" .. tostring(value)
+            end
+            if type(value) ~= "string" or not value:match("^rbxassetid://%d+$") then
+                return false, "Expected a Roblox image asset ID"
+            end
+            image.Image = value
+            return true
+        end
+        if options.Image ~= nil then
+            assert(handle:SetImage(options.Image))
+        end
+        return own(section, row, options, image, scope, handle)
+    end
+
+    function Controls.IconButton(section, options)
+        assert(type(options.ButtonIcon) == "string" or type(options.ButtonIcon) == "number", "Expected ButtonIcon")
+        assert(options.Callback == nil or type(options.Callback) == "function", "Expected Callback")
+        local scope = Scope.new()
+        local handle = {}
+        local button = UI.Button(scope, nil, "", function()
+            if not handle.Disabled then
+                call(options.Callback)
+            end
+        end, 40, 32)
+        local icons = section.Window.Icons
+        local icon
+        function handle:SetButtonIcon(id)
+            if scope.closed then
+                return false
+            end
+            local replacement = icons:CreateInterface(button, id, C.Text)
+            if not replacement then
+                return false, "Unknown icon"
+            end
+            if icon then
+                icon:Destroy()
+            end
+            icon = replacement
+            return true
+        end
+        assert(handle:SetButtonIcon(options.ButtonIcon))
+        return own(section, row, options, button, scope, handle)
     end
 end

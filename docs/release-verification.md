@@ -1,24 +1,33 @@
 # Release verification
 
-This branch adds window close modes, a configurable mobile launcher, custom branding, live accent and material colors, command palette and notification manager. The standalone distributions are rebuilt from the same source.
+## Implemented in the development branch
+
+- Close, hide, minimize, restore and maximize; responsive navigation and configurable mobile launcher.
+- Branding, live accent and material colors, five dark-oriented presets.
+- Centralized keybind dispatch (Press, Hold, Toggle), conflict reporting, and opt-in localization for control titles/descriptions, tab titles and existing section labels.
+- Command palette, notification manager and modal dialogs.
+- Progress, badges, searchable single selection, multi-selection, a two-to-six-stop gradient editor, line and bar charts, paged list boxes, sortable/filterable tables, expandable trees, code viewer, image gallery, image, icon button, spinner, empty/error states.
+- Reduced-motion support for the loading indicator, standard component handles and configuration persistence where applicable.
 
 ## Build and test
 
-Run these commands on Windows from the repository root with Node.js and the pinned native tools installed:
+Run from the repository root on Windows, with Node.js and the pinned native tools installed:
 
 ```powershell
 node tools/bundle.mjs --check
 powershell -NoProfile -ExecutionPolicy RemoteSigned -File tools/check-native.ps1 -StrictTypes
 ```
 
-If the formatter reports differences, run StyLua on `src examples tests`, then rebuild with `node tools/bundle.mjs` and repeat the checks. The check script covers formatting, lint, Luau compilation, source/bundle runtime assertions, standard components, performance fixtures, native renderer captures and LSP. Review the generated screenshots in `.dev-tools/checks/`.
+The check script covers formatting, lint, Luau compilation, source/bundle runtime assertions, standard components, performance fixtures, native renderer captures and LSP. If formatting fails, run StyLua on `src examples tests`, rebuild with `node tools/bundle.mjs`, and repeat. Inspect the captures in `.dev-tools/checks/`.
 
-Before tagging a release, verify actual desktop and touch input, including close/minimize/maximize/restore, launch-icon modes and drag behavior, compact traffic-light controls, icon delivery, keyboard focus, color changes and popup cleanup. Offline captures and emulator fixtures do not prove real-device compatibility.
+Native desktop and touch interactions must be verified: window controls, launcher modes and dragging, keyboard focus/capture and hold release, translated labels, popup/modal cleanup, theme contrast, and icon delivery. Offline rendering and emulation are not proof of real-device behavior.
 
-The initial public release also needs a project license, version and changelog. Advanced controls, comprehensive theme presets/foreground customization, full accessibility support, full light-theme coverage and additional advanced controls remain unfinished. Do not label this branch a completed v1.0 release until those requirements are either completed or explicitly deferred.
+## Outstanding
 
-Centralized keybind dispatch (Press/Hold/Toggle), conflict reporting, opt-in live translations and five dark-oriented theme presets are implemented in source. Their native fixtures have not been executed yet.
+- Full light theme and comprehensive foreground/control-color/typography coverage; full accessibility including gamepad verification and text scaling.
+- 3D viewport, password input (no native secure masking contract established), tooltip/context-menu APIs, and expanded icon browsing/diagnostics.
+- Rich option icons and dynamic option replacement, additional gradient/color favorites and palettes, persistent command favorites, more extensive public type declarations and documentation website.
+- Choose a project license explicitly before the public release. Existing third-party notices remain intact.
+- Execute native fixtures, formatting, compilation, lint, type checking, visual comparisons and actual client tests.
 
-Advanced controls now include progress, badges, paged searchable selection, multi-selection, a two-to-six-stop gradient editor, line/bar charts and modal dialogs. The source and bundled fixtures cover value validation, profile round-trips, popup/modal cleanup and destruction. Native execution remains pending.
-
-Data display controls include paged list boxes, searchable/sortable tables, expandable trees, a text-only code viewer, asset-ID image gallery, animated loading indicator and empty states. The gallery does not guarantee Roblox asset availability, and the viewer does not execute code. Native tests are pending.
+Version 0.1.0-dev is a development identifier, not a published release or a claim that runtime tests pass. Do not tag v1.0 while these requirements remain unverified or unresolved.
