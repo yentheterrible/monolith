@@ -44,7 +44,10 @@ function Window.new(parent, options)
     local material = Material.new(options.Material, theme.Colors)
     local mobileSettings = Mobile.Validate(options.MobileLauncher)
     local closeBehavior = options.CloseBehavior or (if options.OnClose then "Callback" else "Destroy")
-    assert(closeBehavior == "Destroy" or closeBehavior == "Hide" or closeBehavior == "Callback", "Invalid CloseBehavior")
+    assert(
+        closeBehavior == "Destroy" or closeBehavior == "Hide" or closeBehavior == "Callback",
+        "Invalid CloseBehavior"
+    )
     assert(options.OnClose == nil or type(options.OnClose) == "function", "OnClose must be a function")
     assert(closeBehavior ~= "Callback" or options.OnClose, "Callback close behavior requires OnClose")
     local initialGeometry = Geometry.resolve(options)
@@ -1070,7 +1073,8 @@ local function addSection(owner, parent, tab, options, order)
                 title.Text = tab.Window:Translate(options.TitleKey, options.Title, options.TranslationParams)
             end
             if description then
-                description.Text = tab.Window:Translate(options.DescriptionKey, options.Description, options.TranslationParams)
+                description.Text =
+                    tab.Window:Translate(options.DescriptionKey, options.Description, options.TranslationParams)
             end
         end
         tab.Window.Localization:Bind(scope, translate)

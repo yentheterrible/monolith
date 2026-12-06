@@ -34,7 +34,10 @@ function Mobile.Validate(settings)
     assert(settings.AnchorPoint == nil or typeof(settings.AnchorPoint) == "Vector2", "Invalid launcher anchor")
     assert(settings.ShowWhenOpen == nil or type(settings.ShowWhenOpen) == "boolean", "Invalid launcher visibility")
     assert(settings.Draggable == nil or type(settings.Draggable) == "boolean", "Invalid launcher drag setting")
-    assert(settings.Icon == nil or type(settings.Icon) == "string" or type(settings.Icon) == "number", "Invalid launcher icon")
+    assert(
+        settings.Icon == nil or type(settings.Icon) == "string" or type(settings.Icon) == "number",
+        "Invalid launcher icon"
+    )
     assert(settings.IconColor == nil or typeof(settings.IconColor) == "Color3", "Invalid launcher icon color")
     return {
         Mode = mode,
@@ -99,7 +102,11 @@ function Mobile.new(window, surface, settings)
         end)
     end
     window.Scope:Connect(button.Activated, function(input)
-        local pointer = input and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1)
+        local pointer = input
+            and (
+                input.UserInputType == Enum.UserInputType.Touch
+                or input.UserInputType == Enum.UserInputType.MouseButton1
+            )
         if pointer and self.SuppressActivation then
             self.SuppressActivation = false
             return

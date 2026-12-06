@@ -276,11 +276,21 @@ end
 local function checkAdditionalManagers(Monolith, target)
     local window = Monolith.CreateWindow(target, {
         ThemePreset = "Midnight",
-        Localization = { Dictionaries = { en = { heading = "Display", label = "Enabled {name}" }, es = { heading = "Pantalla", label = "Activar {name}" } } },
+        Localization = {
+            Dictionaries = {
+                en = { heading = "Display", label = "Enabled {name}" },
+                es = { heading = "Pantalla", label = "Activar {name}" },
+            },
+        },
     })
     local tab = window:CreateTab({ Title = "Display", TitleKey = "heading" })
     local section = tab:Section({ Title = "Options" })
-    local toggle = section:Toggle({ Title = "Enabled", TitleKey = "label", TranslationParams = { name = "UI" }, Id = "translated" })
+    local toggle = section:Toggle({
+        Title = "Enabled",
+        TitleKey = "label",
+        TranslationParams = { name = "UI" },
+        Id = "translated",
+    })
     assert(toggle.Root.Name == "Enabled UI")
     assert(window:SetLanguage("es") and tab.Title == "Pantalla" and toggle.Root.Name == "Activar UI")
     assert(window:SetLanguage("unknown") and tab.Title == "Display")
@@ -317,7 +327,10 @@ local function checkAdvanced(Monolith, target)
     assert(window.Popup)
     picker:Close()
     local gradient = section:GradientEditor({ Title = "Gradient", Id = "gradient" })
-    assert(gradient:SetValue({ Rotation = 90, Stops = { { Position = 0, Color = "#123456" }, { Position = 1, Color = "#ABCDEF", Transparency = 0.3 } } }))
+    assert(gradient:SetValue({
+        Rotation = 90,
+        Stops = { { Position = 0, Color = "#123456" }, { Position = 1, Color = "#ABCDEF", Transparency = 0.3 } },
+    }))
     assert(not gradient:SetValue({ Rotation = 90, Stops = {} }))
     assert(window.Profiles:Save("advanced"))
     assert(multi:Reset() and gradient:Reset())
@@ -330,7 +343,12 @@ local function checkAdvanced(Monolith, target)
     local bars = section:BarChart({ Title = "Counts", Default = { -1, 0, 1 } })
     assert(bars:SetValue({ 5, 7 }))
     local closed = 0
-    local dialog = assert(window:Dialog({ Title = "Confirm", OnClose = function() closed += 1 end }))
+    local dialog = assert(window:Dialog({
+        Title = "Confirm",
+        OnClose = function()
+            closed += 1
+        end,
+    }))
     assert(window.Modal and dialog.Root)
     assert(dialog:Close() and not dialog:Close() and closed == 1 and not window.Modal)
     window:Destroy()
@@ -340,14 +358,22 @@ end
 local function checkDataControls(Monolith, target)
     local window = Monolith.CreateWindow(target)
     local section = window:CreateTab({ Title = "Data" }):Section({ Title = "Widgets" })
-    local list = section:ListBox({ Title = "List", Options = { "A", "B", { Id = "C", Title = "Locked", Disabled = true } } })
+    local list =
+        section:ListBox({ Title = "List", Options = { "A", "B", { Id = "C", Title = "Locked", Disabled = true } } })
     assert(list:SetValue("B") and not list:SetValue("C"))
-    local data = section:DataTable({ Title = "Table", Columns = { { Id = "name", Title = "Name" }, { Id = "count", Title = "Count" } }, Rows = { { name = "Alpha", count = 3 }, { name = "Beta", count = 2 } } })
+    local data = section:DataTable({
+        Title = "Table",
+        Columns = { { Id = "name", Title = "Name" }, { Id = "count", Title = "Count" } },
+        Rows = { { name = "Alpha", count = 3 }, { name = "Beta", count = 2 } },
+    })
     assert(data:GetVisibleCount() == 2)
     assert(data:SetQuery("alpha") and data:GetVisibleCount() == 1)
     assert(data:Sort("count", true))
     assert(not data:SetRows({ { count = {} } }))
-    local tree = section:TreeView({ Title = "Tree", Nodes = { { Id = "root", Title = "Root", Children = { { Id = "leaf", Title = "Leaf" } } } } })
+    local tree = section:TreeView({
+        Title = "Tree",
+        Nodes = { { Id = "root", Title = "Root", Children = { { Id = "leaf", Title = "Leaf" } } } },
+    })
     assert(tree:SetExpanded("root", true) and not tree:SetExpanded("missing", true))
     local viewer = section:CodeViewer({ Title = "Code", Default = "return true" })
     assert(viewer:SetValue("return false"))

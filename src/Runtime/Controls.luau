@@ -1,4 +1,3 @@
-local Input = game:GetService("UserInputService")
 local Gui = game:GetService("GuiService")
 local Components = require(script.Parent.Parent.Components)
 local Editor = require(script.Parent.ColorEditor)
@@ -127,10 +126,14 @@ local function row(section, options, widgets, scope, handle)
         if options.TitleKey or options.DescriptionKey then
             section.Window.Localization:Bind(scope, function()
                 if options.TitleKey then
-                    handle:SetTitle(section.Window:Translate(options.TitleKey, options.Title, options.TranslationParams))
+                    handle:SetTitle(
+                        section.Window:Translate(options.TitleKey, options.Title, options.TranslationParams)
+                    )
                 end
                 if options.DescriptionKey then
-                    handle:SetDescription(section.Window:Translate(options.DescriptionKey, options.Description, options.TranslationParams))
+                    handle:SetDescription(
+                        section.Window:Translate(options.DescriptionKey, options.Description, options.TranslationParams)
+                    )
                 end
             end)
         end
@@ -469,14 +472,16 @@ function Controls.Keybind(section, options)
     control = UI.Button(handle.Scope, nil, "", function()
         if manager.Recording and manager.Recording.Entry == entry then
             manager:CancelCapture()
-        elseif manager:Capture(entry, function(key)
-            if not handle.Scope.closed then
-                if key then
-                    handle:SetValue(key)
+        elseif
+            manager:Capture(entry, function(key)
+                if not handle.Scope.closed then
+                    if key then
+                        handle:SetValue(key)
+                    end
+                    control.Text = handle:GetValue()
                 end
-                control.Text = handle:GetValue()
-            end
-        end) then
+            end)
+        then
             control.Text = "Press a key"
         end
     end, 104, 28)
@@ -511,7 +516,9 @@ function Controls.Keybind(section, options)
         end,
         Mode = mode,
         Available = function()
-            return not handle.Scope.closed and not handle.Disabled and handle.Root.Visible
+            return not handle.Scope.closed
+                and not handle.Disabled
+                and handle.Root.Visible
                 and (options.Global == true or section.Window.PageVisible(section))
         end,
         Callback = options.OnPressed or function() end,

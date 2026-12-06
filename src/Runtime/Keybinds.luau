@@ -20,7 +20,7 @@ function Keybinds.Normalize(value)
     local ok, key = pcall(function()
         return Enum.KeyCode[base]
     end)
-    if not ok or not key or base == "Unknown" then
+    if not ok or not key or (base == "Unknown" or base == "None") then
         return nil
     end
     local ordered = {}
@@ -93,7 +93,13 @@ end
 
 function Keybinds:Available(entry)
     local window = self.Window
-    if window.Scope.closed or window.Destroying or not window.Root.Visible or not window:IsFocused() or window.Modal then
+    if
+        window.Scope.closed
+        or window.Destroying
+        or not window.Root.Visible
+        or not window:IsFocused()
+        or window.Modal
+    then
         return false
     end
     if entry.Available then
@@ -132,21 +138,21 @@ function Keybinds:Register(options, scope)
         self.ById[entry.Id] = entry
     end
     local manager = self
-    function entry:Destroy()
-        local index = table.find(manager.Entries, self)
+    function entry.Destroy(binding)
+        local index = table.find(manager.Entries, binding)
         if not index then
             return
         end
         table.remove(manager.Entries, index)
-        if self.Id then
-            manager.ById[self.Id] = nil
+        if binding.Id then
+            manager.ById[binding.Id] = nil
         end
-        if manager.Recording and manager.Recording.Entry == self then
+        if manager.Recording and manager.Recording.Entry == binding then
             manager:CancelCapture()
         end
-        if self.Active and self.Mode == "Hold" then
-            self.Active = false
-            invoke(self, false)
+        if binding.Active and binding.Mode == "Hold" then
+            binding.Active = false
+            invoke(binding, false)
         end
     end
     if scope then
@@ -187,7 +193,7 @@ function Keybinds:Cancel()
 end
 
 function Keybinds:_began(input, consumed)
-    if input.KeyCode == Enum.KeyCode.Unknown or self.Down[input.KeyCode] then
+    if (input.KeyCode.Name == "Unknown" or input.KeyCode.Name == "None") or self.Down[input.KeyCode] then
         return
     end
     self.Down[input.KeyCode] = true
@@ -236,8 +242,12 @@ function Keybinds:_ended(input)
             local parts = entry.HeldChord:split(" + ")
             local release = parts[#parts] == input.KeyCode.Name
             for _, item in ipairs(modifiers) do
-                if table.find(parts, item[1]) and (input.KeyCode == item[2] or input.KeyCode == item[3])
-                    and not Input:IsKeyDown(item[2]) and not Input:IsKeyDown(item[3]) then
+                if
+                    table.find(parts, item[1])
+                    and (input.KeyCode == item[2] or input.KeyCode == item[3])
+                    and not Input:IsKeyDown(item[2])
+                    and not Input:IsKeyDown(item[3])
+                then
                     release = true
                 end
             end
@@ -258,7 +268,10 @@ function Keybinds:List()
         local key = if ok then Keybinds.Normalize(value) else nil
         if key then
             counts[key] = (counts[key] or 0) + 1
-            table.insert(result, { Id = entry.Id, Title = entry.Title, Key = key, Mode = entry.Mode, Active = entry.Active })
+            table.insert(
+                result,
+                { Id = entry.Id, Title = entry.Title, Key = key, Mode = entry.Mode, Active = entry.Active }
+            )
         end
     end
     for _, entry in ipairs(result) do

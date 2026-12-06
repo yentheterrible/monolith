@@ -52,7 +52,10 @@ end
 function Palette:Register(options)
     assert(not self.Window.Scope.closed, "Window is destroyed")
     assert(type(options) == "table" and type(options.Id) == "string" and options.Id ~= "", "Command requires Id")
-    assert(type(options.Title) == "string" and options.Title ~= "" and type(options.Callback) == "function", "Command requires Title and Callback")
+    assert(
+        type(options.Title) == "string" and options.Title ~= "" and type(options.Callback) == "function",
+        "Command requires Title and Callback"
+    )
     assert(not self.Commands[options.Id], "Duplicate command ID")
     for _, field in ipairs({ "Description", "Category", "Keywords" }) do
         assert(options[field] == nil or type(options[field]) == "string", "Invalid command " .. field)
@@ -69,7 +72,14 @@ function Palette:Register(options)
 end
 
 function Palette:_componentAvailable(handle)
-    if not handle or handle.Scope.closed or not handle.Root or not handle.Root.Visible or handle.Disabled or handle.Searchable == false then
+    if
+        not handle
+        or handle.Scope.closed
+        or not handle.Root
+        or not handle.Root.Visible
+        or handle.Disabled
+        or handle.Searchable == false
+    then
         return false
     end
     local section = handle.Section
@@ -112,11 +122,25 @@ function Palette:Search(query)
         })
     end
     for id, command in pairs(self.Commands) do
-        add("command", id, command.Title, command.Description or "", command.Category or "Commands", command.Keywords or "")
+        add(
+            "command",
+            id,
+            command.Title,
+            command.Description or "",
+            command.Category or "Commands",
+            command.Keywords or ""
+        )
     end
     for id, handle in pairs(self.Window.Values) do
         if self:_componentAvailable(handle) then
-            add("component", id, handle.Root.Name, handle.SearchDescription or "", handle.Section.Tab.Title, handle.SearchKeywords or "")
+            add(
+                "component",
+                id,
+                handle.Root.Name,
+                handle.SearchDescription or "",
+                handle.Section.Tab.Title,
+                handle.SearchKeywords or ""
+            )
         end
     end
     table.sort(results, function(a, b)
@@ -173,7 +197,10 @@ function Palette:Activate(kind, id)
             return false, tostring(if success then reason or "Command rejected" else accepted)
         end
     end
-    if not self.Window.Scope.closed and (if kind == "command" then self.Commands[id] == command else self.Window.Values[id] ~= nil) then
+    if
+        not self.Window.Scope.closed
+        and (if kind == "command" then self.Commands[id] == command else self.Window.Values[id] ~= nil)
+    then
         self.Sequence += 1
         self.Recent[kind .. ":" .. id] = self.Sequence
     end
@@ -328,7 +355,12 @@ function Palette:Open()
             local point = input.Position
             local origin = panel.AbsolutePosition
             local size = panel.AbsoluteSize
-            if point.X < origin.X or point.X >= origin.X + size.X or point.Y < origin.Y or point.Y >= origin.Y + size.Y then
+            if
+                point.X < origin.X
+                or point.X >= origin.X + size.X
+                or point.Y < origin.Y
+                or point.Y >= origin.Y + size.Y
+            then
                 self:Close()
             end
         end)

@@ -147,7 +147,14 @@ function Notifications:Push(options)
     end
     local kind = options.Kind or "Info"
     local duration = if options.Duration == nil then 5 else options.Duration
-    if type(kind) ~= "string" or not colors[kind] or type(duration) ~= "number" or duration ~= duration or duration < 0 or duration > 3600 then
+    if
+        type(kind) ~= "string"
+        or not colors[kind]
+        or type(duration) ~= "number"
+        or duration ~= duration
+        or duration < 0
+        or duration > 3600
+    then
         return nil, "Invalid notification kind or duration"
     end
     if options.Description ~= nil and type(options.Description) ~= "string" then
@@ -156,7 +163,14 @@ function Notifications:Push(options)
     if not validProgress(options.Progress) then
         return nil, "Progress must be between zero and one"
     end
-    if options.Action ~= nil and (type(options.Action) ~= "table" or type(options.Action.Text) ~= "string" or type(options.Action.Callback) ~= "function") then
+    if
+        options.Action ~= nil
+        and (
+            type(options.Action) ~= "table"
+            or type(options.Action.Text) ~= "string"
+            or type(options.Action.Callback) ~= "function"
+        )
+    then
         return nil, "Action requires Text and Callback"
     end
     if #self.Queue >= 32 then
@@ -164,6 +178,7 @@ function Notifications:Push(options)
     end
     local manager = self
     local item = {
+        Error = nil :: string?,
         Title = options.Title,
         Description = options.Description or "",
         Kind = kind,
@@ -172,29 +187,29 @@ function Notifications:Push(options)
         Action = if options.Action then table.clone(options.Action) else nil,
         Scope = Scope.new(),
     }
-    function item:SetProgress(value)
-        if self.Scope.closed or not validProgress(value) then
+    function item.SetProgress(notice, value)
+        if notice.Scope.closed or not validProgress(value) then
             return false
         end
-        self.Progress = value
-        if self.PaintProgress then
-            self.PaintProgress()
+        notice.Progress = value
+        if notice.PaintProgress then
+            notice.PaintProgress()
         end
         return true
     end
-    function item:Dismiss()
-        if self.Scope.closed then
+    function item.Dismiss(notice)
+        if notice.Scope.closed then
             return
         end
         for _, list in ipairs({ manager.Active, manager.Queue }) do
-            local index = table.find(list, self)
+            local index = table.find(list, notice)
             if index then
                 table.remove(list, index)
             end
         end
-        self.Scope:Destroy()
-        self.PaintProgress = nil
-        self.Action = nil
+        notice.Scope:Destroy()
+        notice.PaintProgress = nil
+        notice.Action = nil
         manager:_advance()
     end
     table.insert(self.Queue, item)

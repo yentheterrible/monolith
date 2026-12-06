@@ -6,8 +6,12 @@ local Input = game:GetService("UserInputService")
 local Dialog = {}
 
 function Dialog.Open(window, options)
-    if type(options) ~= "table" or type(options.Title) ~= "string" or options.Title == ""
-        or (options.Description ~= nil and type(options.Description) ~= "string") then
+    if
+        type(options) ~= "table"
+        or type(options.Title) ~= "string"
+        or options.Title == ""
+        or (options.Description ~= nil and type(options.Description) ~= "string")
+    then
         return nil, "Invalid dialog options"
     end
     if options.OnClose ~= nil and type(options.OnClose) ~= "function" then
@@ -18,8 +22,12 @@ function Dialog.Open(window, options)
         return nil, "Expected one to three dialog actions"
     end
     for _, action in ipairs(actions) do
-        if type(action) ~= "table" or type(action.Title) ~= "string" or type(action.Id) ~= "string"
-            or (action.Callback ~= nil and type(action.Callback) ~= "function") then
+        if
+            type(action) ~= "table"
+            or type(action.Title) ~= "string"
+            or type(action.Id) ~= "string"
+            or (action.Callback ~= nil and type(action.Callback) ~= "function")
+        then
             return nil, "Invalid dialog action"
         end
     end

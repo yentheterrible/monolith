@@ -15,6 +15,9 @@ export type Options = {
 
 export type Role = "Window" | "Sidebar" | "Group" | "Popup"
 
+type TargetEntries = { [GuiObject]: { Role: Role, CustomColor: Color3? } }
+type Targets = typeof(setmetatable({} :: TargetEntries, { __mode = "k" }))
+
 export type Settings = {
     Opacity: number,
     SidebarOpacity: number?,
@@ -24,7 +27,7 @@ export type Settings = {
     Borders: boolean,
     Tint: Color3?,
     Colors: { [string]: Color3 }?,
-    Targets: { [GuiObject]: { Role: Role, CustomColor: Color3? } }?,
+    Targets: Targets?,
 }
 
 type Profile = {
@@ -101,7 +104,7 @@ function Material.new(options: Options?, colors: { [string]: Color3 }?): Setting
         Borders = supplied.Borders ~= false,
         Tint = supplied.Tint,
         Colors = colors,
-        Targets = if colors then setmetatable({}, { __mode = "k" }) else nil,
+        Targets = if colors then setmetatable({} :: TargetEntries, { __mode = "k" }) else nil,
     })
 end
 

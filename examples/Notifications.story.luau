@@ -2,7 +2,8 @@ local Monolith = require(game:GetService("ReplicatedStorage"):WaitForChild("Mono
 
 return function(target)
     local window = Monolith.CreateWindow(target, { Title = "Monolith", Subtitle = "Preferences" })
-    local section = window:CreateTab({ Title = "General", Icon = "lucide:settings" }):Section({ Title = "Notifications" })
+    local section =
+        window:CreateTab({ Title = "General", Icon = "lucide:settings" }):Section({ Title = "Notifications" })
     section:Toggle({ Title = "Show notifications", Default = true })
     assert(window:Notify({
         Title = "Profile saved",

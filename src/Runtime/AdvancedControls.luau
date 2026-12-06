@@ -22,8 +22,14 @@ local function parseOptions(options)
     local records, lookup = {}, {}
     for _, raw in ipairs(options) do
         local entry = if type(raw) == "string" then { Id = raw, Title = raw } else raw
-        assert(type(entry) == "table" and type(entry.Id) == "string" and entry.Id ~= ""
-            and type(entry.Title) == "string" and not lookup[entry.Id], "Invalid or duplicate option")
+        assert(
+            type(entry) == "table"
+                and type(entry.Id) == "string"
+                and entry.Id ~= ""
+                and type(entry.Title) == "string"
+                and not lookup[entry.Id],
+            "Invalid or duplicate option"
+        )
         assert(entry.Description == nil or type(entry.Description) == "string", "Invalid option description")
         assert(entry.Group == nil or type(entry.Group) == "string", "Invalid option group")
         local copy = table.clone(entry)
@@ -34,14 +40,27 @@ local function parseOptions(options)
 end
 
 local function gradientValue(value)
-    if type(value) ~= "table" or not finite(value.Rotation) or value.Rotation < 0 or value.Rotation > 360
-        or type(value.Stops) ~= "table" or #value.Stops < 2 or #value.Stops > 6 then
+    if
+        type(value) ~= "table"
+        or not finite(value.Rotation)
+        or value.Rotation < 0
+        or value.Rotation > 360
+        or type(value.Stops) ~= "table"
+        or #value.Stops < 2
+        or #value.Stops > 6
+    then
         return nil
     end
     local result = {}
     local last = -1
     for _, stop in ipairs(value.Stops) do
-        if type(stop) ~= "table" or not finite(stop.Position) or stop.Position < 0 or stop.Position > 1 or stop.Position <= last then
+        if
+            type(stop) ~= "table"
+            or not finite(stop.Position)
+            or stop.Position < 0
+            or stop.Position > 1
+            or stop.Position <= last
+        then
             return nil
         end
         local alpha = if stop.Transparency == nil then 0 else stop.Transparency
@@ -169,7 +188,8 @@ return function(Controls, row, make)
             end
             return table.freeze(result)
         end
-        local handle = make(section, options, if multiple then {} else first, normalize, if multiple then arrayEqual else nil)
+        local handle =
+            make(section, options, if multiple then {} else first, normalize, if multiple then arrayEqual else nil)
         local close, control, refresh
         local function summary()
             local value = handle:GetValue()
@@ -269,7 +289,9 @@ return function(Controls, row, make)
                 local query = string.lower(search.Text)
                 table.clear(filtered)
                 for _, item in ipairs(records) do
-                    local haystack = string.lower(item.Title .. " " .. item.Id .. " " .. (item.Group or "") .. " " .. (item.Description or ""))
+                    local haystack = string.lower(
+                        item.Title .. " " .. item.Id .. " " .. (item.Group or "") .. " " .. (item.Description or "")
+                    )
                     if string.find(haystack, query, 1, true) then
                         table.insert(filtered, item)
                     end
@@ -324,10 +346,13 @@ return function(Controls, row, make)
     end
 
     function Controls.GradientEditor(section, options)
-        local default = { Rotation = 0, Stops = {
-            { Position = 0, Color = "#72B4F1" },
-            { Position = 1, Color = "#A99BEB" },
-        } }
+        local default = {
+            Rotation = 0,
+            Stops = {
+                { Position = 0, Color = "#72B4F1" },
+                { Position = 1, Color = "#A99BEB" },
+            },
+        }
         local handle = make(section, options, default, gradientValue, gradientEqual)
         local close, control
         local function open()
@@ -395,7 +420,11 @@ return function(Controls, row, make)
                         status.Text = "Transparency must be a number (0–1)."
                         return false
                     end
-                    table.insert(stops, { Position = tonumber(field.Position.Text), Color = field.Color.Text, Transparency = transparency })
+                    table.insert(stops, {
+                        Position = tonumber(field.Position.Text),
+                        Color = field.Color.Text,
+                        Transparency = transparency,
+                    })
                 end
                 local candidate = gradientValue({ Rotation = tonumber(rotation.Text), Stops = stops })
                 if candidate then
@@ -427,7 +456,11 @@ return function(Controls, row, make)
                 end
                 local left, right = stops[widest], stops[widest + 1]
                 local color = Color3.fromHex(left.Color:sub(2)):Lerp(Color3.fromHex(right.Color:sub(2)), 0.5)
-                table.insert(stops, widest + 1, { Position = (left.Position + right.Position) / 2, Color = color, Transparency = (left.Transparency + right.Transparency) / 2 })
+                table.insert(stops, widest + 1, {
+                    Position = (left.Position + right.Position) / 2,
+                    Color = color,
+                    Transparency = (left.Transparency + right.Transparency) / 2,
+                })
                 draft = assert(gradientValue({ Rotation = draft.Rotation, Stops = stops }))
                 sync()
             end, 76, 28)
@@ -437,7 +470,8 @@ return function(Controls, row, make)
                     return
                 end
                 local stops = table.clone(draft.Stops)
-                table.remove(stops, #stops - 1)
+                local interiorIndex = #stops - 1
+                table.remove(stops, interiorIndex)
                 draft = assert(gradientValue({ Rotation = draft.Rotation, Stops = stops }))
                 sync()
             end, 76, 28)
@@ -513,7 +547,15 @@ return function(Controls, row, make)
                     local cell = w / #value
                     local base = y(0)
                     local top = y(number)
-                    UI.Frame(drawing, (i - 1) * cell + 1, math.min(base, top), math.max(1, cell - 2), math.max(1, math.abs(base - top)), accent, 2)
+                    UI.Frame(
+                        drawing,
+                        (i - 1) * cell + 1,
+                        math.min(base, top),
+                        math.max(1, cell - 2),
+                        math.max(1, math.abs(base - top)),
+                        accent,
+                        2
+                    )
                 else
                     local point = Vector2.new(3 + (i - 1) / math.max(1, #value - 1) * (w - 6), y(number))
                     if previous then

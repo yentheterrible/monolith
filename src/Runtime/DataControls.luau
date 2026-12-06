@@ -3,7 +3,8 @@ local Scope = require(script.Parent.Scope)
 local C = UI.Color
 
 local function scalar(value)
-    return type(value) == "string" or type(value) == "boolean"
+    return type(value) == "string"
+        or type(value) == "boolean"
         or (type(value) == "number" and math.abs(value) < math.huge)
 end
 
@@ -62,11 +63,20 @@ end
 
 return function(Controls, row, make)
     function Controls.ListBox(section, options)
-        assert(type(options.Options) == "table" and #options.Options > 0 and #options.Options <= 2000, "Expected 1–2000 items")
+        assert(
+            type(options.Options) == "table" and #options.Options > 0 and #options.Options <= 2000,
+            "Expected 1–2000 items"
+        )
         local items, lookup = {}, {}
         for _, candidate in ipairs(options.Options) do
             local item = if type(candidate) == "string" then { Id = candidate, Title = candidate } else candidate
-            assert(type(item) == "table" and type(item.Id) == "string" and type(item.Title) == "string" and not lookup[item.Id], "Invalid list item")
+            assert(
+                type(item) == "table"
+                    and type(item.Id) == "string"
+                    and type(item.Title) == "string"
+                    and not lookup[item.Id],
+                "Invalid list item"
+            )
             lookup[item.Id] = table.clone(item)
             table.insert(items, lookup[item.Id])
         end
@@ -124,10 +134,20 @@ return function(Controls, row, make)
     end
 
     function Controls.DataTable(section, options)
-        assert(type(options.Columns) == "table" and #options.Columns >= 1 and #options.Columns <= 4, "Expected one to four columns")
+        assert(
+            type(options.Columns) == "table" and #options.Columns >= 1 and #options.Columns <= 4,
+            "Expected one to four columns"
+        )
         local columns, ids = {}, {}
         for _, column in ipairs(options.Columns) do
-            assert(type(column) == "table" and type(column.Id) == "string" and type(column.Title) == "string" and column.Id ~= "_order" and not ids[column.Id], "Invalid column")
+            assert(
+                type(column) == "table"
+                    and type(column.Id) == "string"
+                    and type(column.Title) == "string"
+                    and column.Id ~= "_order"
+                    and not ids[column.Id],
+                "Invalid column"
+            )
             ids[column.Id] = true
             table.insert(columns, table.clone(column))
         end
@@ -174,7 +194,8 @@ return function(Controls, row, make)
                 end)
             end
             for index, column in ipairs(columns) do
-                headers[index].Text = column.Title .. (if sortKey == column.Id then (if descending then " ↓" else " ↑") else "")
+                headers[index].Text = column.Title
+                    .. (if sortKey == column.Id then (if descending then " ↓" else " ↑") else "")
             end
             refresh(true)
         end
@@ -332,7 +353,14 @@ return function(Controls, row, make)
                 local result = {}
                 for _, node in ipairs(list) do
                     total += 1
-                    assert(total <= 2000 and type(node) == "table" and type(node.Id) == "string" and type(node.Title) == "string" and not newLookup[node.Id], "Invalid tree node")
+                    assert(
+                        total <= 2000
+                            and type(node) == "table"
+                            and type(node.Id) == "string"
+                            and type(node.Title) == "string"
+                            and not newLookup[node.Id],
+                        "Invalid tree node"
+                    )
                     local copy = { Id = node.Id, Title = node.Title }
                     newLookup[copy.Id] = copy
                     copy.Children = parse(node.Children or {}, depth + 1)
@@ -440,7 +468,15 @@ return function(Controls, row, make)
         local segments = {}
         for index = 1, 8 do
             local angle = (index - 1) * math.pi / 4
-            local dot = UI.Frame(panel, 13 + math.cos(angle) * 9, 13 + math.sin(angle) * 9, 4, 4, section.Window.Theme.Colors.Accent, 2)
+            local dot = UI.Frame(
+                panel,
+                13 + math.cos(angle) * 9,
+                13 + math.sin(angle) * 9,
+                4,
+                4,
+                section.Window.Theme.Colors.Accent,
+                2
+            )
             dot.AnchorPoint = Vector2.new(0.5, 0.5)
             dot.BackgroundTransparency = (index - 1) / 9
             segments[index] = dot
@@ -488,7 +524,16 @@ return function(Controls, row, make)
         local scope = Scope.new()
         local handle = {}
         local panel = UI.Frame(nil, 0, 0, 160, 38, C.Surface, 8)
-        local label = UI.Label(panel, options.Text or (if isError then "Unable to load" else "Nothing to display"), 8, 0, 144, 38, 13, if isError then Color3.fromHex("E89A9C") else C.Muted)
+        local label = UI.Label(
+            panel,
+            options.Text or (if isError then "Unable to load" else "Nothing to display"),
+            8,
+            0,
+            144,
+            38,
+            13,
+            if isError then Color3.fromHex("E89A9C") else C.Muted
+        )
         label.TextWrapped = true
         function handle:SetText(text)
             if scope.closed or type(text) ~= "string" then
@@ -541,7 +586,7 @@ return function(Controls, row, make)
         assert(type(options.ButtonIcon) == "string" or type(options.ButtonIcon) == "number", "Expected ButtonIcon")
         assert(options.Callback == nil or type(options.Callback) == "function", "Expected Callback")
         local scope = Scope.new()
-        local handle = {}
+        local handle = { Disabled = false }
         local button = UI.Button(scope, nil, "", function()
             if not handle.Disabled then
                 call(options.Callback)
