@@ -1,0 +1,317 @@
+local UI = require(script.Parent.UI)
+local Editor = {}
+local C = UI.Color
+local white, black = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
+local palette = { "72B4F1", "A99BEB", "78CDB3", "E3B882", "EF98AA", "E9EBF1" }
+
+function Editor.Normalize(value)
+    if typeof(value) == "Color3" then
+        value = { Color = value, Transparency = 0 }
+    end
+    if type(value) ~= "table" or typeof(value.Color) ~= "Color3" then
+        return nil
+    end
+    local opacity = value.Transparency
+    if opacity == nil then
+        opacity = 0
+    end
+    if type(opacity) ~= "number" or not (opacity >= 0 and opacity <= 1) then
+        return nil
+    end
+    return table.freeze({ Color = value.Color, Transparency = opacity })
+end
+
+function Editor.Equal(a, b)
+    return math.abs(a.Color.R - b.Color.R) < 0.00001
+        and math.abs(a.Color.G - b.Color.G) < 0.00001
+        and math.abs(a.Color.B - b.Color.B) < 0.00001
+        and a.Transparency == b.Transparency
+end
+
+local function checker(root, width, height, cell)
+    for y = 0, math.ceil(height / cell) - 1 do
+        for x = 0, math.ceil(width / cell) - 1 do
+            local shade = if (x + y) % 2 == 0 then 0.68 else 0.36
+            UI.Frame(
+                root,
+                x * cell,
+                y * cell,
+                math.min(cell, width - x * cell),
+                math.min(cell, height - y * cell),
+                Color3.new(shade, shade, shade)
+            )
+        end
+    end
+end
+
+local function ring(parent, size)
+    local marker = UI.Frame(parent, 0, 0, size, size, nil, size / 2)
+    marker.AnchorPoint = Vector2.new(0.5, 0.5)
+    UI.New("UIStroke", marker, { Color = white, Thickness = 2 })
+    return marker
+end
+
+function Editor.Open(host, anchor, current, options, recent, finish)
+    local h, s, v = current.Color:ToHSV()
+    local transparency = current.Transparency
+    local closed = false
+    local panel, scope
+    local function draft()
+        return Editor.Normalize({ Color = Color3.fromHSV(h, s, v), Transparency = transparency })
+    end
+    local function close(save)
+        if closed then
+            return
+        end
+        closed = true
+        scope:Destroy()
+        finish(if save then draft() else nil)
+    end
+    panel, scope = UI.Popup(host, anchor, 382, 480, function()
+        close(false)
+    end, options.Material)
+    panel.Name = "ColorEditor"
+    local title = UI.Label(panel, options.Title, 14, 9, 270, 26, 19)
+    title.FontFace = UI.Medium
+    local x = UI.Button(scope, panel, "×", function()
+        close(false)
+    end, 28, 26)
+    x.Position = UDim2.fromOffset(340, 10)
+    UI.Round(x, 13)
+
+    local area = UI.Frame(panel, 16, 44, 350, 140, Color3.fromHSV(h, 1, 1), 8)
+    area.Name = "SaturationAndBrightness"
+    UI.Gradient(UI.Frame(area, 0, 0, 350, 140, white, 8), ColorSequence.new(white), 0, NumberSequence.new(0, 1))
+    UI.Gradient(UI.Frame(area, 0, 0, 350, 140, black, 8), ColorSequence.new(black), 90, NumberSequence.new(1, 0))
+    local svCursor = ring(area, 15)
+
+    local hue = UI.Frame(panel, 16, 204, 350, 10, white, 5)
+    UI.Label(panel, "Hue", 16, 186, 164, 14, 13, C.Muted)
+    local stops = {}
+    for index = 0, 6 do
+        table.insert(stops, ColorSequenceKeypoint.new(index / 6, Color3.fromHSV(index / 6, 1, 1)))
+    end
+    UI.Gradient(hue, ColorSequence.new(stops))
+    local hueCursor = ring(hue, 12)
+    local alpha = UI.Frame(panel, 16, 246, 350, 10, white)
+    local alphaLabel = UI.Label(panel, "", 16, 228, 190, 14, 13, C.Muted)
+    checker(alpha, 350, 10, 8)
+    local tint = UI.Frame(alpha, 0, 0, 350, 10, current.Color)
+    UI.Gradient(tint, ColorSequence.new(white), 0, NumberSequence.new(0, 1))
+    local alphaCursor = ring(alpha, 12)
+    UI.Label(panel, "Previous", 16, 265, 78, 17, 13, C.Muted)
+    UI.Label(panel, "Current", 103, 265, 78, 17, 13, C.Muted)
+    local previews = UI.Frame(panel, 16, 285, 78, 28, white)
+    checker(previews, 78, 28, 7)
+    local prior = UI.Frame(previews, 0, 0, 78, 28, current.Color, 4)
+    prior.BackgroundTransparency = current.Transparency
+    local currentSwatch = UI.Frame(panel, 103, 285, 78, 28, white)
+    checker(currentSwatch, 78, 28, 7)
+    local active = UI.Frame(currentSwatch, 0, 0, 78, 28, current.Color, 4)
+    UI.Label(panel, "Hex", 205, 265, 100, 17, 13, C.Muted)
+    local hex = UI.Entry(panel, "", 205, 285, 99, 28)
+    local status = UI.Label(panel, "", 16, 317, 350, 17, 13, C.Muted)
+    local rgb, hsv = {}, {}
+    UI.Label(panel, "RGB", 16, 339, 45, 20, 13, C.Muted)
+    UI.Label(panel, "HSV", 16, 383, 45, 20, 13, C.Muted)
+    for i, name in ipairs({ "R", "G", "B", "H", "S", "V" }) do
+        local column = (i - 1) % 3
+        local y = if i <= 3 then 358 else 402
+        local left = 16 + column * 63
+        UI.Label(panel, name, left, y, 14, 24, 13, C.Muted)
+        local input = UI.Entry(panel, "", left + 15, y, 43, 24)
+        table.insert(if i <= 3 then rgb else hsv, input)
+    end
+    local function paint(live)
+        local value = draft()
+        local color = value.Color
+        area.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
+        svCursor.Position = UDim2.fromScale(s, 1 - v)
+        hueCursor.Position = UDim2.fromScale(h, 0.5)
+        alphaCursor.Position = UDim2.fromScale(transparency, 0.5)
+        alphaLabel.Text = "Transparency  " .. math.round(transparency * 100) .. "%"
+        tint.BackgroundColor3 = color
+        active.BackgroundColor3 = color
+        active.BackgroundTransparency = transparency
+        hex.Text = "#" .. color:ToHex():upper()
+        for i, n in ipairs({ color.R * 255, color.G * 255, color.B * 255 }) do
+            rgb[i].Text = tostring(math.round(n))
+        end
+        for i, n in ipairs({ h * 360, s * 100, v * 100 }) do
+            hsv[i].Text = tostring(math.round(n))
+        end
+        if live and options.OnPreview then
+            local ok, reason = pcall(options.OnPreview, value)
+            if not ok then
+                warn("[Monolith] Color preview: " .. tostring(reason))
+            end
+        end
+    end
+
+    local function fromHex(raw)
+        local text = raw:match("^%s*#?(%x%x%x%x%x%x)%s*$")
+        if not text then
+            return false
+        end
+        h, s, v = Color3.fromHex(text):ToHSV()
+        paint(true)
+        return true
+    end
+
+    local copy = UI.Button(scope, panel, "Copy", function()
+        local clipboard = options.Clipboard
+        if clipboard and clipboard.Write then
+            local ok, result = pcall(clipboard.Write, hex.Text)
+            status.Text = if ok and result ~= false then "Copied hex color" else "Clipboard unavailable"
+        else
+            hex:CaptureFocus()
+            hex.SelectionStart = 1
+            hex.CursorPosition = #hex.Text + 1
+            status.Text = "Use your system copy shortcut"
+        end
+    end, 27, 28)
+    copy.Position = UDim2.fromOffset(309, 285)
+    local paste = UI.Button(scope, panel, "Paste", function()
+        local clipboard = options.Clipboard
+        if clipboard and clipboard.Read then
+            local ok, result = pcall(clipboard.Read)
+            status.Text = if ok
+                    and type(result) == "string"
+                    and fromHex(result)
+                then "Pasted hex color"
+                else "No valid hex color"
+        else
+            hex:CaptureFocus()
+            status.Text = "Paste into the hex field"
+        end
+    end, 27, 28)
+    paste.Position = UDim2.fromOffset(339, 285)
+
+    local function clipboardIcon(button, identifier, label)
+        button.Name = label
+        button.TextTransparency = 1
+        options.Icons:CreateInterface(button, identifier, C.Text)
+        local tooltip = UI.Frame(panel, 246, 314, 120, 23, C.Control, 6)
+        tooltip.ZIndex = 5
+        tooltip.Visible = false
+        local caption = UI.Label(tooltip, label, 0, 0, 120, 23, 13)
+        caption.TextXAlignment = Enum.TextXAlignment.Center
+        caption.ZIndex = 6
+        local function show()
+            tooltip.Visible = true
+        end
+        local function hide()
+            tooltip.Visible = false
+        end
+        scope:Connect(button.MouseEnter, show)
+        scope:Connect(button.MouseLeave, hide)
+        scope:Connect(button.SelectionGained, show)
+        scope:Connect(button.SelectionLost, hide)
+    end
+    clipboardIcon(copy, "lucide:copy", "Copy hex")
+    clipboardIcon(paste, "lucide:clipboard", "Paste hex")
+    scope:Connect(hex.FocusLost, function()
+        if not fromHex(hex.Text) then
+            status.Text = "Enter six hex digits"
+            paint(false)
+        end
+    end)
+    local function field(input, max, set)
+        scope:Connect(input.FocusLost, function()
+            local n = tonumber(input.Text)
+            if n and n >= 0 and n <= max then
+                set(n / max)
+                paint(true)
+            else
+                status.Text = "Value must be 0–" .. max
+                paint(false)
+            end
+        end)
+    end
+    local channels = { "R", "G", "B" }
+    for i, input in ipairs(rgb) do
+        field(input, 255, function(n)
+            local color = Color3.fromHSV(h, s, v)
+            local values = { color.R, color.G, color.B }
+            values[i] = n
+            h, s, v = Color3.new(values[1], values[2], values[3]):ToHSV()
+        end)
+        input.Name = channels[i]
+    end
+    for i, input in ipairs(hsv) do
+        field(input, if i == 1 then 360 else 100, function(n)
+            if i == 1 then
+                h = n
+            elseif i == 2 then
+                s = n
+            else
+                v = n
+            end
+        end)
+    end
+    UI.Drag(scope, area, function(nx, ny)
+        s, v = nx, 1 - ny
+        paint(true)
+    end)
+    UI.Drag(scope, hue, function(nx)
+        h = nx
+        paint(true)
+    end)
+    UI.Drag(scope, alpha, function(nx)
+        transparency = nx
+        paint(true)
+    end)
+
+    UI.Label(panel, "Presets", 215, 339, 151, 14, 13, C.Muted)
+    UI.Label(panel, "Recent", 215, 383, 151, 14, 13, C.Muted)
+    local function swatch(color, label, index, y)
+        local control = UI.Button(scope, panel, "", function()
+            h, s, v = color:ToHSV()
+            paint(true)
+        end, 19, 19)
+        control.Name = label
+        control.Position = UDim2.fromOffset(215 + (index - 1) * 24, y)
+        UI.Frame(control, 0, 0, 19, 19, color, 4)
+    end
+    for index = 1, math.min(6, #(options.Presets or palette)) do
+        local entry = (options.Presets or palette)[index]
+        local color = if typeof(entry) == "Color3"
+            then entry
+            else if type(entry) == "string" and entry:match("^#?%x%x%x%x%x%x$")
+                then Color3.fromHex((entry:gsub("#", "")))
+                else nil
+        if color then
+            swatch(color, "Preset " .. index, index, 358)
+        end
+    end
+    for index, entry in ipairs(recent) do
+        swatch(entry.Color, "Recent " .. index, index, 402)
+    end
+    if #recent == 0 then
+        UI.Label(panel, "No recent colors", 215, 402, 151, 24, 13, C.Muted)
+    end
+    UI.Frame(panel, 16, 434, 350, 1, C.Rule).BackgroundTransparency = 0.45
+    local cancel = UI.Button(scope, panel, "Cancel", function()
+        close(false)
+    end, 75)
+    cancel.Position = UDim2.fromOffset(208, 439)
+    local apply = UI.Button(scope, panel, "Apply", function()
+        close(true)
+    end, 75)
+    apply.Position = UDim2.fromOffset(291, 439)
+    local primary = Color3.fromHex("36577B")
+    apply.BackgroundColor3 = primary
+    apply.FontFace = UI.Medium
+    scope:Connect(apply.MouseEnter, function()
+        apply.BackgroundColor3 = primary:Lerp(C.Accent, 0.26)
+    end)
+    scope:Connect(apply.MouseLeave, function()
+        apply.BackgroundColor3 = primary
+    end)
+    paint(false)
+    return function()
+        close(false)
+    end
+end
+
+return Editor

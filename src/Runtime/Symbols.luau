@@ -1,0 +1,114 @@
+local UI = require(script.Parent.UI)
+
+-- Lucide's 24-unit outlines, sampled into line segments for offline drawing.
+-- Sources: icons/{copy,clipboard,check,chevron-down}.svg in lucide-icons/lucide.
+local lucide = {
+    copy = {
+        { 8, 10, 10, 8, 20, 8, 22, 10, 22, 20, 20, 22, 10, 22, 8, 20, 8, 10 },
+        { 4, 16, 2, 14, 2, 4, 4, 2, 14, 2, 16, 4 },
+    },
+    clipboard = {
+        { 8, 3, 9, 2, 15, 2, 16, 3, 16, 5, 15, 6, 9, 6, 8, 5, 8, 3 },
+        { 16, 4, 18, 4, 20, 6, 20, 20, 18, 22, 6, 22, 4, 20, 4, 6, 6, 4, 8, 4 },
+    },
+    check = { { 20, 6, 9, 17, 4, 12 } },
+    ["chevron-down"] = { { 6, 9, 12, 15, 18, 9 } },
+}
+
+-- Native linework for the window chrome and fallback navigation marks.
+local paths = {
+    Close = { { 4, 4, 12, 12 }, { 12, 4, 4, 12 } },
+    Minimize = { { 3, 8, 13, 8 } },
+    Resize = { { 5, 12, 12, 5 }, { 9, 12, 12, 9 } },
+    Menu = { { 2, 4, 14, 4 }, { 2, 8, 14, 8 }, { 2, 12, 10, 12 } },
+    Maximize = { { 3, 3, 13, 3 }, { 13, 3, 13, 13 }, { 13, 13, 3, 13 }, { 3, 13, 3, 3 } },
+    Back = { { 10, 3, 5, 8 }, { 5, 8, 10, 13 } },
+    Forward = { { 6, 3, 11, 8 }, { 11, 8, 6, 13 } },
+    ["lucide:sun"] = {
+        { 6, 5, 10, 5 },
+        { 10, 5, 12, 8 },
+        { 12, 8, 10, 11 },
+        { 10, 11, 6, 11 },
+        { 6, 11, 4, 8 },
+        { 4, 8, 6, 5 },
+        { 8, 0, 8, 2 },
+        { 8, 14, 8, 16 },
+        { 0, 8, 2, 8 },
+        { 14, 8, 16, 8 },
+        { 2, 2, 3, 3 },
+        { 13, 13, 14, 14 },
+        { 2, 14, 3, 13 },
+        { 13, 3, 14, 2 },
+    },
+    ["lucide:keyboard"] = {
+        { 1, 4, 15, 4 },
+        { 15, 4, 15, 12 },
+        { 15, 12, 1, 12 },
+        { 1, 12, 1, 4 },
+        { 4, 7, 5, 7 },
+        { 7, 7, 9, 7 },
+        { 11, 7, 12, 7 },
+        { 5, 9.5, 11, 9.5 },
+    },
+    ["lucide:layout-grid"] = {
+        { 2, 2, 14, 2 },
+        { 14, 2, 14, 14 },
+        { 14, 14, 2, 14 },
+        { 2, 14, 2, 2 },
+        { 8, 2, 8, 14 },
+        { 2, 8, 14, 8 },
+    },
+    ["lucide:folder-open"] = {
+        { 1, 13, 1, 3 },
+        { 1, 3, 6, 3 },
+        { 6, 3, 8, 5 },
+        { 8, 5, 13, 5 },
+        { 13, 5, 13, 7 },
+        { 1, 13, 13, 13 },
+        { 13, 13, 16, 7 },
+        { 16, 7, 4, 7 },
+        { 4, 7, 1, 13 },
+    },
+    ["lucide:layers"] = {
+        { 1, 6, 8, 2 },
+        { 8, 2, 15, 6 },
+        { 15, 6, 8, 10 },
+        { 8, 10, 1, 6 },
+        { 1, 10, 8, 14 },
+        { 8, 14, 15, 10 },
+    },
+}
+
+for name, outlines in pairs(lucide) do
+    local segments = {}
+    for _, outline in ipairs(outlines) do
+        for index = 1, #outline - 3, 2 do
+            table.insert(segments, {
+                outline[index] * 2 / 3,
+                outline[index + 1] * 2 / 3,
+                outline[index + 2] * 2 / 3,
+                outline[index + 3] * 2 / 3,
+            })
+        end
+    end
+    paths["lucide:" .. name] = segments
+end
+
+return function(parent, name, color)
+    local path = paths[name]
+    if not path then
+        return nil
+    end
+    local symbol = UI.Frame(parent, 0, 0, 16, 16)
+    symbol.Name = "Symbol"
+    symbol.AnchorPoint = Vector2.new(0.5, 0.5)
+    symbol.Position = UDim2.fromScale(0.5, 0.5)
+    for _, line in ipairs(path) do
+        local x1, y1, x2, y2 = table.unpack(line)
+        local dx, dy = x2 - x1, y2 - y1
+        local stroke = UI.Frame(symbol, (x1 + x2) / 2, (y1 + y2) / 2, math.sqrt(dx * dx + dy * dy) + 1, 2, color)
+        stroke.AnchorPoint = Vector2.new(0.5, 0.5)
+        stroke.Rotation = math.deg(math.atan2(dy, dx))
+    end
+    return symbol
+end

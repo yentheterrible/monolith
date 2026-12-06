@@ -1,0 +1,335 @@
+--!strict
+
+local Icons = require(script.Parent.Icons)
+local Material = require(script.Parent.Runtime.Material)
+local Default = require(script.Tokens)
+local defaultIcons: Icons.Handle = Icons.new()
+local builder = "rbxasset://fonts/families/BuilderSans.json"
+local regular = Font.new(builder, Enum.FontWeight.Regular)
+local medium = Font.new(builder, Enum.FontWeight.Medium)
+local separators: { [Instance]: (Frame, Frame) -> () } = {}
+
+local function groupSeparators(parent: Frame)
+    local byRow: { [Frame]: Frame } = {}
+    local watchers: { [Instance]: { RBXScriptConnection } } = {}
+    local scheduled: thread? = nil
+    local function schedule()
+        if scheduled then
+            return
+        end
+        scheduled = task.defer(function()
+            scheduled = nil
+            local first: number? = nil
+            for item in pairs(watchers) do
+                if item:IsA("GuiObject") and item.Visible and (first == nil or item.LayoutOrder < first) then
+                    first = item.LayoutOrder
+                end
+            end
+            for row, divider in pairs(byRow) do
+                local visible = first ~= nil and row.Visible and row.LayoutOrder > first
+                if divider.Visible ~= visible then
+                    divider.Visible = visible
+                end
+            end
+        end)
+    end
+    local function add(child: Instance)
+        if child.Parent ~= parent or not child:IsA("GuiObject") or watchers[child] then
+            return
+        end
+        watchers[child] = {
+            child:GetPropertyChangedSignal("Visible"):Connect(schedule),
+            child:GetPropertyChangedSignal("LayoutOrder"):Connect(schedule),
+        }
+        schedule()
+    end
+    local function remove(child: Instance)
+        for _, connection in ipairs(watchers[child] or {}) do
+            connection:Disconnect()
+        end
+        watchers[child] = nil
+        if child:IsA("Frame") then
+            byRow[child] = nil
+        end
+    end
+    local added = parent.ChildAdded:Connect(add)
+    local removed = parent.ChildRemoved:Connect(function(child)
+        if child.Parent ~= parent then
+            remove(child)
+            schedule()
+        end
+    end)
+    local closed = false
+    parent.Destroying:Once(function()
+        closed = true
+        added:Disconnect()
+        removed:Disconnect()
+        if scheduled then
+            task.cancel(scheduled)
+        end
+        for child in pairs(watchers) do
+            remove(child)
+        end
+        separators[parent] = nil
+    end)
+    separators[parent] = function(row, divider)
+        if not closed then
+            byRow[row] = divider
+            add(row)
+            schedule()
+        end
+    end
+end
+
+export type Options = {
+    Title: string,
+    Description: string?,
+    Icon: (string | number)?,
+    IconStyle: Icons.Style?,
+    Icons: Icons.Handle?,
+    Theme: typeof(Default)?,
+    Controls: { GuiObject }?,
+    Actions: { GuiObject }?,
+    LabelFraction: number?,
+    LayoutOrder: number?,
+    OnActivated: (() -> ())?,
+    Value: (string | number)?,
+}
+
+local function frame(parent: Instance?, name: string, fill: Color3?, radius: number?): Frame
+    local item = Instance.new("Frame")
+    item.Name = name
+    item.Size = UDim2.fromScale(1, 0)
+    item.AutomaticSize = Enum.AutomaticSize.Y
+    item.BackgroundTransparency = if fill then 0 else 1
+    item.BorderSizePixel = 0
+    if fill then
+        item.BackgroundColor3 = fill
+    end
+    if radius and radius > 0 then
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(0, radius)
+        corner.Parent = item
+    end
+    item.Parent = parent
+    return item
+end
+
+local function padding(parent: Instance, horizontal: number, vertical: number)
+    local inset = Instance.new("UIPadding")
+    inset.PaddingLeft = UDim.new(0, horizontal)
+    inset.PaddingRight = UDim.new(0, horizontal)
+    inset.PaddingTop = UDim.new(0, vertical)
+    inset.PaddingBottom = UDim.new(0, vertical)
+    inset.Parent = parent
+end
+
+local function stack(parent: Instance, vertical: boolean, spacing: number, alignRight: boolean?)
+    local layout = Instance.new("UIListLayout")
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.FillDirection = if vertical then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
+    layout.Padding = UDim.new(0, spacing)
+    layout.VerticalAlignment = Enum.VerticalAlignment.Center
+    if alignRight then
+        layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+    end
+    layout.Parent = parent
+    return layout
+end
+
+local function text(parent: Instance, name: string, value: string, size: number, color: Color3, face: Font): TextLabel
+    local label = Instance.new("TextLabel")
+    label.Name = name
+    label.Size = UDim2.fromScale(1, 0)
+    label.AutomaticSize = Enum.AutomaticSize.Y
+    label.BackgroundTransparency = 1
+    label.TextWrapped = true
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.FontFace = face
+    label.TextSize = size
+    label.TextColor3 = color
+    label.Text = value
+    label.Parent = parent
+    return label
+end
+
+local function copy(parent: Instance, options: Options, titleSize: number, width: number, face: Font?)
+    local theme = options.Theme or Default
+    local slot = frame(parent, "Label", nil)
+    slot.Size = UDim2.new(width, -theme.Gap, 0, 0)
+    stack(slot, false, theme.Gap)
+    local icon: GuiObject? = nil
+    local iconSize = 0
+    local words = frame(slot, "Copy", nil)
+    words.LayoutOrder = 1
+    stack(words, true, 3)
+    local title = text(words, "Title", options.Title, titleSize, theme.Text, face or regular)
+    local detail: TextLabel? = nil
+    local function setDescription(description: string?)
+        if description ~= nil then
+            if detail then
+                detail.Text = description
+            else
+                local created = text(words, "Description", description, theme.Detail, theme.Muted, regular)
+                created.LayoutOrder = 1
+                detail = created
+            end
+        elseif detail then
+            detail:Destroy()
+            detail = nil
+        end
+    end
+    local function setIcon(identifier: (string | number)?, style: Icons.Style?): (boolean, string?)
+        local nextIcon: GuiObject? = nil
+        if identifier then
+            local iconStyle: Icons.Style = if style then table.clone(style) else {}
+            iconStyle.Color = iconStyle.Color or theme.Icon
+            local registry: Icons.Handle = options.Icons or defaultIcons
+            if not style then
+                nextIcon = registry:CreateInterface(slot, identifier, theme.Icon)
+            end
+            if not nextIcon then
+                local created, reason = registry:Create(slot, identifier, iconStyle)
+                if not created then
+                    return false, reason
+                end
+                nextIcon = created.Frame
+            end
+            local resolved = assert(nextIcon)
+            resolved.AnchorPoint = Vector2.zero
+            resolved.Position = UDim2.new()
+            resolved.LayoutOrder = 0
+            iconSize = iconStyle.Size or 16
+        end
+        if icon then
+            icon:Destroy()
+        end
+        icon = nextIcon
+        words.Size = UDim2.new(1, if icon then -iconSize - theme.Gap else 0, 0, 0)
+        return true
+    end
+    local accepted, reason = setIcon(options.Icon, options.IconStyle)
+    assert(accepted, reason)
+    setDescription(options.Description)
+    return {
+        Root = slot,
+        Title = title,
+        SetDescription = setDescription,
+        SetIcon = setIcon,
+    }
+end
+
+local function controls(parent: Instance, children: { GuiObject }?, fraction: number, gap: number): Frame
+    local destination = frame(parent, "InlineControls", nil)
+    destination.Size = UDim2.fromScale(fraction, 0)
+    destination.LayoutOrder = 1
+    stack(destination, false, gap, true)
+    for index, child in ipairs(children or {}) do
+        child.LayoutOrder = index
+        child.Parent = destination
+    end
+    return destination
+end
+
+local Components = {}
+
+function Components.Container(parent: Instance, render: ((Frame) -> ())?, theme: typeof(Default)?): Frame
+    local style = theme or Default
+    local container = frame(parent, "CustomContent", style.Raised, style.Radius)
+    padding(container, style.Padding, style.Padding)
+    stack(container, true, style.Gap)
+    if render then
+        render(container)
+    end
+    return container
+end
+
+function Components.Section(parent: Instance, options: Options, material: Material.Settings?)
+    local theme = options.Theme or Default
+    local section = frame(parent, options.Title, nil)
+    section.LayoutOrder = options.LayoutOrder or 0
+    stack(section, true, theme.Gap)
+    local header = frame(section, "Header", nil)
+    padding(header, theme.Padding, 0)
+    stack(header, false, theme.Gap)
+    local labelWidth = if options.Actions and #options.Actions > 0 then 0.62 else 1
+    copy(header, options, theme.Heading, labelWidth, medium)
+    local actions = controls(header, options.Actions, 1 - labelWidth, theme.Gap)
+    local body = frame(section, "Body", theme.Surface, theme.Radius)
+    Material.apply(body, "Group", material or Material.Default, if options.Theme then theme.Surface else nil)
+    body:SetAttribute("MonolithGroupedRows", true)
+    groupSeparators(body)
+    body.LayoutOrder = 1
+    stack(body, true, 0)
+    return { Root = section, Body = body, Actions = actions }
+end
+
+function Components.Row(parent: Instance, options: Options)
+    local theme = options.Theme or Default
+    local width = options.LabelFraction or (if options.Controls and #options.Controls > 0 then 0.62 else 1)
+    assert(width > 0 and width <= 1, "LabelFraction must be greater than zero and at most 1")
+    local root = frame(nil, options.Title, nil)
+    root.LayoutOrder = options.LayoutOrder or 0
+    local content = root
+    local attachDivider = separators[parent]
+    local divider: Frame? = nil
+    if attachDivider then
+        stack(root, true, 0).HorizontalAlignment = Enum.HorizontalAlignment.Center
+        local separator = Instance.new("Frame")
+        separator.Name = "Separator"
+        separator.Size = UDim2.new(1, -2 * theme.Padding, 0, 1)
+        separator.BackgroundColor3 = theme.Border
+        separator.BackgroundTransparency = 0.72
+        separator.Visible = false
+        separator.BorderSizePixel = 0
+        separator.Parent = root
+        divider = separator
+        content = frame(root, "Content", nil)
+        content.LayoutOrder = 1
+    end
+    padding(content, theme.Padding, theme.Gap + 2)
+    stack(content, false, theme.Gap)
+    local ok, label = pcall(copy, content, options, theme.Body, width)
+    if not ok then
+        root:Destroy()
+        error(label, 0)
+    end
+    local inline = controls(content, options.Controls, 1 - width, theme.Gap)
+    root.Parent = parent
+    if attachDivider and divider then
+        attachDivider(root, divider)
+    end
+    return { Root = root, Controls = inline, Label = label }
+end
+
+function Components.NavigationRow(parent: Instance, options: Options)
+    local onActivated = assert(options.OnActivated, "NavigationRow requires a callback")
+    local theme = options.Theme or Default
+    local button = Instance.new("TextButton")
+    button.Name = options.Title
+    button.Size = UDim2.fromScale(1, 0)
+    button.AutomaticSize = Enum.AutomaticSize.Y
+    button.Text = ""
+    button.BackgroundColor3 = theme.Surface
+    button.BorderSizePixel = 0
+    button.LayoutOrder = options.LayoutOrder or 0
+    button.Activated:Connect(onActivated)
+    local item = Components.Row(button, options)
+    button.Parent = parent
+    return { Root = button, Controls = item.Controls }
+end
+
+function Components.Statistic(parent: Instance, options: Options)
+    local theme = options.Theme or Default
+    local stat = frame(parent, options.Title, theme.Raised, theme.Radius)
+    stat.LayoutOrder = options.LayoutOrder or 0
+    stack(stat, true, 5)
+    padding(stat, theme.Padding, theme.Padding)
+    copy(stat, options, theme.Detail, 1)
+    local value = text(stat, "Value", tostring(options.Value or 0), theme.Statistic, theme.Text, medium)
+    value.LayoutOrder = 1
+    return { Root = stat, Value = value }
+end
+
+Components.Tokens = Default
+return Components

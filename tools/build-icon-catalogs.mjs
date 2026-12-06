@@ -1,0 +1,217 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const mappingCommit = '46d30c19ba7bc601d6ec794a48dc3a89568b1eec';
+const artworkCommit = '2ae16bb229ca3e980fc6568310ffdeb2e7d5d63d';
+const rawGitHub = 'https://raw.githubusercontent.com';
+const mappings = `${rawGitHub}/Footagesus/Icons/${mappingCommit}`;
+const artwork = `${rawGitHub}/iconify/icon-sets/${artworkCommit}/json`;
+const output = 'preview/data';
+const native = 'src/Icons/Packs';
+
+const packs = {
+  lucide: { title: 'Lucide', upstream: 'lucide', license: 'ISC / MIT' },
+  solar: { title: 'Solar', upstream: 'solar', license: 'CC BY 4.0' },
+  gravity: { title: 'Gravity UI', upstream: 'gravity-ui', license: 'MIT' },
+  craft: { title: 'Craft', license: 'CC BY 4.0' },
+};
+
+const styleAliases = {
+  'arrow.left': 'lucide:arrow-left',
+  'arrow.right': 'lucide:arrow-right',
+  'bell': 'lucide:bell',
+  'chevron.down': 'lucide:chevron-down',
+  'command': 'lucide:command',
+  'doc': 'lucide:file',
+  'folder': 'lucide:folder',
+  'gearshape': 'lucide:settings',
+  'house': 'lucide:house',
+  'house.fill': 'solar:home-2-bold',
+  'magnifyingglass': 'lucide:search',
+  'person.crop.circle': 'lucide:circle-user-round',
+  'plus.circle': 'lucide:circle-plus',
+  'slider.horizontal.3': 'lucide:sliders-horizontal',
+  'square.and.arrow.up': 'lucide:share',
+  'xmark': 'lucide:x',
+};
+
+const interfaceIcons = [
+  'activity', 'arrow-down-to-line', 'arrow-left', 'arrow-right', 'arrow-up-from-line',
+  'book-open', 'check', 'chevron-down', 'chevron-right', 'circle-alert', 'circle-help',
+  'command', 'copy', 'folder-open', 'history', 'keyboard', 'layers', 'layout-grid',
+  'list-filter', 'minus', 'monitor', 'palette', 'plus', 'rotate-ccw', 'search',
+  'settings', 'sliders-horizontal', 'sparkles', 'square', 'x',
+];
+
+async function get(url) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
+  if (!response.ok) throw new Error(`${response.status} fetching ${url}`);
+  return response;
+}
+
+async function write(path, value) {
+  await writeFile(resolve(root, path), value);
+}
+
+function requireMatch(text, pattern, context) {
+  const match = text.match(pattern);
+  if (!match) throw new Error(`Malformed manifest at ${context}`);
+  return match;
+}
+
+// These are two generated data formats. Read fields, never execute the source.
+function readMapping(text) {
+  const atlasStart = text.indexOf('Icons = {');
+  if (atlasStart < 0) {
+    return Object.fromEntries(
+      [...text.matchAll(/^\s*\["([^"\r\n]+)"\]\s*=\s*"rbxassetid:\/\/(\d+)",?\s*$/gm)]
+        .map(([, name, asset]) => [name, { asset }]),
+    );
+  }
+  const sheets = Object.fromEntries(
+    [...text.slice(0, atlasStart).matchAll(/\["(\d+)"\]\s*=\s*"rbxassetid:\/\/(\d+)"/g)]
+      .map(([, index, asset]) => [index, asset]),
+  );
+  const entries = Object.create(null);
+  const blocks = text.slice(atlasStart).matchAll(
+    /^ {8}(?:\["([^"\r\n]+)"\]|([a-zA-Z_]\w*))\s*=\s*\{([\s\S]*?)^ {8}\},\s*$/gm,
+  );
+  for (const [, quoted, bare, block] of blocks) {
+    const name = quoted ?? bare;
+    const [, index] = requireMatch(block, /\bImage\s*=\s*(\d+)/, name);
+    const [, x, y] = requireMatch(block, /ImageRectPosition\s*=\s*Vector2\.new\(\s*(\d+),\s*(\d+)\)/, name);
+    const [, width, height] = requireMatch(block, /ImageRectSize\s*=\s*Vector2\.new\(\s*(\d+),\s*(\d+)\)/, name);
+    if (!sheets[index] || Number(width) <= 0 || Number(height) <= 0 || Object.hasOwn(entries, name)) {
+      throw new Error(`Invalid atlas mapping: ${name}`);
+    }
+    const partBlock = block.match(/\bParts\s*=\s*\{([^}]+)\}/);
+    const parts = partBlock ? [...partBlock[1].matchAll(/\[(\d+)\]\s*=\s*"([^"]+)"/g)]
+      .sort((a, b) => Number(a[1]) - Number(b[1])).map((part) => part[2]) : [];
+    entries[name] = { asset: sheets[index], rect: [x, y, width, height].map(Number), parts };
+  }
+  for (const [name, entry] of Object.entries(entries)) {
+    for (const part of entry.parts) {
+      if (!Object.hasOwn(entries, part)) throw new Error(`Missing part ${name}:${part}`);
+    }
+  }
+  return entries;
+}
+
+function artFor(set, name) {
+  const alias = set.aliases?.[name];
+  const icon = set.icons[alias?.parent ?? name];
+  if (!icon) return null;
+  return {
+    b: icon.body,
+    w: icon.width ?? set.width ?? 16,
+    h: icon.height ?? set.height ?? 16,
+    ...(icon.left || icon.top ? { x: icon.left ?? 0, y: icon.top ?? 0 } : {}),
+    ...(alias?.rotate ? { rotate: alias.rotate } : {}),
+    ...(alias?.hFlip ? { hFlip: true } : {}),
+    ...(alias?.vFlip ? { vFlip: true } : {}),
+  };
+}
+
+function lua(value) {
+  // Catalog names and IDs are ordinary ASCII strings in this snapshot.
+  if (!/^[\x20-\x7E]+$/.test(value)) throw new Error(`Unexpected Luau string: ${value}`);
+  return JSON.stringify(value);
+}
+
+function luaPack(entries) {
+  return `-- Generated by tools/build-icon-catalogs.mjs. See docs/icons.md for attribution.
+return {
+${Object.keys(entries).sort().map((name) => {
+    const entry = entries[name];
+    const asset = lua(`rbxassetid://${entry.asset}`);
+    if (!entry.rect) return `    [${lua(name)}] = ${asset},`;
+    const parts = entry.parts.length ? `, Parts = {${entry.parts.map(lua).join(', ')}}` : '';
+    return `    [${lua(name)}] = { Image = ${asset}, Rect = {${entry.rect.join(', ')}}${parts} },`;
+  }).join('\n')}
+}
+`;
+}
+
+async function getCraftTextures(entries) {
+  const assets = [...new Set(Object.values(entries).map(({ asset }) => asset))];
+  const uri = `https://thumbnails.roblox.com/v1/assets?assetIds=${assets.join(',')}&size=512x512&format=Png`;
+  const ready = new Map();
+  for (let attempt = 0; attempt < 3 && ready.size < assets.length; attempt++) {
+    const { data } = await (await get(uri)).json();
+    for (const row of data) {
+      if (row.state === 'Completed' && assets.includes(String(row.targetId)) && row.imageUrl) {
+        ready.set(String(row.targetId), row.imageUrl);
+      }
+    }
+    if (attempt < 2 && ready.size < assets.length) await new Promise((done) => setTimeout(done, 850));
+  }
+  await Promise.all([...ready.entries()].map(async ([id, url]) => {
+    const file = Buffer.from(await (await get(url)).arrayBuffer());
+    if (file.toString('hex', 0, 8) !== '89504e470d0a1a0a' || file.readUInt32BE(16) !== 512 || file.readUInt32BE(20) !== 512) {
+      throw new Error(`Unexpected thumbnail format for Craft sheet ${id}`);
+    }
+    await write(`${output}/craft/${id}.png`, file);
+  }));
+  return ready;
+}
+
+await Promise.all([native, output, `${output}/craft`, 'licenses']
+  .map((path) => mkdir(resolve(root, path), { recursive: true })));
+
+const sources = await Promise.all(Object.entries(packs).map(async ([id, pack]) => {
+  const [manifest, set] = await Promise.all([
+    get(`${mappings}/${id}/dist/Icons.lua`).then((response) => response.text()),
+    pack.upstream ? get(`${artwork}/${pack.upstream}.json`).then((response) => response.json()) : null,
+  ]);
+  const entries = readMapping(manifest);
+  if (Object.keys(entries).length === 0) throw new Error(`Catalog ${id} was empty`);
+  return { id, pack, entries, set };
+}));
+const craft = sources.find(({ id }) => id === 'craft');
+const textures = await getCraftTextures(craft.entries);
+
+const allNames = new Set();
+const information = [];
+for (const { id, pack, entries, set } of sources) {
+  const records = Object.keys(entries).sort().map((name) => {
+    const entry = entries[name];
+    const art = set ? artFor(set, name) : null;
+    allNames.add(`${id}:${name}`);
+    return {
+      n: name,
+      a: entry.asset,
+      ...(art ? { v: art } : {}),
+      ...(entry.rect ? { r: entry.rect, atlas: textures.has(entry.asset) } : {}),
+    };
+  });
+  information.push({ id, title: pack.title, license: pack.license, count: records.length,
+    vectors: records.filter(({ v }) => v).length, atlased: records.filter(({ atlas }) => atlas).length });
+  await write(`${native}/${id}.luau`, luaPack(entries));
+  await write(`${output}/${id}.json`, JSON.stringify(records));
+}
+
+for (const [alias, target] of Object.entries(styleAliases)) {
+  if (!allNames.has(target)) throw new Error(`Alias ${alias} points at missing icon ${target}`);
+}
+await write(`${native}/Aliases.luau`, `-- Substitutes from the licensed catalogs. No Apple icon data.
+return {
+${Object.entries(styleAliases).map(([name, target]) => `    [${lua(name)}] = ${lua(target)},`).join('\n')}
+}
+`);
+const lucide = sources.find(({ id }) => id === 'lucide').set;
+const glyphs = Object.fromEntries(interfaceIcons.map((name) => [name, artFor(lucide, name)]));
+if (Object.values(glyphs).includes(null)) throw new Error('An interface glyph is missing');
+
+await Promise.all([
+  write(`${output}/index.json`, JSON.stringify({ mappingCommit, artworkCommit, packs: information, aliases: styleAliases })),
+  write(`${output}/ui.json`, JSON.stringify(glyphs)),
+  ...[
+    ['Footagesus-Icons.txt', `${mappings}/LICENSE`],
+    ['Lucide.txt', `${rawGitHub}/lucide-icons/lucide/main/LICENSE`],
+    ['Feather.txt', `${rawGitHub}/feathericons/feather/master/LICENSE`],
+    ['Gravity-UI.txt', `${rawGitHub}/gravity-ui/icons/main/LICENSE`],
+  ].map(async ([name, url]) => write(`licenses/${name}`, await (await get(url)).text())),
+]);
+console.table(information);

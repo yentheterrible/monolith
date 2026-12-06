@@ -1,0 +1,7 @@
+base: roblox
+globals:
+  assert:
+    args:
+      - type: any
+      - type: any
+        required: false

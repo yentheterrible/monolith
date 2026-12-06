@@ -1,0 +1,11 @@
+{
+  "name": "Monolith Tests",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Monolith": { "$path": "../src" },
+      "MonolithBundle": { "$path": "../dist/Monolith.luau" }
+    }
+  }
+}
