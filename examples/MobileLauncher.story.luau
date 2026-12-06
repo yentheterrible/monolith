@@ -4,7 +4,7 @@ return function(target)
     local window = Monolith.CreateWindow(target, {
         Title = "Monolith",
         Subtitle = "Mobile preferences",
-        MobileLauncher = { Mode = "On" },
+        MobileLauncher = { Mode = "On", Draggable = true },
         CloseBehavior = "Hide",
         Theme = { Accent = Color3.fromHex("A99BEB") },
     })

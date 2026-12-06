@@ -1,0 +1,18 @@
+# Release verification
+
+This branch adds window close modes, a configurable mobile launcher, custom branding, live accent and material colors, command palette and notification manager. The standalone distributions are rebuilt from the same source.
+
+## Build and test
+
+Run these commands on Windows from the repository root with Node.js and the pinned native tools installed:
+
+```powershell
+node tools/bundle.mjs --check
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File tools/check-native.ps1 -StrictTypes
+```
+
+If the formatter reports differences, run StyLua on `src examples tests`, then rebuild with `node tools/bundle.mjs` and repeat the checks. The check script covers formatting, lint, Luau compilation, source/bundle runtime assertions, standard components, performance fixtures, native renderer captures and LSP. Review the generated screenshots in `.dev-tools/checks/`.
+
+Before tagging a release, verify actual desktop and touch input, including close/minimize/maximize/restore, launch-icon modes and drag behavior, icon delivery, keyboard focus, color changes and popup cleanup. Offline captures and emulator fixtures do not prove real-device compatibility.
+
+The initial public release also needs a project license, version and changelog. Advanced controls, comprehensive theme presets/foreground customization, centralized keybindings, localization and full accessibility support remain unfinished. Do not label this branch a completed v1.0 release until those requirements are either completed or explicitly deferred.

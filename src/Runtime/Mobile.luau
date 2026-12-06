@@ -33,13 +33,15 @@ function Mobile.Validate(settings)
     assert(settings.Position == nil or typeof(settings.Position) == "UDim2", "Invalid launcher position")
     assert(settings.AnchorPoint == nil or typeof(settings.AnchorPoint) == "Vector2", "Invalid launcher anchor")
     assert(settings.ShowWhenOpen == nil or type(settings.ShowWhenOpen) == "boolean", "Invalid launcher visibility")
+    assert(settings.Draggable == nil or type(settings.Draggable) == "boolean", "Invalid launcher drag setting")
     assert(settings.Icon == nil or type(settings.Icon) == "string" or type(settings.Icon) == "number", "Invalid launcher icon")
     assert(settings.IconColor == nil or typeof(settings.IconColor) == "Color3", "Invalid launcher icon color")
     return {
         Mode = mode,
         Size = size,
-        Position = settings.Position or UDim2.new(1, -16, 0, 16),
-        AnchorPoint = settings.AnchorPoint or Vector2.new(1, 0),
+        Position = settings.Position or UDim2.new(1, -16, 1, -16),
+        AnchorPoint = settings.AnchorPoint or Vector2.new(1, 1),
+        Draggable = settings.Draggable == true,
         ShowWhenOpen = settings.ShowWhenOpen ~= false,
         Icon = settings.Icon,
         IconColor = settings.IconColor,
@@ -71,7 +73,37 @@ function Mobile.new(window, surface, settings)
     if not ok then
         warn("[Monolith] Mobile launcher: " .. tostring(reason))
     end
-    window.Scope:Connect(button.Activated, function()
+    if settings.Draggable then
+        UI.PointerGesture(window.Scope, button, function()
+            self.SuppressActivation = false
+            local start = button.AbsolutePosition - surface.AbsolutePosition + button.AbsoluteSize * button.AnchorPoint
+            return function(delta)
+                if not self.SuppressActivation and delta.Magnitude < 6 then
+                    return
+                end
+                self.SuppressActivation = true
+                local viewport = surface.AbsoluteSize
+                if viewport.X <= 0 or viewport.Y <= 0 then
+                    return
+                end
+                local anchor = button.AnchorPoint
+                local size = button.AbsoluteSize
+                local minX = 8 + size.X * anchor.X
+                local minY = 8 + size.Y * anchor.Y
+                local maxX = math.max(minX, viewport.X - 8 - size.X * (1 - anchor.X))
+                local maxY = math.max(minY, viewport.Y - 8 - size.Y * (1 - anchor.Y))
+                local x = math.clamp(start.X + delta.X, minX, maxX)
+                local y = math.clamp(start.Y + delta.Y, minY, maxY)
+                button.Position = UDim2.fromScale(x / viewport.X, y / viewport.Y)
+            end
+        end)
+    end
+    window.Scope:Connect(button.Activated, function(input)
+        local pointer = input and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1)
+        if pointer and self.SuppressActivation then
+            self.SuppressActivation = false
+            return
+        end
         if not window.Modal then
             window:SetVisible(not window.Root.Visible)
         end

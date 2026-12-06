@@ -5,6 +5,18 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const source = resolve(root, 'src');
 const modules = new Map();
+const check = process.argv.includes('--check');
+const normalize = (value) => value.replaceAll('\r\n', '\n');
+
+async function output(path, content) {
+  const file = resolve(root, path);
+  if (check) {
+    const existing = normalize(await readFile(file, 'utf8'));
+    if (existing !== content) throw new Error(`Stale distribution: ${path}. Run node tools/bundle.mjs.`);
+  } else {
+    await writeFile(file, content);
+  }
+}
 
 async function scan(directory) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
@@ -14,7 +26,7 @@ async function scan(directory) {
       const name = relative(source, file).replaceAll('\\', '/').replace(/\.luau$/, '');
       const id = name.split('/').filter((part) => part !== 'init').join('/');
       if (modules.has(id)) throw new Error(`Duplicate module ${id}`);
-      modules.set(id, await readFile(file, 'utf8'));
+      modules.set(id, normalize(await readFile(file, 'utf8')));
     }
   }
 }
@@ -50,8 +62,8 @@ end
 ${definitions.join('\n')}
 return requireModule("")
 `;
-await mkdir(resolve(root, 'dist'), { recursive: true });
-await writeFile(resolve(root, 'dist/Monolith.luau'), bundle);
+if (!check) await mkdir(resolve(root, 'dist'), { recursive: true });
+await output('dist/Monolith.luau', bundle);
 const escape = (value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 function item(className, name, contents = '', code) {
   const script = code === undefined ? '' : `<ProtectedString name="Source">${escape(code)}</ProtectedString>`;
@@ -59,13 +71,13 @@ function item(className, name, contents = '', code) {
 }
 const moduleScript = item('ModuleScript', 'Monolith', '', bundle);
 const model = (content) => `<?xml version="1.0" encoding="utf-8"?>\n<roblox version="4"><External>null</External><External>nil</External>${content}</roblox>\n`;
-await writeFile(resolve(root, 'dist/Monolith.rbxmx'), model(moduleScript));
+await output('dist/Monolith.rbxmx', model(moduleScript));
 const [showcaseCode, clientCode] = await Promise.all([
   readFile(resolve(root, 'examples/Showcase.luau'), 'utf8'),
   readFile(resolve(root, 'examples/Showcase.client.luau'), 'utf8'),
 ]);
-const storage = item('ReplicatedStorage', 'ReplicatedStorage', moduleScript + item('ModuleScript', 'MonolithShowcase', '', showcaseCode));
+const storage = item('ReplicatedStorage', 'ReplicatedStorage', moduleScript + item('ModuleScript', 'MonolithShowcase', '', normalize(showcaseCode)));
 const player = item('StarterPlayer', 'StarterPlayer',
-  item('StarterPlayerScripts', 'StarterPlayerScripts', item('LocalScript', 'MonolithShowcase', '', clientCode)));
-await writeFile(resolve(root, 'dist/Monolith-Showcase.rbxlx'), model(storage + player));
-console.log(`Bundled ${modules.size} modules, ${Buffer.byteLength(bundle)} bytes.`);
+  item('StarterPlayerScripts', 'StarterPlayerScripts', item('LocalScript', 'MonolithShowcase', '', normalize(clientCode))));
+await output('dist/Monolith-Showcase.rbxlx', model(storage + player));
+console.log(`${check ? 'Verified' : 'Bundled'} ${modules.size} modules, ${Buffer.byteLength(bundle)} bytes.`);

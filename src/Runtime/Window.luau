@@ -374,7 +374,11 @@ function Window.new(parent, options)
 end
 
 function Window:GetTheme()
-    return self.Theme:Get()
+    local colors = Material.defaultColors()
+    for role, color in pairs(self.Theme:Get()) do
+        colors[role] = color
+    end
+    return colors
 end
 
 function Window:SetTheme(colors, reset)
@@ -898,6 +902,9 @@ function Window:Destroy()
         self.Brand.Icon = nil
     end
     self.Scope:Destroy()
+    if self.Material.Targets then
+        table.clear(self.Material.Targets)
+    end
     self.Profiles:Destroy()
     table.clear(self.Tabs)
     table.clear(self.History)

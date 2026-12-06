@@ -104,7 +104,7 @@ local window = Monolith.CreateWindow(parent, {
 })
 ```
 
-The launcher supports `Auto` (touch-preferred input), `On` and `Off`, configurable position and anchor, and its own icon and tint. It inherits the window logo unless overridden. The ordinary restore control remains available if the launcher is disabled. `window:SetMobileLauncherMode(mode)` changes the mode at runtime. `SetLogo(identifier, color?)` accepts a catalog icon or numeric Roblox image ID; `SetLogo(nil)` restores the built-in mark.
+The launcher supports `Auto` (touch-preferred input), `On` and `Off`, configurable position and anchor, optional dragging (`Draggable = true`), and its own icon and tint. It inherits the window logo unless overridden. The ordinary restore control remains available if the launcher is disabled. `window:SetMobileLauncherMode(mode)` changes the mode at runtime. `SetLogo(identifier, color?)` accepts a catalog icon or numeric Roblox image ID; `SetLogo(nil)` restores the built-in mark.
 
 `Minimize()` hides the window and closes overlays; `RestoreWindow()` restores it. `SetMaximized(true/false)` updates geometry. `RequestClose()` honors `CloseBehavior` (`Destroy`, `Hide` or `Callback`); an `OnClose` callback returning false vetoes the close. These changes need native input and rendering verification.
 

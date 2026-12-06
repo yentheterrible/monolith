@@ -113,6 +113,9 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
         settings.Targets[target] = { Role = role, CustomColor = customColor }
     end
     local chosen = customColor or (settings.Colors and settings.Colors[role])
+    if customColor == nil and chosen == profile.Base then
+        chosen = nil
+    end
     local base = chosen or profile.Base
     local transmission = (1 - settings.Opacity) * profile.Transmission
     local override = if role == "Sidebar"
@@ -180,6 +183,14 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
             shadow.Parent = target
         end
     end
+end
+
+function Material.defaultColors(): { [string]: Color3 }
+    local colors: { [string]: Color3 } = {}
+    for role, profile in pairs(profiles) do
+        colors[role] = profile.Base
+    end
+    return colors
 end
 
 function Material.refresh(settings: Settings, changed: { [string]: boolean })
