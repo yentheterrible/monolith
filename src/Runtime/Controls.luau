@@ -55,6 +55,7 @@ local function row(section, options, widgets, scope, handle)
                 return false, "Expected a description on a live component"
             end
             composition.Label.SetDescription(description)
+            handle.SearchDescription = description
             return true
         end
         function handle:SetIcon(identifier, style)
@@ -136,6 +137,10 @@ local function make(section, options, default, normalize, equal)
         assert(type(id) == "string" and id ~= "" and not section.Window.Values[id], "Invalid or duplicate control ID")
     end
     local handle = Value.new(settings, normalize, equal)
+    handle.Section = section
+    handle.Searchable = options.Searchable ~= false
+    handle.SearchDescription = options.Description
+    handle.SearchKeywords = if type(options.SearchKeywords) == "string" then options.SearchKeywords else ""
     local window = section.Window
     if id then
         window.Values[id] = handle
@@ -146,6 +151,10 @@ local function make(section, options, default, normalize, equal)
     handle.Scope:Give(function()
         if id and window.Values[id] == handle then
             window.Values[id] = nil
+            if window.CommandPalette then
+                window.CommandPalette.Favorites["component:" .. id] = nil
+                window.CommandPalette.Recent["component:" .. id] = nil
+            end
         end
         if handle.Root then
             handle.Root:Destroy()

@@ -159,7 +159,65 @@ local function check(Monolith, target)
     assert(not toggle:SetValue(true) and not color:SetValue(Color3.new(0, 0, 0)))
 end
 
+local function checkManagers(Monolith, target)
+    local window = Monolith.CreateWindow(target, { Title = "Manager fixture" })
+    local tab = window:CreateTab({ Title = "Appearance" })
+    local section = tab:Section({ Title = "Display" })
+    local toggle = section:Toggle({ Title = "Keyboard hints", Id = "hints", SearchKeywords = "shortcuts" })
+    section:Toggle({ Title = "Private preference", Id = "private", Searchable = false })
+    local palette = window.CommandPalette
+    local calls = 0
+    local remove = palette:Register({
+        Id = "refresh",
+        Title = "Refresh data",
+        Keywords = "reload",
+        Callback = function()
+            calls += 1
+        end,
+    })
+    assert(palette:Search("keyboard")[1].Id == "hints")
+    assert(palette:Search("kbd")[1].Id == "hints")
+    assert(#palette:Search("private") == 0)
+    assert(palette:Search("reload")[1].Id == "refresh")
+    assert(palette:SetFavorite("command", "refresh", true))
+    assert(palette:Activate("command", "refresh") and calls == 1)
+    assert(palette:Activate("component", "hints"))
+    toggle:SetDisabled(true)
+    assert(#palette:Search("keyboard") == 0)
+    toggle:SetDisabled(false)
+    toggle:SetTitle("New title")
+    assert(palette:Search("new title")[1].Id == "hints")
+    remove()
+    assert(#palette:Search("refresh") == 0)
+    assert(palette:Open())
+    assert(window.Overlay:FindFirstChild("CommandPaletteShield") and window.Modal)
+    palette:Close()
+    assert(not window.Modal and not window.Overlay:FindFirstChild("CommandPaletteShield"))
+    local notices = {}
+    for index = 1, 4 do
+        notices[index] = assert(window:Notify({ Title = "Notice " .. index, Duration = 0, Progress = 0 }))
+    end
+    assert(#window.Notifications.Active == 3 and #window.Notifications.Queue == 1)
+    assert(notices[4]:SetProgress(0.75))
+    assert(not notices[4]:SetProgress(2))
+    notices[1]:Dismiss()
+    assert(#window.Notifications.Active == 3 and #window.Notifications.Queue == 0)
+    assert(notices[4].Panel and notices[4].Progress == 0.75)
+    assert(#window.Notifications:GetHistory() == 4)
+    window.Notifications:Clear()
+    assert(#window.Notifications.Active == 0 and #window.Notifications.Queue == 0)
+    assert(notices[4].Scope.closed)
+    local active = assert(window:Notify({ Title = "Cleanup", Duration = 30 }))
+    assert(palette:Open())
+    window:Destroy()
+    window:Destroy()
+    assert(active.Scope.closed and not active.Panel and not palette.OpenScope)
+    assert(not window:Notify({ Title = "Destroyed" }))
+end
+
 return function(target)
+    checkManagers(require(storage.Monolith), target)
+    checkManagers(require(storage.MonolithBundle), target)
     checkProfileAutomation(require(storage.Monolith), target)
     checkProfileAutomation(require(storage.MonolithBundle), target)
     check(require(storage.Monolith), target)

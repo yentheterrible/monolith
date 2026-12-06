@@ -5,6 +5,8 @@ local Navigation = require(script.Parent.Navigation)
 local Layout = require(script.Parent.Layout)
 local Material = require(script.Parent.Material)
 local Controls = require(script.Parent.Controls)
+local Notifications = require(script.Parent.Notifications)
+local Palette = require(script.Parent.Palette)
 local Profiles = require(script.Parent.Profiles)
 local Scope = require(script.Parent.Scope)
 local UI = require(script.Parent.UI)
@@ -355,7 +357,13 @@ function Window.new(parent, options)
     if #group > 1 then
         window:Focus()
     end
+    window.Notifications = Notifications.new(window)
+    window.CommandPalette = Palette.new(window)
     return window
+end
+
+function Window:Notify(options)
+    return self.Notifications:Push(options)
 end
 
 function Window:Focus()

@@ -72,3 +72,19 @@ Currently in development. Compatibility and features may change.
 - The respective icon pack authors.
 
 Third-party notices are available in [licenses](licenses/).
+
+## Development branch: command palette and notifications
+
+```lua
+Window.CommandPalette:Register({
+    Id = "refresh",
+    Title = "Refresh",
+    Callback = function()
+        print("Refreshed")
+    end
+})
+Window.CommandPalette:Open()
+Window:Notify({ Title = "Ready", Kind = "Success", Duration = 4 })
+```
+
+Registered value controls with IDs are searchable by default. Set `Searchable = false` to exclude one. `SearchKeywords` adds optional search terms. The palette supports programmatic favorites, recent-use ordering, keyboard selection and navigation to settings. Notifications support a three-item stack, a bounded queue, manual dismissal, progress, one optional action and in-memory history. Set `Duration = 0` for a persistent notification. These APIs are under development and require native runtime verification. Run `node tools/bundle.mjs` before testing or using this branch.
