@@ -7,6 +7,8 @@ local Material = require(script.Parent.Material)
 local Controls = require(script.Parent.Controls)
 local Notifications = require(script.Parent.Notifications)
 local Palette = require(script.Parent.Palette)
+local Mobile = require(script.Parent.Mobile)
+local Branding = require(script.Parent.Branding)
 local Profiles = require(script.Parent.Profiles)
 local Scope = require(script.Parent.Scope)
 local UI = require(script.Parent.UI)
@@ -30,6 +32,11 @@ end
 function Window.new(parent, options)
     options = options or {}
     local material = Material.new(options.Material)
+    local mobileSettings = Mobile.Validate(options.MobileLauncher)
+    local closeBehavior = options.CloseBehavior or (if options.OnClose then "Callback" else "Destroy")
+    assert(closeBehavior == "Destroy" or closeBehavior == "Hide" or closeBehavior == "Callback", "Invalid CloseBehavior")
+    assert(options.OnClose == nil or type(options.OnClose) == "function", "OnClose must be a function")
+    assert(closeBehavior ~= "Callback" or options.OnClose, "Callback close behavior requires OnClose")
     local initialGeometry = Geometry.resolve(options)
     local actionsOptions = options.TitlebarActions or {}
     assert(type(actionsOptions) == "table" and #actionsOptions <= 3, "TitlebarActions supports up to three actions")
@@ -82,6 +89,8 @@ function Window.new(parent, options)
         FocusLayer = if owner == parent then surface else owner,
         FocusBase = options.DisplayOrder or 20,
         Material = material,
+        CloseBehavior = closeBehavior,
+        OnClose = options.OnClose,
         Icons = options.Icons or Icons.new(),
         Values = values,
         Profiles = profiles,
@@ -118,8 +127,7 @@ function Window.new(parent, options)
         surface,
         options.RestoreText or ("Show " .. (options.Title or "Monolith")),
         function()
-            window:SetVisible(true)
-            window:Focus()
+            window:RestoreWindow()
         end,
         options.RestoreWidth or 145
     )
@@ -154,17 +162,10 @@ function Window.new(parent, options)
     end
     if options.TrafficLights ~= false then
         traffic("Close", 11, Color3.fromHex("F66A64"), function()
-            if options.OnClose then
-                local ok, reason = pcall(options.OnClose, window)
-                if not ok then
-                    warn("[Monolith] Close action: " .. tostring(reason))
-                end
-            else
-                window:Destroy()
-            end
+            window:RequestClose()
         end)
         traffic("Minimize", 32, Color3.fromHex("EFC061"), function()
-            window:SetVisible(false)
+            window:Minimize()
         end)
         traffic("Maximize", 53, Color3.fromHex("65C981"), function()
             window:SetMaximized(not geometry.Maximized)
@@ -184,6 +185,11 @@ function Window.new(parent, options)
         }),
         0
     )
+    window.Brand = { Parent = mark, Size = 28, Stone = stone }
+    local logoOk, logoReason = window:SetLogo(options.Logo, options.LogoColor)
+    if not logoOk then
+        warn("[Monolith] Logo: " .. tostring(logoReason))
+    end
     local identity = UI.Label(rail, options.Title or "Monolith", 61, 60, RAIL - 73, 26, 20)
     identity.FontFace = UI.Medium
     identity.TextTruncate = Enum.TextTruncate.AtEnd
@@ -359,7 +365,64 @@ function Window.new(parent, options)
     end
     window.Notifications = Notifications.new(window)
     window.CommandPalette = Palette.new(window)
+    window.MobileLauncher = Mobile.new(window, surface, mobileSettings)
+    window.MobileLauncher:Refresh()
     return window
+end
+
+function Window:SetLogo(identifier, color)
+    if self.Scope.closed or self.Destroying then
+        return false, "Window is destroyed"
+    end
+    local ok, reason = Branding.Set(self, self.Brand, identifier, color)
+    if not ok then
+        return false, reason
+    end
+    self.LogoIdentifier = identifier
+    self.LogoColor = color
+    if self.MobileLauncher then
+        self.MobileLauncher:RefreshLogo()
+    end
+    return true
+end
+
+function Window:SetMobileLauncherMode(mode)
+    return self.MobileLauncher:SetMode(mode)
+end
+
+function Window:RequestClose()
+    if self.Scope.closed or self.Destroying or self.Closing then
+        return false
+    end
+    self.Closing = true
+    local accepted = true
+    if self.OnClose then
+        local ok, result = pcall(self.OnClose, self)
+        if not ok then
+            warn("[Monolith] Close action: " .. tostring(result))
+        end
+        accepted = ok and result ~= false
+    end
+    self.Closing = false
+    if not accepted then
+        return false
+    end
+    if not self.Scope.closed and not self.Destroying then
+        if self.CloseBehavior == "Destroy" then
+            self:Destroy()
+        elseif self.CloseBehavior == "Hide" then
+            return self:Minimize()
+        end
+    end
+    return true
+end
+
+function Window:Minimize()
+    return self:SetVisible(false)
+end
+
+function Window:RestoreWindow()
+    return self:SetVisible(true)
 end
 
 function Window:Notify(options)
@@ -380,6 +443,9 @@ function Window:Focus()
         table.remove(group, index)
         table.insert(group, self)
         previous:_closePopup()
+    end
+    if self.Scope.closed or self.Destroying then
+        return false
     end
     if #group > 1 then
         local base = 20
@@ -447,6 +513,9 @@ function Window:SetGeometry(data)
 end
 
 function Window:SetMaximized(maximized)
+    if self.Scope.closed or self.Destroying or type(maximized) ~= "boolean" then
+        return false, "Expected a boolean on a live window"
+    end
     local data = self:GetGeometry()
     data.Maximized = maximized
     return self:SetGeometry(data)
@@ -480,19 +549,29 @@ function Window:_closePopup()
 end
 
 function Window:SetVisible(visible)
-    if self.Scope.closed then
-        return
+    if self.Scope.closed or self.Destroying or type(visible) ~= "boolean" then
+        return false
     end
-    if not visible then
+    if visible then
+        if not self:Focus() or self.Scope.closed then
+            return false
+        end
+    else
         self:_setDrawer(false)
         self:_closeModal()
         self:_closePopup()
-        if self.Scope.closed then
-            return
+        if self.Scope.closed or self.Destroying then
+            return false
         end
     end
     self.Root.Visible = visible
-    self.Restore.Visible = not visible
+    self.Overlay.Visible = visible
+    if self.MobileLauncher then
+        self.MobileLauncher:Refresh()
+    else
+        self.Restore.Visible = not visible
+    end
+    return true
 end
 
 function Window.PageVisible(section)
@@ -787,6 +866,10 @@ function Window:Destroy()
     self.Destroying = true
     self:_closeModal()
     self:_closePopup()
+    if self.Brand and self.Brand.Icon then
+        self.Brand.Icon:Destroy()
+        self.Brand.Icon = nil
+    end
     self.Scope:Destroy()
     self.Profiles:Destroy()
     table.clear(self.Tabs)

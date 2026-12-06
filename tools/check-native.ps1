@@ -37,7 +37,9 @@ try {
         @{ Story = 'CommandPalette'; Size = '1120x760' },
         @{ Story = 'CommandPalette'; Size = '480x720' },
         @{ Story = 'Notifications'; Size = '1120x760' },
-        @{ Story = 'Notifications'; Size = '480x720' }
+        @{ Story = 'Notifications'; Size = '480x720' },
+        @{ Story = 'MobileLauncher'; Size = '480x720' },
+        @{ Story = 'WindowManagement'; Size = '1120x760' }
     )) {
         $destination = Join-Path $output "$($capture.Story)-$($capture.Size)"
         & tools/roblox-ui-renderer/rur-native.exe render --offline --rojo showcase.project.json --story "examples/$($capture.Story).story.luau" --dir $destination --viewport $capture.Size --scale 1

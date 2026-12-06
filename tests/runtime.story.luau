@@ -220,7 +220,44 @@ local function checkManagers(Monolith, target)
     assert(not window:Notify({ Title = "Destroyed" }))
 end
 
+local function checkWindowOptions(Monolith, target)
+    local window = Monolith.CreateWindow(target, {
+        CloseBehavior = "Hide",
+        Logo = "lucide:settings",
+        MobileLauncher = { Mode = "On", ShowWhenOpen = true, Size = 52 },
+    })
+    assert(window.Brand.Icon and window.MobileLauncher.Button.Visible)
+    assert(window:Minimize() and not window.Root.Visible and not window.Overlay.Visible)
+    assert(window.MobileLauncher.Button.Visible and not window.Restore.Visible)
+    assert(window:SetMobileLauncherMode("Off") and window.Restore.Visible)
+    assert(not window.MobileLauncher.Button.Visible)
+    assert(window:RestoreWindow() and window.Root.Visible and window.Overlay.Visible and not window.Restore.Visible)
+    assert(window:SetMaximized(true) and window:GetGeometry().Maximized)
+    assert(window:SetMaximized(false) and not window:GetGeometry().Maximized)
+    assert(window:SetLogo(nil) and window.Brand.Stone.Visible and not window.Brand.Icon)
+    assert(not window:SetLogo({}))
+    assert(window:RequestClose() and not window.Root.Visible and not window.Scope.closed)
+    assert(window:RestoreWindow())
+    window:Destroy()
+    window:Destroy()
+    assert(not window:SetMaximized(true))
+    assert(not window.MobileLauncher.Button.Parent)
+    local denied = Monolith.CreateWindow(target, {
+        CloseBehavior = "Destroy",
+        OnClose = function()
+            return false
+        end,
+        MobileLauncher = { Mode = "Off" },
+    })
+    assert(not denied:RequestClose() and denied.Root.Visible)
+    denied:Destroy()
+    local destroyed = Monolith.CreateWindow(target, { MobileLauncher = { Mode = "Off" } })
+    assert(destroyed:RequestClose() and destroyed.Scope.closed)
+end
+
 return function(target)
+    checkWindowOptions(require(storage.Monolith), target)
+    checkWindowOptions(require(storage.MonolithBundle), target)
     checkManagers(require(storage.Monolith), target)
     checkManagers(require(storage.MonolithBundle), target)
     checkProfileAutomation(require(storage.Monolith), target)

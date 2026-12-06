@@ -1,0 +1,132 @@
+local Input = game:GetService("UserInputService")
+local UI = require(script.Parent.UI)
+local Material = require(script.Parent.Material)
+local Branding = require(script.Parent.Branding)
+
+local Mobile = {}
+Mobile.__index = Mobile
+
+local function validMode(mode)
+    return mode == "Auto" or mode == "On" or mode == "Off"
+end
+
+local function isTouch()
+    if not Input.TouchEnabled then
+        return false
+    end
+    local ok, preferred = pcall(function()
+        return Input.PreferredInput
+    end)
+    if ok and preferred ~= nil then
+        return preferred.Name == "Touch"
+    end
+    return not Input.KeyboardEnabled
+end
+
+function Mobile.Validate(settings)
+    settings = settings or {}
+    assert(type(settings) == "table", "MobileLauncher must be a table")
+    local mode = settings.Mode or "Auto"
+    local size = settings.Size or 48
+    assert(validMode(mode), "MobileLauncher.Mode must be Auto, On or Off")
+    assert(type(size) == "number" and size >= 40 and size <= 80, "MobileLauncher.Size must be 40–80")
+    assert(settings.Position == nil or typeof(settings.Position) == "UDim2", "Invalid launcher position")
+    assert(settings.AnchorPoint == nil or typeof(settings.AnchorPoint) == "Vector2", "Invalid launcher anchor")
+    assert(settings.ShowWhenOpen == nil or type(settings.ShowWhenOpen) == "boolean", "Invalid launcher visibility")
+    assert(settings.Icon == nil or type(settings.Icon) == "string" or type(settings.Icon) == "number", "Invalid launcher icon")
+    assert(settings.IconColor == nil or typeof(settings.IconColor) == "Color3", "Invalid launcher icon color")
+    return {
+        Mode = mode,
+        Size = size,
+        Position = settings.Position or UDim2.new(1, -16, 0, 16),
+        AnchorPoint = settings.AnchorPoint or Vector2.new(1, 0),
+        ShowWhenOpen = settings.ShowWhenOpen ~= false,
+        Icon = settings.Icon,
+        IconColor = settings.IconColor,
+    }
+end
+
+function Mobile.new(window, surface, settings)
+    local self = setmetatable({ Window = window, Settings = settings, Mode = settings.Mode }, Mobile)
+    local button = UI.New("TextButton", surface, {
+        Name = "MobileLauncher",
+        Text = "",
+        AutoButtonColor = false,
+        Size = UDim2.fromOffset(settings.Size, settings.Size),
+        Position = settings.Position,
+        AnchorPoint = settings.AnchorPoint,
+        BorderSizePixel = 0,
+        Visible = false,
+        ZIndex = 8,
+    })
+    self.Button = button
+    UI.Round(button, math.round(settings.Size * 0.27))
+    Material.apply(button, "Popup", window.Material)
+    self.Brand = {
+        Parent = button,
+        Size = math.round(settings.Size * 0.58),
+        Stone = Branding.Stone(button, settings.Size),
+    }
+    local ok, reason = self:RefreshLogo()
+    if not ok then
+        warn("[Monolith] Mobile launcher: " .. tostring(reason))
+    end
+    window.Scope:Connect(button.Activated, function()
+        if not window.Modal then
+            window:SetVisible(not window.Root.Visible)
+        end
+    end)
+    for _, property in ipairs({ "TouchEnabled", "KeyboardEnabled", "PreferredInput" }) do
+        local available, signal = pcall(function()
+            return Input:GetPropertyChangedSignal(property)
+        end)
+        if available and signal then
+            window.Scope:Connect(signal, function()
+                self:Refresh()
+            end)
+        end
+    end
+    window.Scope:Give(function()
+        if self.Brand.Icon then
+            self.Brand.Icon:Destroy()
+            self.Brand.Icon = nil
+        end
+        button:Destroy()
+    end)
+    return self
+end
+
+function Mobile:RefreshLogo()
+    local settings = self.Settings
+    return Branding.Set(
+        self.Window,
+        self.Brand,
+        settings.Icon or self.Window.LogoIdentifier,
+        settings.IconColor or self.Window.LogoColor
+    )
+end
+
+function Mobile:IsEnabled()
+    return self.Mode == "On" or (self.Mode == "Auto" and isTouch())
+end
+
+function Mobile:Refresh()
+    if self.Window.Scope.closed then
+        return
+    end
+    local enabled = self:IsEnabled()
+    local open = self.Window.Root.Visible
+    self.Button.Visible = enabled and (not open or self.Settings.ShowWhenOpen)
+    self.Window.Restore.Visible = not open and not enabled
+end
+
+function Mobile:SetMode(mode)
+    if not validMode(mode) or self.Window.Scope.closed then
+        return false, "Mobile launcher mode must be Auto, On or Off"
+    end
+    self.Mode = mode
+    self:Refresh()
+    return true
+end
+
+return Mobile
