@@ -64,20 +64,23 @@ return requireModule("")
 `;
 if (!check) await mkdir(resolve(root, 'dist'), { recursive: true });
 await output('dist/Monolith.luau', bundle);
-const escape = (value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-function item(className, name, contents = '', code) {
-  const script = code === undefined ? '' : `<ProtectedString name="Source">${escape(code)}</ProtectedString>`;
-  return `<Item class="${className}"><Properties><string name="Name">${name}</string>${script}</Properties>${contents}</Item>`;
+// Optional Studio fixtures are not part of the public distribution.
+if (process.argv.includes('--studio')) {
+  const escape = (value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  function item(className, name, contents = '', code) {
+    const script = code === undefined ? '' : `<ProtectedString name="Source">${escape(code)}</ProtectedString>`;
+    return `<Item class="${className}"><Properties><string name="Name">${name}</string>${script}</Properties>${contents}</Item>`;
+  }
+  const moduleScript = item('ModuleScript', 'Monolith', '', bundle);
+  const model = (content) => `<?xml version="1.0" encoding="utf-8"?>\n<roblox version="4"><External>null</External><External>nil</External>${content}</roblox>\n`;
+  await output('dist/Monolith.rbxmx', model(moduleScript));
+  const [showcaseCode, clientCode] = await Promise.all([
+    readFile(resolve(root, 'examples/Showcase.luau'), 'utf8'),
+    readFile(resolve(root, 'examples/Showcase.client.luau'), 'utf8'),
+  ]);
+  const storage = item('ReplicatedStorage', 'ReplicatedStorage', moduleScript + item('ModuleScript', 'MonolithShowcase', '', normalize(showcaseCode)));
+  const player = item('StarterPlayer', 'StarterPlayer',
+    item('StarterPlayerScripts', 'StarterPlayerScripts', item('LocalScript', 'MonolithShowcase', '', normalize(clientCode))));
+  await output('dist/Monolith-Showcase.rbxlx', model(storage + player));
 }
-const moduleScript = item('ModuleScript', 'Monolith', '', bundle);
-const model = (content) => `<?xml version="1.0" encoding="utf-8"?>\n<roblox version="4"><External>null</External><External>nil</External>${content}</roblox>\n`;
-await output('dist/Monolith.rbxmx', model(moduleScript));
-const [showcaseCode, clientCode] = await Promise.all([
-  readFile(resolve(root, 'examples/Showcase.luau'), 'utf8'),
-  readFile(resolve(root, 'examples/Showcase.client.luau'), 'utf8'),
-]);
-const storage = item('ReplicatedStorage', 'ReplicatedStorage', moduleScript + item('ModuleScript', 'MonolithShowcase', '', normalize(showcaseCode)));
-const player = item('StarterPlayer', 'StarterPlayer',
-  item('StarterPlayerScripts', 'StarterPlayerScripts', item('LocalScript', 'MonolithShowcase', '', normalize(clientCode))));
-await output('dist/Monolith-Showcase.rbxlx', model(storage + player));
 console.log(`${check ? 'Verified' : 'Bundled'} ${modules.size} modules, ${Buffer.byteLength(bundle)} bytes.`);
