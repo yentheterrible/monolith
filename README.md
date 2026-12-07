@@ -10,7 +10,7 @@ A modern Luau UI library inspired by Raycast and macOS.
 
 ## Getting started
 
-Monolith is distributed as a standalone Luau script. No Roblox Studio model import is required. In a compatible, authorized client environment with HTTP loading and `loadstring` support, load and initialize the library as follows:
+Monolith is distributed as a standalone Luau library. To get started, load the library and initialize your first window using the example below.
 
 ```lua
 local Monolith = loadstring(game:HttpGet("https://raw.githubusercontent.com/yentheterrible/monolith/main/dist/Monolith.luau"))()
@@ -59,7 +59,7 @@ See [icon support](docs/icons.md) for more information and attribution.
 
 ## Documentation
 
-The standalone entry point is [`dist/Monolith.luau`](dist/Monolith.luau). Build or verify it with `node tools/bundle.mjs` or `node tools/bundle.mjs --check`. Optional local Studio testing artifacts are generated only with `--studio` and are not distributed on main.
+The standalone entry point is [`dist/Monolith.luau`](dist/Monolith.luau). Build or verify it with `node tools/bundle.mjs` or `node tools/bundle.mjs --check`.
 
 ## Status
 
