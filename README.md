@@ -10,7 +10,7 @@ A modern Luau UI library inspired by Raycast and macOS.
 
 ## Getting started
 
-For compatible client environments with HTTP loading and `loadstring` support:
+Monolith is distributed as a standalone Luau script. No Roblox Studio model import is required. In a compatible, authorized client environment with HTTP loading and `loadstring` support, load and initialize the library as follows:
 
 ```lua
 local Monolith = loadstring(game:HttpGet("https://raw.githubusercontent.com/yentheterrible/monolith/main/dist/Monolith.luau"))()
@@ -59,7 +59,7 @@ See [icon support](docs/icons.md) for more information and attribution.
 
 ## Documentation
 
-Coming soon.
+The standalone entry point is [`dist/Monolith.luau`](dist/Monolith.luau). Build or verify it with `node tools/bundle.mjs` or `node tools/bundle.mjs --check`. Optional local Studio testing artifacts are generated only with `--studio` and are not distributed on main.
 
 ## Status
 
@@ -73,7 +73,7 @@ Currently in development. Compatibility and features may change.
 
 Third-party notices are available in [licenses](licenses/).
 
-## Development branch: command palette and notifications
+## Command palette and notifications
 
 ```lua
 Window.CommandPalette:Register({
@@ -87,7 +87,7 @@ Window.CommandPalette:Open()
 Window:Notify({ Title = "Ready", Kind = "Success", Duration = 4 })
 ```
 
-Registered value controls with IDs are searchable by default. Set `Searchable = false` to exclude one. `SearchKeywords` adds optional search terms. The palette supports programmatic favorites, recent-use ordering, keyboard selection and navigation to settings. Notifications support a three-item stack, a bounded queue, manual dismissal, progress, one optional action and in-memory history. Set `Duration = 0` for a persistent notification. These APIs are under development and require native runtime verification. The bundled artifacts have been rebuilt from all source modules. Render `examples/CommandPalette.story.luau` and `examples/Notifications.story.luau` using the native development tools.
+Registered value controls with IDs are searchable by default. Set `Searchable = false` to exclude one. `SearchKeywords` adds optional search terms. The palette supports programmatic favorites, recent-use ordering, keyboard selection and navigation to settings. Notifications support a three-item stack, a bounded queue, manual dismissal, progress, one optional action and in-memory history. Set `Duration = 0` for a persistent notification. These APIs are under development and require native runtime verification. The standalone Luau bundle has been rebuilt from all source modules. Render `examples/CommandPalette.story.luau` and `examples/Notifications.story.luau` using the native development tools.
 
 ## Window customization
 
