@@ -63,8 +63,14 @@ local function pager(scope, panel, width, y, size, getCount, paint, layout)
         local total = math.max(1, math.ceil(count / size))
         page = math.clamp(page, 1, total)
         local paginated = total > 1
-        local footerY = if layout then layout.Start + math.max(1, math.min(size, count - (page - 1) * size)) * layout.Stride + 6 else y
-        caption.Text = if paginated then tostring(page) .. " / " .. tostring(total) else (if count == 0 then "No results" else tostring(count) .. (if count == 1 then " item" else " items"))
+        local footerY = if layout
+            then layout.Start + math.max(1, math.min(size, count - (page - 1) * size)) * layout.Stride + 6
+            else y
+        caption.Text = if paginated
+            then tostring(page) .. " / " .. tostring(total)
+            else (if count == 0
+                then "No results"
+                else tostring(count) .. (if count == 1 then " item" else " items"))
         previous.Visible = paginated
         nextButton.Visible = paginated
         previous.Interactable = paginated and page > 1

@@ -2,7 +2,8 @@ local Monolith = require(game:GetService("ReplicatedStorage"):WaitForChild("Mono
 
 return function(target)
     local window = Monolith.CreateWindow(target, { Title = "Monolith", Subtitle = "Searchable selection" })
-    local section = window:CreateTab({ Title = "Selection", Icon = "lucide:sliders-horizontal" }):Section({ Title = "Workspace" })
+    local section =
+        window:CreateTab({ Title = "Selection", Icon = "lucide:sliders-horizontal" }):Section({ Title = "Workspace" })
     local dropdown = section:SearchableDropdown({
         Title = "Choose workspace",
         Description = "Select a workspace from the available profiles.",

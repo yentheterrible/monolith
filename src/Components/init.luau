@@ -305,15 +305,20 @@ function Components.Row(parent: Instance, options: Options)
     local function fit()
         local available = math.max(0, content.AbsoluteSize.X - 2 * theme.Padding)
         local hasControls = #widgets > 0
-        local vertical = hasControls and (options.FullWidth == true or (available > 0 and available < preferred + 120 + theme.Gap))
+        local vertical = hasControls
+            and (options.FullWidth == true or (available > 0 and available < preferred + 120 + theme.Gap))
         layout.FillDirection = if vertical then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
         layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
         inline.Visible = hasControls
         if vertical or not hasControls then
             label.Root.Size = UDim2.new(1, 0, 0, 0)
             inline.Size = UDim2.fromScale(1, 0)
-            inlineLayout.FillDirection = if options.FullWidth or (available > 0 and preferred > available) then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
-            inlineLayout.HorizontalAlignment = if options.FullWidth then Enum.HorizontalAlignment.Left else Enum.HorizontalAlignment.Right
+            inlineLayout.FillDirection = if options.FullWidth or (available > 0 and preferred > available)
+                then Enum.FillDirection.Vertical
+                else Enum.FillDirection.Horizontal
+            inlineLayout.HorizontalAlignment = if options.FullWidth
+                then Enum.HorizontalAlignment.Left
+                else Enum.HorizontalAlignment.Right
         else
             local reserved = math.max(preferred, available * (1 - width))
             if available > 0 then
