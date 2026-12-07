@@ -292,6 +292,30 @@ function Registry.CreateInterface(
     local icon = View.new(parent, descriptor.Layers, { Size = 16, Color = color })
     icon.Frame.AnchorPoint = Vector2.new(0.5, 0.5)
     icon.Frame.Position = UDim2.fromScale(0.5, 0.5)
+    local fallback = drawSymbol(icon.Frame, "Placeholder", color)
+    if fallback then
+        local function loaded()
+            local ready = true
+            for _, child in ipairs(icon.Frame:GetChildren()) do
+                if child:IsA("ImageLabel") and not child.IsLoaded then
+                    ready = false
+                    break
+                end
+            end
+            fallback.Visible = not ready
+            for _, child in ipairs(icon.Frame:GetChildren()) do
+                if child:IsA("ImageLabel") then
+                    child.Visible = ready
+                end
+            end
+        end
+        for _, child in ipairs(icon.Frame:GetChildren()) do
+            if child:IsA("ImageLabel") then
+                child:GetPropertyChangedSignal("IsLoaded"):Connect(loaded)
+            end
+        end
+        loaded()
+    end
     return icon.Frame
 end
 

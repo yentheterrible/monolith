@@ -1,17 +1,21 @@
-local Input = game:GetService("UserInputService")
 local Gui = game:GetService("GuiService")
 local Components = require(script.Parent.Parent.Components)
 local Editor = require(script.Parent.ColorEditor)
 local registerStandard = require(script.Parent.StandardControls)
+local registerAdvanced = require(script.Parent.AdvancedControls)
+local registerData = require(script.Parent.DataControls)
 local Scope = require(script.Parent.Scope)
 local UI = require(script.Parent.UI)
 local Value = require(script.Parent.Value)
+local Keybinds = require(script.Parent.Keybinds)
 local C = UI.Color
 local Controls = {}
 
 local function row(section, options, widgets, scope, handle)
     local props = table.clone(options)
     props.Icons = section.Window.Icons
+    props.Title = section.Window:Translate(options.TitleKey, options.Title, options.TranslationParams)
+    props.Description = section.Window:Translate(options.DescriptionKey, options.Description, options.TranslationParams)
     props.Controls = widgets
     props.LayoutOrder = section:NextOrder()
     local ok, composition = pcall(Components.Row, section.Body, props)
@@ -55,6 +59,7 @@ local function row(section, options, widgets, scope, handle)
                 return false, "Expected a description on a live component"
             end
             composition.Label.SetDescription(description)
+            handle.SearchDescription = description
             return true
         end
         function handle:SetIcon(identifier, style)
@@ -118,6 +123,21 @@ local function row(section, options, widgets, scope, handle)
         scope:Give(function()
             table.clear(original)
         end)
+        if options.TitleKey or options.DescriptionKey then
+            section.Window.Localization:Bind(scope, function()
+                if options.TitleKey then
+                    handle:SetTitle(
+                        section.Window:Translate(options.TitleKey, options.Title, options.TranslationParams)
+                    )
+                end
+                if options.DescriptionKey then
+                    handle:SetDescription(
+                        section.Window:Translate(options.DescriptionKey, options.Description, options.TranslationParams)
+                    )
+                end
+            end)
+        end
+        handle.SearchDescription = props.Description
         if options.Disabled then
             handle:SetDisabled(true)
         end
@@ -136,6 +156,10 @@ local function make(section, options, default, normalize, equal)
         assert(type(id) == "string" and id ~= "" and not section.Window.Values[id], "Invalid or duplicate control ID")
     end
     local handle = Value.new(settings, normalize, equal)
+    handle.Section = section
+    handle.Searchable = options.Searchable ~= false
+    handle.SearchDescription = options.Description
+    handle.SearchKeywords = if type(options.SearchKeywords) == "string" then options.SearchKeywords else ""
     local window = section.Window
     if id then
         window.Values[id] = handle
@@ -146,6 +170,10 @@ local function make(section, options, default, normalize, equal)
     handle.Scope:Give(function()
         if id and window.Values[id] == handle then
             window.Values[id] = nil
+            if window.CommandPalette then
+                window.CommandPalette.Favorites["component:" .. id] = nil
+                window.CommandPalette.Recent["component:" .. id] = nil
+            end
         end
         if handle.Root then
             handle.Root:Destroy()
@@ -194,7 +222,7 @@ function Controls.Toggle(section, options)
     handle.Paint = function(value)
         control.Text = if value then "On" else "Off"
         control.TextTransparency = 1
-        local track = if value then C.Accent else C.Hover
+        local track = if value then section.Window.Theme.Colors.Accent else C.Hover
         control.BackgroundColor3 = if hovered then track:Lerp(C.Text, 0.16) else track
         dot.Position = UDim2.fromOffset(if value then 21 else 3, 3)
     end
@@ -208,6 +236,9 @@ function Controls.Toggle(section, options)
     end)
     handle.Root = row(section, options, { control }, handle.Scope, handle)
     handle.Paint(handle:GetValue())
+    section.Window.Theme:Bind(handle.Scope, function()
+        handle.Paint(handle:GetValue())
+    end)
     return handle
 end
 
@@ -227,7 +258,10 @@ function Controls.Slider(section, options)
     control.Name = "Slider"
     local target = UI.Frame(control, 0, 0, 147, 28)
     local track = UI.Frame(target, 0, 12, 147, 4, C.Rule, 2)
-    local fill = UI.Frame(track, 0, 0, 0, 4, C.Accent:Lerp(C.Rule, 0.2), 2)
+    local fill = UI.Frame(track, 0, 0, 0, 4, section.Window.Theme.Colors.Accent:Lerp(C.Rule, 0.2), 2)
+    section.Window.Theme:Bind(handle.Scope, function(accent)
+        fill.BackgroundColor3 = accent:Lerp(C.Rule, 0.2)
+    end)
     local dot = UI.Frame(track, 0, 2, 13, 13, C.Text, 7)
     dot.AnchorPoint = Vector2.new(0.5, 0.5)
     local number = UI.Entry(control, "", 155, 2, 43, 24)
@@ -429,66 +463,27 @@ function Controls.Input(section, options)
     return handle
 end
 
-local modifiers = {
-    { "Ctrl", Enum.KeyCode.LeftControl, Enum.KeyCode.RightControl },
-    { "Alt", Enum.KeyCode.LeftAlt, Enum.KeyCode.RightAlt },
-    { "Shift", Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift },
-}
-
-local function keyName(value)
-    if typeof(value) == "EnumItem" and value.EnumType == Enum.KeyCode then
-        value = value.Name
-    end
-    if type(value) ~= "string" or value == "Unknown" then
-        return nil
-    end
-    local parts = value:split(" + ")
-    local base = table.remove(parts)
-    local ok, key = pcall(function()
-        return Enum.KeyCode[base]
-    end)
-    if not ok or not key or base == "Unknown" then
-        return nil
-    end
-    local ordered = {}
-    for _, item in ipairs(modifiers) do
-        if key == item[2] or key == item[3] then
-            return nil
-        end
-        local index = table.find(parts, item[1])
-        if index then
-            table.insert(ordered, item[1])
-            table.remove(parts, index)
-        end
-    end
-    if #parts > 0 then
-        return nil
-    end
-    table.insert(ordered, base)
-    return table.concat(ordered, " + ")
-end
-
-local function inputChord(input)
-    if not keyName(input.KeyCode) then
-        return nil
-    end
-    local chord = {}
-    for _, item in ipairs(modifiers) do
-        if Input:IsKeyDown(item[2]) or Input:IsKeyDown(item[3]) then
-            table.insert(chord, item[1])
-        end
-    end
-    table.insert(chord, input.KeyCode.Name)
-    return table.concat(chord, " + ")
-end
-
 function Controls.Keybind(section, options)
-    local handle = make(section, options, "K", keyName)
-    local recording = false
-    local control
+    local mode = options.Mode or "Press"
+    assert(mode == "Press" or mode == "Hold" or mode == "Toggle", "Invalid keybind mode")
+    local handle = make(section, options, "K", Keybinds.Normalize)
+    local manager = section.Window.Keybinds
+    local control, entry
     control = UI.Button(handle.Scope, nil, "", function()
-        recording = not recording
-        control.Text = if recording then "Press a key" else handle:GetValue()
+        if manager.Recording and manager.Recording.Entry == entry then
+            manager:CancelCapture()
+        elseif
+            manager:Capture(entry, function(key)
+                if not handle.Scope.closed then
+                    if key then
+                        handle:SetValue(key)
+                    end
+                    control.Text = handle:GetValue()
+                end
+            end)
+        then
+            control.Text = "Press a key"
+        end
     end, 104, 28)
     control.FontFace = UI.Medium
     control.TextSize = 14
@@ -497,42 +492,43 @@ function Controls.Keybind(section, options)
     handle.Paint = function(value)
         control.Text = value
     end
-    handle.Scope:Connect(Input.InputBegan, function(input, consumed)
-        if
-            handle.Disabled
-            or not handle.Root.Visible
-            or not section.Window.Root.Visible
-            or not section.Window.PageVisible(section)
-            or Input:GetFocusedTextBox()
-        then
-            return
+    handle.Close = function()
+        if manager.Recording and manager.Recording.Entry == entry then
+            manager:CancelCapture()
         end
-        local chord = inputChord(input)
-        if recording then
-            if not chord then
-                return
-            end
-            recording = false
-            if input.KeyCode == Enum.KeyCode.Escape then
-                handle.Paint(handle:GetValue())
-            else
-                handle:SetValue(chord)
-                handle.Paint(handle:GetValue())
-            end
-        elseif not consumed and chord == handle:GetValue() and options.OnPressed then
-            local ok, reason = pcall(options.OnPressed)
-            if not ok then
-                warn("[Monolith] Keybind: " .. tostring(reason))
+        if entry and entry.Mode == "Hold" and entry.Active then
+            entry.Active = false
+            entry.HeldChord = nil
+            if options.OnPressed then
+                local ok, reason = pcall(options.OnPressed, false)
+                if not ok then
+                    warn("[Monolith] Keybind: " .. tostring(reason))
+                end
             end
         end
-    end)
+    end
     handle.Root = row(section, options, { control }, handle.Scope, handle)
+    entry = manager:Register({
+        Title = options.Title,
+        Id = options.Id,
+        GetChord = function()
+            return handle:GetValue()
+        end,
+        Mode = mode,
+        Available = function()
+            return not handle.Scope.closed
+                and not handle.Disabled
+                and handle.Root.Visible
+                and (options.Global == true or section.Window.PageVisible(section))
+        end,
+        Callback = options.OnPressed or function() end,
+    }, handle.Scope)
     handle.Paint(handle:GetValue())
     return handle
 end
 
 function Controls.ColorPicker(section, options)
-    local handle = make(section, options, C.Accent, Editor.Normalize, Editor.Equal)
+    local handle = make(section, options, section.Window.Theme.Colors.Accent, Editor.Normalize, Editor.Equal)
     local close, control, swatch
     local painting = false
     local function paint(value)
@@ -623,4 +619,6 @@ function Controls.ColorPicker(section, options)
 end
 
 registerStandard(Controls, row, make)
+registerAdvanced(Controls, row, make)
+registerData(Controls, row, make)
 return Controls

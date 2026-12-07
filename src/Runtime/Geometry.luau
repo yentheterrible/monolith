@@ -149,7 +149,8 @@ function Geometry:Set(data)
     then
         return false, "Invalid window geometry"
     end
-    self.Size = data.Size or self.Size
+    local size = data.Size or self.Size
+    self.Size = Vector2.new(math.clamp(size.X, self.Min.X, self.Max.X), math.clamp(size.Y, self.Min.Y, self.Max.Y))
     self.Position = data.Position
     self.Maximized = data.Maximized == true
     self:Layout()

@@ -28,7 +28,10 @@ end
 function Navigation:Validate(parent, options)
     assert(not self.Window.Scope.closed, "Window is destroyed")
     assert(parent == nil or (parent.Window == self.Window and not parent.Scope.closed), "Invalid navigation parent")
-    assert(type(options) == "table" and type(options.Title) == "string" and options.Title ~= "", "Expected navigation Title")
+    assert(
+        type(options) == "table" and type(options.Title) == "string" and options.Title ~= "",
+        "Expected navigation Title"
+    )
     assert(
         options.Order == nil or (type(options.Order) == "number" and math.abs(options.Order) < math.huge),
         "Invalid navigation order"

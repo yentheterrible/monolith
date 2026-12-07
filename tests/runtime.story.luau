@@ -159,7 +159,254 @@ local function check(Monolith, target)
     assert(not toggle:SetValue(true) and not color:SetValue(Color3.new(0, 0, 0)))
 end
 
+local function checkManagers(Monolith, target)
+    local window = Monolith.CreateWindow(target, { Title = "Manager fixture" })
+    local tab = window:CreateTab({ Title = "Appearance" })
+    local section = tab:Section({ Title = "Display" })
+    local toggle = section:Toggle({ Title = "Keyboard hints", Id = "hints", SearchKeywords = "shortcuts" })
+    section:Toggle({ Title = "Private preference", Id = "private", Searchable = false })
+    local palette = window.CommandPalette
+    local calls = 0
+    local remove = palette:Register({
+        Id = "refresh",
+        Title = "Refresh data",
+        Keywords = "reload",
+        Callback = function()
+            calls += 1
+        end,
+    })
+    assert(palette:Search("keyboard")[1].Id == "hints")
+    assert(palette:Search("kbd")[1].Id == "hints")
+    assert(#palette:Search("private") == 0)
+    assert(palette:Search("reload")[1].Id == "refresh")
+    assert(palette:SetFavorite("command", "refresh", true))
+    assert(palette:Activate("command", "refresh") and calls == 1)
+    assert(palette:Activate("component", "hints"))
+    toggle:SetDisabled(true)
+    assert(#palette:Search("keyboard") == 0)
+    toggle:SetDisabled(false)
+    toggle:SetTitle("New title")
+    assert(palette:Search("new title")[1].Id == "hints")
+    remove()
+    assert(#palette:Search("refresh") == 0)
+    assert(palette:Open())
+    assert(window.Overlay:FindFirstChild("CommandPaletteShield") and window.Modal)
+    palette:Close()
+    assert(not window.Modal and not window.Overlay:FindFirstChild("CommandPaletteShield"))
+    local notices = {}
+    for index = 1, 4 do
+        notices[index] = assert(window:Notify({ Title = "Notice " .. index, Duration = 0, Progress = 0 }))
+    end
+    assert(#window.Notifications.Active == 3 and #window.Notifications.Queue == 1)
+    assert(notices[4]:SetProgress(0.75))
+    assert(not notices[4]:SetProgress(2))
+    notices[1]:Dismiss()
+    assert(#window.Notifications.Active == 3 and #window.Notifications.Queue == 0)
+    assert(notices[4].Panel and notices[4].Progress == 0.75)
+    assert(#window.Notifications:GetHistory() == 4)
+    window.Notifications:Clear()
+    assert(#window.Notifications.Active == 0 and #window.Notifications.Queue == 0)
+    assert(notices[4].Scope.closed)
+    assert(not window:Notify({ Title = "Invalid", Duration = -1 }))
+    assert(not window:Notify({ Title = "Invalid", Progress = 2 }))
+    local temporary = assert(window:Notify({ Title = "Expires", Duration = 0.02 }))
+    task.wait(0.05)
+    assert(temporary.Scope.closed and #window.Notifications.Active == 0)
+    local active = assert(window:Notify({ Title = "Cleanup", Duration = 30 }))
+    assert(palette:Open())
+    window:Destroy()
+    window:Destroy()
+    assert(active.Scope.closed and not active.Panel and not palette.OpenScope)
+    assert(not window:Notify({ Title = "Destroyed" }))
+end
+
+local function checkWindowOptions(Monolith, target)
+    local window = Monolith.CreateWindow(target, {
+        CloseBehavior = "Hide",
+        Logo = "lucide:settings",
+        Theme = { Accent = Color3.fromHex("9D82DC"), Window = Color3.fromHex("191629") },
+        MobileLauncher = { Mode = "On", ShowWhenOpen = true, Size = 52 },
+    })
+    local section = window:CreateTab({ Title = "Settings" }):Section({ Title = "Appearance" })
+    local toggle = section:Toggle({ Title = "Enabled", Default = true, Id = "enabled" })
+    local button = assert(toggle.Root:FindFirstChildWhichIsA("TextButton", true))
+    assert(button.BackgroundColor3 == Color3.fromHex("9D82DC"))
+    assert(window.Brand.Icon and window.MobileLauncher.Button.Visible)
+    assert(window.CommandPalette:Open())
+    assert(window:Minimize() and not window.Root.Visible and not window.Overlay.Visible)
+    assert(not window.Modal and not window.CommandPalette.OpenScope)
+    assert(window.MobileLauncher.Button.Visible and not window.Restore.Visible)
+    assert(window:SetMobileLauncherMode("Off") and window.Restore.Visible)
+    assert(not window.MobileLauncher.Button.Visible)
+    assert(window:RestoreWindow() and window.Root.Visible and window.Overlay.Visible and not window.Restore.Visible)
+    assert(window:SetMaximized(true) and window:GetGeometry().Maximized)
+    assert(window:SetMaximized(false) and not window:GetGeometry().Maximized)
+    assert(window:SetTheme({ Accent = Color3.fromHex("60CDA0"), Sidebar = Color3.fromHex("252437") }))
+    assert(button.BackgroundColor3 == Color3.fromHex("60CDA0"))
+    assert(not window:SetTheme({ Accent = "invalid" }))
+    assert(window:GetTheme().Accent == Color3.fromHex("60CDA0"))
+    local untouched = Monolith.CreateWindow(target, { MobileLauncher = { Mode = "Off" } })
+    assert(untouched:GetTheme().Accent == Color3.fromHex("72B4F1"))
+    untouched:Destroy()
+    assert(window:ResetTheme() and button.BackgroundColor3 == Color3.fromHex("72B4F1"))
+    assert(window:GetTheme().Window == Color3.fromHex("181819"))
+    assert(window:Focus())
+    assert(window:SetLogo(nil) and window.Brand.Stone.Visible and not window.Brand.Icon)
+    assert(not window:SetLogo({}))
+    assert(window:RequestClose() and not window.Root.Visible and not window.Scope.closed)
+    assert(window:RestoreWindow())
+    window:Destroy()
+    window:Destroy()
+    assert(not window:SetMaximized(true))
+    assert(not window.MobileLauncher.Button.Parent)
+    assert(next(window.Theme.Bindings) == nil and next(window.Material.Targets) == nil)
+    local denied = Monolith.CreateWindow(target, {
+        CloseBehavior = "Destroy",
+        OnClose = function()
+            return false
+        end,
+        MobileLauncher = { Mode = "Off" },
+    })
+    assert(not denied:RequestClose() and denied.Root.Visible)
+    denied:Destroy()
+    local destroyed = Monolith.CreateWindow(target, { MobileLauncher = { Mode = "Off" } })
+    assert(destroyed:RequestClose() and destroyed.Scope.closed)
+end
+
+local function checkAdditionalManagers(Monolith, target)
+    local window = Monolith.CreateWindow(target, {
+        ThemePreset = "Midnight",
+        Localization = {
+            Dictionaries = {
+                en = { heading = "Display", label = "Enabled {name}" },
+                es = { heading = "Pantalla", label = "Activar {name}" },
+            },
+        },
+    })
+    local tab = window:CreateTab({ Title = "Display", TitleKey = "heading" })
+    local section = tab:Section({ Title = "Options" })
+    local toggle = section:Toggle({
+        Title = "Enabled",
+        TitleKey = "label",
+        TranslationParams = { name = "UI" },
+        Id = "translated",
+    })
+    assert(toggle.Root.Name == "Enabled UI")
+    assert(window:SetLanguage("es") and tab.Title == "Pantalla" and toggle.Root.Name == "Activar UI")
+    assert(window:SetLanguage("unknown") and tab.Title == "Display")
+    assert(window:GetTheme().Accent == Color3.fromHex("83A8F6"))
+    assert(window:UseTheme("OLED") and window:GetTheme().Window == Color3.new())
+    assert(not window:UseTheme("missing"))
+    local key = section:Keybind({ Title = "Shortcut", Id = "shortcut", Default = "Ctrl + K", Mode = "Hold" })
+    local extra = window.Keybinds:Register({ Id = "other", Key = "Ctrl + K", Callback = function() end })
+    local bindings = window.Keybinds:List()
+    assert(#bindings == 2 and bindings[1].Conflict and bindings[2].Conflict)
+    assert(key:SetValue("Shift + K") and not window.Keybinds:List()[1].Conflict)
+    extra:Destroy()
+    assert(#window.Keybinds:List() == 1)
+    key:Destroy()
+    assert(#window.Keybinds:List() == 0)
+    window:Destroy()
+    assert(next(window.Localization.Bindings) == nil)
+end
+
+local function checkAdvanced(Monolith, target)
+    local window = Monolith.CreateWindow(target, { MobileLauncher = { Mode = "Off" } })
+    local section = window:CreateTab({ Title = "Advanced" }):Section({ Title = "Controls" })
+    local progress = section:Progress({ Title = "Progress", Id = "progress" })
+    assert(progress:SetValue(0.5) and not progress:SetValue(2))
+    local badge = section:Badge({ Title = "Status", Default = "Ready" })
+    assert(badge:SetValue("Done") and badge:SetColor(Color3.new(1, 0, 0)))
+    local choices = { "One", { Id = "two", Title = "Two" }, { Id = "locked", Title = "Locked", Disabled = true } }
+    local multi = section:MultiSelect({ Title = "Selections", Id = "selection", Options = choices })
+    assert(multi:SetValue({ "two", "One" }) and multi:GetValue()[1] == "One")
+    assert(not multi:SetValue({ "locked" }) and not multi:SetValue({ "One", "One" }))
+    local picker = section:SearchableDropdown({ Title = "Choice", Options = choices })
+    assert(picker:SetValue("two") and not picker:SetValue("locked"))
+    picker:Open()
+    assert(window.Popup)
+    picker:Close()
+    local gradient = section:GradientEditor({ Title = "Gradient", Id = "gradient" })
+    assert(gradient:SetValue({
+        Rotation = 90,
+        Stops = { { Position = 0, Color = "#123456" }, { Position = 1, Color = "#ABCDEF", Transparency = 0.3 } },
+    }))
+    assert(not gradient:SetValue({ Rotation = 90, Stops = {} }))
+    assert(window.Profiles:Save("advanced"))
+    assert(multi:Reset() and gradient:Reset())
+    assert(window.Profiles:Load("advanced") and #multi:GetValue() == 2 and gradient:GetValue().Rotation == 90)
+    gradient:Open()
+    assert(window.Popup)
+    gradient:Close()
+    local chart = section:LineChart({ Title = "Trend", Default = { 1, 4, 2 } })
+    assert(chart.Root:GetAttribute("MonolithFullWidth") == true)
+    assert(chart:SetValue({ -1, 0, 4 }) and not chart:SetValue({ math.huge }))
+    local bars = section:BarChart({ Title = "Counts", Default = { -1, 0, 1 } })
+    assert(bars:SetValue({ 5, 7 }))
+    local closed = 0
+    local dialog = assert(window:Dialog({
+        Title = "Confirm",
+        OnClose = function()
+            closed += 1
+        end,
+    }))
+    assert(window.Modal and dialog.Root)
+    assert(dialog:Close() and not dialog:Close() and closed == 1 and not window.Modal)
+    window:Destroy()
+    assert(not progress:SetValue(0.2) and not multi:SetValue({}))
+end
+
+local function checkDataControls(Monolith, target)
+    local window = Monolith.CreateWindow(target)
+    local section = window:CreateTab({ Title = "Data" }):Section({ Title = "Widgets" })
+    local list =
+        section:ListBox({ Title = "List", Options = { "A", "B", { Id = "C", Title = "Locked", Disabled = true } } })
+    assert(list:SetValue("B") and not list:SetValue("C"))
+    local data = section:DataTable({
+        Title = "Table",
+        Columns = { { Id = "name", Title = "Name" }, { Id = "count", Title = "Count" } },
+        Rows = { { name = "Alpha", count = 3 }, { name = "Beta", count = 2 } },
+    })
+    assert(data.Root:GetAttribute("MonolithFullWidth") == true)
+    assert(data:GetVisibleCount() == 2)
+    assert(data:SetQuery("alpha") and data:GetVisibleCount() == 1)
+    assert(data:Sort("count", true))
+    assert(not data:SetRows({ { count = {} } }))
+    local tree = section:TreeView({
+        Title = "Tree",
+        Nodes = { { Id = "root", Title = "Root", Children = { { Id = "leaf", Title = "Leaf" } } } },
+    })
+    assert(tree:SetExpanded("root", true) and not tree:SetExpanded("missing", true))
+    local viewer = section:CodeViewer({ Title = "Code", Default = "return true" })
+    assert(viewer:SetValue("return false"))
+    local gallery = section:ImageGallery({ Title = "Gallery", Images = {} })
+    assert(gallery:SetImages({ 123 }) and not gallery:SetImages({ "invalid" }))
+    local spinner = section:Spinner({ Title = "Loading", Default = false })
+    assert(window:SetReducedMotion(true) and spinner:SetValue(true))
+    assert(window:SetReducedMotion(false) and spinner:SetValue(false))
+    local image = section:Image({ Title = "Image", Image = 123 })
+    assert(image:SetImage(456) and not image:SetImage("invalid"))
+    local icon = section:IconButton({ Title = "Refresh", ButtonIcon = "lucide:refresh-cw" })
+    assert(icon:SetButtonIcon("lucide:settings"))
+    local failure = section:ErrorState({ Title = "Failure", Text = "Unavailable" })
+    assert(failure:SetText("Retry"))
+    local state = section:EmptyState({ Title = "Results" })
+    assert(state:SetText("No results"))
+    window:Destroy()
+    assert(not data:SetRows({}) and not tree:SetNodes({}) and not spinner:SetValue(true))
+end
+
 return function(target)
+    checkDataControls(require(storage.Monolith), target)
+    checkDataControls(require(storage.MonolithBundle), target)
+    checkAdvanced(require(storage.Monolith), target)
+    checkAdvanced(require(storage.MonolithBundle), target)
+    checkAdditionalManagers(require(storage.Monolith), target)
+    checkAdditionalManagers(require(storage.MonolithBundle), target)
+    checkWindowOptions(require(storage.Monolith), target)
+    checkWindowOptions(require(storage.MonolithBundle), target)
+    checkManagers(require(storage.Monolith), target)
+    checkManagers(require(storage.MonolithBundle), target)
     checkProfileAutomation(require(storage.Monolith), target)
     checkProfileAutomation(require(storage.MonolithBundle), target)
     check(require(storage.Monolith), target)

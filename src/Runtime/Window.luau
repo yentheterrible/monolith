@@ -5,6 +5,14 @@ local Navigation = require(script.Parent.Navigation)
 local Layout = require(script.Parent.Layout)
 local Material = require(script.Parent.Material)
 local Controls = require(script.Parent.Controls)
+local Notifications = require(script.Parent.Notifications)
+local Palette = require(script.Parent.Palette)
+local Mobile = require(script.Parent.Mobile)
+local Branding = require(script.Parent.Branding)
+local Theme = require(script.Parent.Theme)
+local Keybinds = require(script.Parent.Keybinds)
+local Localization = require(script.Parent.Localization)
+local Dialog = require(script.Parent.Dialog)
 local Profiles = require(script.Parent.Profiles)
 local Scope = require(script.Parent.Scope)
 local UI = require(script.Parent.UI)
@@ -27,7 +35,21 @@ end
 
 function Window.new(parent, options)
     options = options or {}
-    local material = Material.new(options.Material)
+    local colors = options.Theme
+    if options.ThemePreset then
+        colors = assert(Theme.Resolve(options.ThemePreset, colors))
+    end
+    local theme = Theme.new(colors, C.Accent)
+    local localization = Localization.new(options.Localization)
+    local material = Material.new(options.Material, theme.Colors)
+    local mobileSettings = Mobile.Validate(options.MobileLauncher)
+    local closeBehavior = options.CloseBehavior or (if options.OnClose then "Callback" else "Destroy")
+    assert(
+        closeBehavior == "Destroy" or closeBehavior == "Hide" or closeBehavior == "Callback",
+        "Invalid CloseBehavior"
+    )
+    assert(options.OnClose == nil or type(options.OnClose) == "function", "OnClose must be a function")
+    assert(closeBehavior ~= "Callback" or options.OnClose, "Callback close behavior requires OnClose")
     local initialGeometry = Geometry.resolve(options)
     local actionsOptions = options.TitlebarActions or {}
     assert(type(actionsOptions) == "table" and #actionsOptions <= 3, "TitlebarActions supports up to three actions")
@@ -80,6 +102,12 @@ function Window.new(parent, options)
         FocusLayer = if owner == parent then surface else owner,
         FocusBase = options.DisplayOrder or 20,
         Material = material,
+        Theme = theme,
+        Localization = localization,
+        ReducedMotion = options.ReducedMotion == true,
+        MotionBindings = {},
+        CloseBehavior = closeBehavior,
+        OnClose = options.OnClose,
         Icons = options.Icons or Icons.new(),
         Values = values,
         Profiles = profiles,
@@ -116,8 +144,7 @@ function Window.new(parent, options)
         surface,
         options.RestoreText or ("Show " .. (options.Title or "Monolith")),
         function()
-            window:SetVisible(true)
-            window:Focus()
+            window:RestoreWindow()
         end,
         options.RestoreWidth or 145
     )
@@ -132,6 +159,7 @@ function Window.new(parent, options)
         drawSymbol(button, symbol, C.Muted)
         return button
     end
+    local trafficControls = {}
     local function traffic(symbol, x, color, action)
         local button = UI.Button(scope, rail, "", action, 21, 24)
         button.Name = symbol
@@ -141,28 +169,24 @@ function Window.new(parent, options)
         local glyph = drawSymbol(dot, symbol, C.Window)
         UI.New("UIScale", glyph, { Scale = 0.58 })
         glyph.Visible = false
+        table.insert(trafficControls, { Symbol = symbol, X = x, Button = button, Dot = dot, Glyph = glyph })
         scope:Connect(button.MouseEnter, function()
-            dot.BackgroundColor3 = color:Lerp(C.Text, 0.22)
-            glyph.Visible = true
+            if button.Interactable then
+                dot.BackgroundColor3 = color:Lerp(C.Text, 0.22)
+                glyph.Visible = true
+            end
         end)
         scope:Connect(button.MouseLeave, function()
             dot.BackgroundColor3 = color
-            glyph.Visible = false
+            glyph.Visible = window.Compact == true
         end)
     end
     if options.TrafficLights ~= false then
         traffic("Close", 11, Color3.fromHex("F66A64"), function()
-            if options.OnClose then
-                local ok, reason = pcall(options.OnClose, window)
-                if not ok then
-                    warn("[Monolith] Close action: " .. tostring(reason))
-                end
-            else
-                window:Destroy()
-            end
+            window:RequestClose()
         end)
         traffic("Minimize", 32, Color3.fromHex("EFC061"), function()
-            window:SetVisible(false)
+            window:Minimize()
         end)
         traffic("Maximize", 53, Color3.fromHex("65C981"), function()
             window:SetMaximized(not geometry.Maximized)
@@ -182,6 +206,11 @@ function Window.new(parent, options)
         }),
         0
     )
+    window.Brand = { Parent = mark, Size = 28, Stone = stone }
+    local logoOk, logoReason = window:SetLogo(options.Logo, options.LogoColor)
+    if not logoOk then
+        warn("[Monolith] Logo: " .. tostring(logoReason))
+    end
     local identity = UI.Label(rail, options.Title or "Monolith", 61, 60, RAIL - 73, 26, 20)
     identity.FontFace = UI.Medium
     identity.TextTruncate = Enum.TextTruncate.AtEnd
@@ -212,7 +241,8 @@ function Window.new(parent, options)
     end
     local history = UI.Frame(root, WIDTH - 82, 15, 62, 28, C.Surface, 14)
     history.Position = UDim2.new(1, -82, 0, 15)
-    UI.Frame(history, 30, 7, 1, 14, C.Edge).BackgroundTransparency = 0.68
+    local historyDivider = UI.Frame(history, 30, 7, 1, 14, C.Edge)
+    historyDivider.BackgroundTransparency = 0.68
     window.Back = chrome(history, "Back", 0, -1, function()
         window:MoveHistory(-1)
     end)
@@ -240,8 +270,10 @@ function Window.new(parent, options)
     drag.Name = "WindowDragArea"
     drag.Size = UDim2.new(1, -CONTENT_X - 90, 0, 56)
     local actionsWidth = #actionsOptions * 34
+    local titlebarActions
     if actionsWidth > 0 then
         local actions = UI.Frame(root, 0, 13, actionsWidth, 32)
+        titlebarActions = actions
         actions.Position = UDim2.new(1, -92 - actionsWidth, 0, 13)
         for index, action in ipairs(actionsOptions) do
             local button = UI.Button(scope, actions, action.Icon and "" or action.Title, function()
@@ -277,20 +309,42 @@ function Window.new(parent, options)
     end)
     local navToggle = UI.Button(scope, root, "", function()
         window:_setDrawer(not window.DrawerOpen)
-    end, 30, 30)
+    end, 44, 44)
     navToggle.Name = "ToggleNavigation"
-    navToggle.Position = UDim2.fromOffset(15, 13)
+    navToggle.Position = UDim2.fromOffset(9, 6)
     drawSymbol(navToggle, "Menu", C.Text)
     navToggle.Visible = false
     navToggle.ZIndex = 4
     window.NavToggle = navToggle
     local function layout(compact)
         window.Compact = compact
+        for index, entry in ipairs(trafficControls) do
+            entry.Button.Size = if compact then UDim2.fromOffset(42, 42) else UDim2.fromOffset(21, 24)
+            entry.Button.Position = if compact
+                then UDim2.fromOffset(8 + (index - 1) * 46, 8)
+                else UDim2.fromOffset(entry.X, 11)
+            entry.Dot.Position = if compact then UDim2.fromOffset(14, 14) else UDim2.fromOffset(4, 5)
+            local enabled = not compact or entry.Symbol ~= "Maximize"
+            entry.Button.Interactable = enabled
+            entry.Button.Selectable = enabled
+            entry.Dot.BackgroundTransparency = if enabled then 0 else 0.48
+            entry.Glyph.Visible = compact
+        end
         local content = if compact then 12 else CONTENT_X
         window.ContentX = content
-        local titleX = if compact then 55 else content + 14
+        local titleX = if compact then 62 else content + 14
         window.Title.Position = UDim2.fromOffset(titleX, 10)
-        window.Title.Size = UDim2.new(1, -titleX - 101 - actionsWidth, 0, 39)
+        window.Title.Size = UDim2.new(1, -titleX - (if compact then 113 else 101) - actionsWidth, 0, 39)
+        history.Size = if compact then UDim2.fromOffset(88, 44) else UDim2.fromOffset(62, 28)
+        history.Position = if compact then UDim2.new(1, -100, 0, 6) else UDim2.new(1, -82, 0, 15)
+        historyDivider.Position = if compact then UDim2.fromOffset(43, 12) else UDim2.fromOffset(30, 7)
+        window.Back.Size = if compact then UDim2.fromOffset(44, 44) else UDim2.fromOffset(30, 30)
+        window.Forward.Size = window.Back.Size
+        window.Back.Position = UDim2.fromOffset(0, if compact then 0 else -1)
+        window.Forward.Position = UDim2.fromOffset(if compact then 44 else 32, if compact then 0 else -1)
+        if titlebarActions then
+            titlebarActions.Position = UDim2.new(1, -(if compact then 108 else 92) - actionsWidth, 0, 13)
+        end
         drag.Position = UDim2.fromOffset(if compact then 52 else content, 0)
         drag.Size = UDim2.new(1, -(if compact then 52 else content) - 90 - actionsWidth, 0, 56)
         rule.Position = UDim2.fromOffset(content, 57)
@@ -355,7 +409,156 @@ function Window.new(parent, options)
     if #group > 1 then
         window:Focus()
     end
+    window.Notifications = Notifications.new(window)
+    window.Keybinds = Keybinds.new(window)
+    window.CommandPalette = Palette.new(window)
+    window.MobileLauncher = Mobile.new(window, surface, mobileSettings)
+    window.MobileLauncher:Refresh()
+    local launcherButton = window.MobileLauncher.Button
+    for _, property in ipairs({ "AbsolutePosition", "AbsoluteSize", "Visible" }) do
+        scope:Connect(launcherButton:GetPropertyChangedSignal(property), function()
+            window.Notifications:_layout()
+        end)
+    end
     return window
+end
+
+function Window:BindMotion(scope, paint)
+    local token = {}
+    self.MotionBindings[token] = paint
+    scope:Give(function()
+        self.MotionBindings[token] = nil
+    end)
+end
+
+function Window:SetReducedMotion(enabled)
+    if self.Scope.closed or self.Destroying or type(enabled) ~= "boolean" then
+        return false
+    end
+    self.ReducedMotion = enabled
+    for token, paint in pairs(table.clone(self.MotionBindings)) do
+        if self.MotionBindings[token] == paint then
+            local ok, reason = pcall(paint)
+            if not ok then
+                warn("[Monolith] Motion update: " .. tostring(reason))
+            end
+        end
+    end
+    return true
+end
+
+function Window:Translate(key, fallback, parameters)
+    return self.Localization:Translate(key, fallback, parameters)
+end
+
+function Window:SetLanguage(language)
+    if self.Scope.closed or self.Destroying then
+        return false, "Window is destroyed"
+    end
+    return self.Localization:SetLanguage(language)
+end
+
+function Window:GetTheme()
+    local colors = Material.defaultColors()
+    for role, color in pairs(self.Theme:Get()) do
+        colors[role] = color
+    end
+    return colors
+end
+
+function Window:SetTheme(colors, reset)
+    if self.Scope.closed or self.Destroying then
+        return false, "Window is destroyed"
+    end
+    local ok, changed = self.Theme:Update(colors, reset == true)
+    if not ok then
+        return false, changed
+    end
+    Material.refresh(self.Material, changed)
+    if self.Compact and changed.Sidebar then
+        self.Rail.BackgroundTransparency = math.min(0.06, self.Rail.BackgroundTransparency)
+    end
+    self.Theme:Refresh(changed)
+    return true
+end
+
+function Window:GetThemePresets()
+    return Theme.Presets()
+end
+
+function Window:UseTheme(name, overrides)
+    local colors, reason = Theme.Resolve(name, overrides)
+    if not colors then
+        return false, reason
+    end
+    return self:SetTheme(colors, true)
+end
+
+function Window:ResetTheme()
+    return self:SetTheme({}, true)
+end
+
+function Window:SetLogo(identifier, color)
+    if self.Scope.closed or self.Destroying then
+        return false, "Window is destroyed"
+    end
+    local ok, reason = Branding.Set(self, self.Brand, identifier, color)
+    if not ok then
+        return false, reason
+    end
+    self.LogoIdentifier = identifier
+    self.LogoColor = color
+    if self.MobileLauncher then
+        self.MobileLauncher:RefreshLogo()
+    end
+    return true
+end
+
+function Window:SetMobileLauncherMode(mode)
+    return self.MobileLauncher:SetMode(mode)
+end
+
+function Window:RequestClose()
+    if self.Scope.closed or self.Destroying or self.Closing then
+        return false
+    end
+    self.Closing = true
+    local accepted = true
+    if self.OnClose then
+        local ok, result = pcall(self.OnClose, self)
+        if not ok then
+            warn("[Monolith] Close action: " .. tostring(result))
+        end
+        accepted = ok and result ~= false
+    end
+    self.Closing = false
+    if not accepted then
+        return false
+    end
+    if not self.Scope.closed and not self.Destroying then
+        if self.CloseBehavior == "Destroy" then
+            self:Destroy()
+        elseif self.CloseBehavior == "Hide" then
+            return self:Minimize()
+        end
+    end
+    return true
+end
+
+function Window:Minimize()
+    return self:SetVisible(false)
+end
+
+function Window:RestoreWindow()
+    return self:SetVisible(true)
+end
+
+function Window:Dialog(options)
+    return Dialog.Open(self, options)
+end
+
+function Window:Notify(options)
+    return self.Notifications:Push(options)
 end
 
 function Window:Focus()
@@ -372,6 +575,12 @@ function Window:Focus()
         table.remove(group, index)
         table.insert(group, self)
         previous:_closePopup()
+        if previous.Keybinds then
+            previous.Keybinds:Cancel()
+        end
+    end
+    if self.Scope.closed or self.Destroying then
+        return false
     end
     if #group > 1 then
         local base = 20
@@ -409,6 +618,12 @@ function Window:AcquireModal(close)
         return nil, "Window is destroyed"
     end
     self.Modal = close
+    if self.Keybinds then
+        self.Keybinds:Cancel()
+    end
+    if self.Scope.closed or self.Destroying or self.Modal ~= close then
+        return nil, "Window is unavailable"
+    end
     return function()
         if self.Modal == close then
             self.Modal = nil
@@ -439,6 +654,9 @@ function Window:SetGeometry(data)
 end
 
 function Window:SetMaximized(maximized)
+    if self.Scope.closed or self.Destroying or type(maximized) ~= "boolean" then
+        return false, "Expected a boolean on a live window"
+    end
     local data = self:GetGeometry()
     data.Maximized = maximized
     return self:SetGeometry(data)
@@ -472,19 +690,32 @@ function Window:_closePopup()
 end
 
 function Window:SetVisible(visible)
-    if self.Scope.closed then
-        return
+    if self.Scope.closed or self.Destroying or type(visible) ~= "boolean" then
+        return false
     end
-    if not visible then
+    if visible then
+        if not self:Focus() or self.Scope.closed then
+            return false
+        end
+    else
+        if self.Keybinds then
+            self.Keybinds:Cancel()
+        end
         self:_setDrawer(false)
         self:_closeModal()
         self:_closePopup()
-        if self.Scope.closed then
-            return
+        if self.Scope.closed or self.Destroying then
+            return false
         end
     end
     self.Root.Visible = visible
-    self.Restore.Visible = not visible
+    self.Overlay.Visible = visible
+    if self.MobileLauncher then
+        self.MobileLauncher:Refresh()
+    else
+        self.Restore.Visible = not visible
+    end
+    return true
 end
 
 function Window.PageVisible(section)
@@ -544,6 +775,9 @@ function Window:_setDrawer(open)
 end
 
 function Window:_show(tab)
+    if self.Keybinds then
+        self.Keybinds:Cancel()
+    end
     self:_closePopup()
     if self.Scope.closed then
         return
@@ -680,6 +914,21 @@ function Window:_createTab(options, parent)
     local owner = if parent then parent.Scope else self.Scope
     owner:Own(tab.Scope)
     self.Navigation:Add(tab, parent, options)
+    if options.TitleKey then
+        local function translate()
+            local title = self:Translate(options.TitleKey, options.Title, options.TranslationParams)
+            tab.Title = title
+            label.Text = title
+            button.Name = title
+            tab.Page.Name = title
+            if self.Active == tab then
+                self.Title.Text = title
+            end
+            self.Navigation:Refresh()
+        end
+        self.Localization:Bind(tab.Scope, translate)
+        translate()
+    end
     return tab
 end
 
@@ -779,7 +1028,14 @@ function Window:Destroy()
     self.Destroying = true
     self:_closeModal()
     self:_closePopup()
+    if self.Brand and self.Brand.Icon then
+        self.Brand.Icon:Destroy()
+        self.Brand.Icon = nil
+    end
     self.Scope:Destroy()
+    if self.Material.Targets then
+        table.clear(self.Material.Targets)
+    end
     self.Profiles:Destroy()
     table.clear(self.Tabs)
     table.clear(self.History)
@@ -827,6 +1083,22 @@ local function addSection(owner, parent, tab, options, order)
         section.Root:Destroy()
     end)
     owner:Own(section.Scope)
+    if options.TitleKey or options.DescriptionKey then
+        local header = composition.Root:FindFirstChild("Header")
+        local title = header and header:FindFirstChild("Title", true)
+        local description = header and header:FindFirstChild("Description", true)
+        local function translate()
+            if title then
+                title.Text = tab.Window:Translate(options.TitleKey, options.Title, options.TranslationParams)
+            end
+            if description then
+                description.Text =
+                    tab.Window:Translate(options.DescriptionKey, options.Description, options.TranslationParams)
+            end
+        end
+        tab.Window.Localization:Bind(scope, translate)
+        translate()
+    end
     return section
 end
 

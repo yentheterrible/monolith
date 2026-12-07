@@ -45,4 +45,5 @@ return function()
             },
         }))
     end
+    print("PerformancePassed")
 end
