@@ -1,133 +1,589 @@
-﻿<div align="center">
+<div align="center">
 
-# Monolith
+# M O N O L I T H
 
-A modern Luau UI library inspired by Raycast and macOS.
+**A refined interface framework for Luau.**
 
-![Preview](docs/previews/NativePlainWindow.png)
+Inspired by the precision of Raycast and the familiar interaction patterns of macOS.<br>
+Build anything from a compact settings panel to a complete multi-window application.
+
+[![Version](https://img.shields.io/badge/version-0.1.0--dev-313640?style=flat-square&labelColor=17191e)](CHANGELOG.md)
+[![Language](https://img.shields.io/badge/language-Luau-313640?style=flat-square&labelColor=17191e)](src)
+[![Distribution](https://img.shields.io/badge/distribution-standalone-313640?style=flat-square&labelColor=17191e)](dist/Monolith.luau)
+[![Status](https://img.shields.io/badge/status-in%20development-313640?style=flat-square&labelColor=17191e)](docs/release-verification.md)
+
+[Getting started](#getting-started) · [Components](#component-library) · [Customization](#appearance) · [Examples](#examples) · [Changelog](CHANGELOG.md)
+
+<br>
+
+<img src="docs/previews/NativePlainWindow.png" alt="Monolith window with graphite materials and a blue accent" width="900">
+
+<sub>Interface preview · Graphite appearance</sub>
 
 </div>
+
+---
+
+## Overview
+
+Monolith is a standalone, component-based Luau UI library. It combines a consistent visual system with structured navigation, reusable controls, configurable appearance and application-level utilities.
+
+The focus is on **cohesion, flexibility and maintainability** rather than simply accumulating widgets. Windows, sections, controls, profiles and overlays are designed to work together under a single framework.
+
+| Interface | Application |
+| :--- | :--- |
+| Resizable, draggable windows | Searchable command palette |
+| Responsive navigation and mobile launcher | Configuration profiles and storage adapters |
+| Layered materials and live theme updates | Notifications, dialogs and keyboard shortcuts |
+| Standard and advanced components | Localization and reactive value handles |
+| Built-in icon catalogs | Paged collections and data visualization |
+
+> [!NOTE]
+> Monolith is currently in active development. The current version is `0.1.0-dev`. APIs may evolve, and real-device compatibility and performance measurements are not yet complete.
 
 ## Getting started
 
 Monolith is distributed as a standalone Luau library. To get started, load the library and initialize your first window using the example below.
 
-```lua
-local Monolith = loadstring(game:HttpGet("https://raw.githubusercontent.com/yentheterrible/monolith/main/dist/Monolith.luau"))()
+### 01 · Load the library
 
-local Window = Monolith.CreateWindow(
-    game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui"),
-    {
-        Title = "Monolith",
-        Subtitle = "Preferences"
-    }
-)
+```lua
+local Monolith = loadstring(game:HttpGet(
+    "https://raw.githubusercontent.com/yentheterrible/monolith/main/dist/Monolith.luau"
+))()
+```
+
+The loading example requires an environment that provides HTTP retrieval and `loadstring`. The [standalone distribution](dist/Monolith.luau) contains the bundled library; individual source modules are not required separately.
+
+### 02 · Create an interface
+
+```lua
+local Players = game:GetService("Players")
+local Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+local Window = Monolith.CreateWindow(Parent, {
+    Title = "Monolith",
+    Subtitle = "Preferences",
+    CloseBehavior = "Hide",
+    ThemePreset = "Graphite",
+    MobileLauncher = {
+        Mode = "Auto",
+        Draggable = true,
+    },
+})
 
 local Tab = Window:CreateTab({
     Title = "General",
-    Icon = "lucide:settings"
+    Icon = "lucide:settings",
 })
 
 local Section = Tab:Section({
-    Title = "Settings"
+    Title = "Preferences",
+    Description = "Customize your application.",
 })
 
 Section:Toggle({
-    Title = "Enable",
-    Default = false,
+    Id = "hints",
+    Title = "Keyboard hints",
+    Default = true,
     Callback = function(Value)
-        print(Value)
-    end
+        print("Keyboard hints:", Value)
+    end,
 })
-```
 
-## Features
+Section:Slider({
+    Id = "size",
+    Title = "Text size",
+    Min = 12,
+    Max = 24,
+    Step = 1,
+    Default = 16,
+})
 
-- Customizable windows and materials
-- Nested tabs and sections
-- Interactive controls
-- RGB, HSV and HEX color picker
-- Configuration profiles
-- Custom icon packs
-- Standalone Luau distribution
-
-## Icons
-
-Monolith includes mappings for Lucide, Solar, Gravity UI and Craft, alongside SF-style aliases.
-
-See [icon support](docs/icons.md) for more information and attribution.
-
-## Documentation
-
-The standalone entry point is [`dist/Monolith.luau`](dist/Monolith.luau). Build or verify it with `node tools/bundle.mjs` or `node tools/bundle.mjs --check`.
-
-## Status
-
-Currently in development. Compatibility and features may change.
-
-## Credits
-
-- Raycast and macOS for design inspiration.
-- [Footagesus](https://github.com/Footagesus/Icons) for icon mappings.
-- The respective icon pack authors.
-
-Third-party notices are available in [licenses](licenses/).
-
-## Command palette and notifications
-
-```lua
-Window.CommandPalette:Register({
-    Id = "refresh",
-    Title = "Refresh",
+Section:Button({
+    Title = "Apply preferences",
+    Text = "Apply",
     Callback = function()
-        print("Refreshed")
-    end
+        Window:Notify({
+            Title = "Preferences applied",
+            Kind = "Success",
+            Duration = 3,
+        })
+    end,
 })
-Window.CommandPalette:Open()
-Window:Notify({ Title = "Ready", Kind = "Success", Duration = 4 })
 ```
 
-Registered value controls with IDs are searchable by default. Set `Searchable = false` to exclude one. `SearchKeywords` adds optional search terms. The palette supports programmatic favorites, recent-use ordering, keyboard selection and navigation to settings. Notifications support a three-item stack, a bounded queue, manual dismissal, progress, one optional action and in-memory history. Set `Duration = 0` for a persistent notification. These APIs are under development and require native runtime verification. The standalone Luau bundle has been rebuilt from all source modules. Render `examples/CommandPalette.story.luau` and `examples/Notifications.story.luau` using the native development tools.
+### 03 · Understand the structure
 
-## Window customization
+```text
+Monolith
+└── Window
+    ├── Category / Tab
+    │   ├── Subtab
+    │   └── Section
+    │       ├── Control
+    │       ├── Nested section
+    │       ├── Group
+    │       └── Tab box
+    ├── Command palette
+    ├── Notifications
+    ├── Keybind manager
+    └── Profiles
+```
+
+A window owns its navigation, controls and runtime resources. Sections organize related components, while value handles provide a consistent way to read, update and observe settings.
+
+## Component library
+
+Monolith includes **24 standard, advanced and data-display constructors**, alongside layout primitives.
+
+| Standard | Advanced | Data & content |
+| :--- | :--- | :--- |
+| `Button` | `Progress` | `ListBox` |
+| `Toggle` | `Badge` | `DataTable` |
+| `Slider` | `SearchableDropdown` | `TreeView` |
+| `Dropdown` | `MultiSelect` | `CodeViewer` |
+| `Input` | `GradientEditor` | `ImageGallery` |
+| `Keybind` | `LineChart` | `Spinner` |
+| `ColorPicker` | `BarChart` | `EmptyState` |
+| | | `ErrorState` |
+| | | `Image` |
+| | | `IconButton` |
+
+<details>
+<summary><b>Standard controls</b> · View examples</summary>
+
+<br>
 
 ```lua
-local window = Monolith.CreateWindow(parent, {
-    Title = "Preferences",
-    Logo = "lucide:settings",
-    CloseBehavior = "Hide",
-    MobileLauncher = {
-        Mode = "Auto",
-        Size = 48,
-        ShowWhenOpen = true
-    }
+Section:Dropdown({
+    Title = "Quality",
+    Options = { "Draft", "Standard", "High" },
+    Default = "Standard",
+})
+
+Section:Input({
+    Title = "Workspace name",
+    Placeholder = "Enter a name",
+    MaxLength = 64,
+})
+
+Section:Keybind({
+    Title = "Open preferences",
+    Default = "Ctrl + K",
+    Mode = "Press",
+    Global = true,
+    OnPressed = function()
+        Window:RestoreWindow()
+    end,
 })
 ```
 
-The launcher supports `Auto` (touch-preferred input), `On` and `Off`, configurable position and anchor, optional dragging (`Draggable = true`), and its own icon and tint. It inherits the window logo unless overridden. The ordinary restore control remains available if the launcher is disabled. `window:SetMobileLauncherMode(mode)` changes the mode at runtime. `SetLogo(identifier, color?)` accepts a catalog icon or numeric Roblox image ID; `SetLogo(nil)` restores the built-in mark.
+</details>
 
-`Minimize()` hides the window and closes overlays; `RestoreWindow()` restores it. `SetMaximized(true/false)` updates geometry. `RequestClose()` honors `CloseBehavior` (`Destroy`, `Hide` or `Callback`); an `OnClose` callback returning false vetoes the close. These changes need native input and rendering verification.
+<details>
+<summary><b>Advanced controls</b> · View examples</summary>
 
-### Custom colors
+<br>
 
-Pass `Theme = { Accent = Color3.fromHex("A99BEB"), Sidebar = Color3.fromHex("252437") }` when creating a window. Use `window:SetTheme({ Accent = color, Window = color, Sidebar = color, Group = color, Popup = color })` to update supplied colors. `GetTheme()` returns a copy; `ResetTheme()` restores defaults. The supported control accents and role-based surfaces update without replacing the window. Full foreground, typography, theme presets and accessibility theming are still in development.
+```lua
+Section:Progress({
+    Title = "Progress",
+    Default = 0.64,
+})
+
+Section:Badge({
+    Title = "Connection",
+    Default = "Connected",
+})
+
+Section:MultiSelect({
+    Title = "Categories",
+    Options = { "Display", "Keyboard", "Profiles" },
+    Default = { "Display", "Profiles" },
+})
+
+Section:GradientEditor({
+    Title = "Gradient",
+    Default = {
+        Rotation = 0,
+        Stops = {
+            { Position = 0, Color = "#72B4F1" },
+            { Position = 1, Color = "#A99BEB" },
+        },
+    },
+})
+
+Section:LineChart({
+    Title = "Activity",
+    Default = { 1, 4, 3, 7, 5, 8 },
+})
+```
+
+[Advanced controls example](examples/AdvancedControls.story.luau) · [Chart example](examples/ChartDetails.story.luau)
+
+</details>
+
+<details>
+<summary><b>Data and content</b> · View examples</summary>
+
+<br>
+
+```lua
+local Table = Section:DataTable({
+    Title = "Statistics",
+    Columns = {
+        { Id = "name", Title = "Name" },
+        { Id = "count", Title = "Count" },
+    },
+    Rows = {
+        { name = "Profiles", count = 12 },
+        { name = "Themes", count = 5 },
+        { name = "Controls", count = 24 },
+    },
+})
+
+Table:SetQuery("Profiles")
+
+Section:TreeView({
+    Title = "Files",
+    Nodes = {
+        {
+            Id = "src",
+            Title = "Source",
+            Children = {
+                { Id = "ui", Title = "Interface" },
+            },
+        },
+    },
+}):SetExpanded("src", true)
+
+Section:CodeViewer({
+    Title = "Example",
+    Default = "local value = 1",
+})
+```
+
+[Data controls example](examples/DataControls.story.luau)
+
+</details>
+
+<details>
+<summary><b>Layout primitives</b> · Organize larger interfaces</summary>
+
+<br>
+
+Use `Section`, `Group`, `TabBox`, `Row`, `NavigationRow`, `Statistic` and `Container` to build structured layouts. Categories and subtabs organize navigation, and sections can be collapsible or dependent on a control value.
+
+```lua
+local Automatic = Section:Toggle({
+    Title = "Automatic",
+    Default = true,
+})
+
+local Group = Section:Group({
+    Title = "Display settings",
+    Columns = 2,
+    MinColumnWidth = 215,
+})
+
+Group:Section({ Title = "Contrast" }):Toggle({
+    Title = "Emphasize separators",
+    Default = true,
+})
+
+local Extras = Tab:Section({ Title = "More settings" })
+Extras:DependsOn(Automatic)
+```
+
+[Window and layout example](examples/WindowManagement.story.luau)
+
+</details>
+
+## Appearance
+
+<div align="center">
+<img src="docs/previews/NativeColorEditor.png" alt="Monolith color editor showing color, transparency and preset controls" width="720">
+<br>
+<sub>Color editor · RGB, HSV, HEX and transparency</sub>
+</div>
+
+Monolith's appearance is built around layered graphite materials, restrained accents and subtle lighting. Themes can be changed without recreating a window.
+
+### Themes and materials
+
+| Preset | Description |
+| :--- | :--- |
+| `Graphite` | The default graphite appearance |
+| `Midnight` | Cooler, blue-toned surfaces |
+| `Slate` | Neutral slate surfaces and a soft cyan accent |
+| `OLED` | Near-black surfaces |
+| `HighContrastDark` | Stronger dark-theme contrast |
+
+```lua
+Window:UseTheme("Midnight")
+
+Window:SetTheme({
+    Accent = Color3.fromHex("A99BEB"),
+    Window = Color3.fromHex("181819"),
+    Sidebar = Color3.fromHex("252437"),
+    Group = Color3.fromHex("262629"),
+    Popup = Color3.fromHex("242630"),
+})
+```
+
+Use `GetTheme()`, `GetThemePresets()` and `ResetTheme()` to inspect or restore appearance. At creation, the `Material` option also supports opacity, independent sidebar and popup opacity, tint, lighting, shadows and borders.
+
+<details>
+<summary><b>Live color customization</b></summary>
+
+<br>
 
 ```lua
 Section:ColorPicker({
     Title = "Accent color",
     Default = Window:GetTheme().Accent,
-    Callback = function(value)
-        Window:SetTheme({ Accent = value.Color })
-    end
+    Presets = {
+        "#72B4F1",
+        "#A99BEB",
+        "#78CDB3",
+        "#E9EBF1",
+    },
+    Callback = function(Value)
+        Window:SetTheme({ Accent = Value.Color })
+    end,
 })
 ```
 
-### Additional APIs
+The color editor supports an editable hex value, RGB and HSV channels, transparency, presets and recent colors. The gradient editor accepts two to six color stops.
 
-`Window:UseTheme("Midnight")` selects a preset; `Window:GetThemePresets()` lists available presets. Supply `Localization = { Language = "en", Dictionaries = { en = { title = "Settings" } } }` and use `TitleKey` / `DescriptionKey` on controls. `SetLanguage` updates bound labels. Keybinds accept `Mode = "Press" | "Hold" | "Toggle"` and `Global = true` for window-wide activation; `Window.Keybinds:List()` reports conflicts.
+</details>
 
-Advanced constructors: `Progress`, `Badge`, `SearchableDropdown`, `MultiSelect`, `GradientEditor`, `LineChart`, `BarChart`. Each has the standard value API. `Window:Dialog({ Title = "Confirm", Description = "Continue?", Actions = { { Id = "ok", Title = "OK" } } })` opens a scoped modal. These additions are pending native regression testing.
+## Icon system
 
-Data display constructors: `ListBox`, `DataTable`, `TreeView`, `CodeViewer`, `ImageGallery`, `Spinner` and `EmptyState`. Tables support `SetRows`, `SetQuery` and `Sort`; trees support `SetNodes` and `SetExpanded`. See `examples/DataControls.story.luau` for examples.
+Over **10,800 published icon mappings**, drawn from four built-in catalogs, plus named SF-style substitutes.
 
-Use `ReducedMotion = true` or `Window:SetReducedMotion(true)` to stop loading indicator animation while retaining the indicator. Additional constructors include `Image`, `IconButton` (with `ButtonIcon`) and `ErrorState`. Current version: `Monolith.Version` (0.1.0-dev).
+| Namespace | Mappings | Example |
+| :--- | ---: | :--- |
+| Lucide | 1,715 | `lucide:settings` |
+| Solar | 7,330 | `solar:…` |
+| Gravity UI | 781 | `gravity:…` |
+| Craft | 998 | `craft:…` |
+| SF-style aliases | 16 | `sf:house.fill` |
+
+```lua
+Window:SetLogo("lucide:layers")
+
+local Icons = Monolith.Icons.new("lucide")
+local Matches = Icons:List("search", "lucide")
+local Descriptor = Icons:Resolve("settings")
+```
+
+The registry supports custom namespaces, numeric Roblox image IDs, sprite atlases and layered icons. Catalogs are loaded on demand. Mapping counts refer to the pinned catalog snapshot, not a guarantee of asset availability in every client.
+
+[Icon reference, custom registration and attribution](docs/icons.md)
+
+## Application features
+
+<details>
+<summary><b>Window management and mobile</b></summary>
+
+<br>
+
+```lua
+Window:Minimize()
+Window:RestoreWindow()
+Window:SetMaximized(true)
+Window:SetMaximized(false)
+
+Window:SetMobileLauncherMode("Auto")
+```
+
+Windows support drag, resize, snapping, maximize, minimize, focus and geometry configuration. Compact mode provides a collapsible navigation drawer; manual resizing is disabled in compact, maximized or scaled-down states.
+
+The launcher supports `Auto`, `On` and `Off` modes, configurable size and position, optional dragging and custom icons. Closing can hide or destroy a window, or delegate to a callback.
+
+[Window example](examples/WindowManagement.story.luau) · [Mobile launcher example](examples/MobileLauncher.story.luau)
+
+</details>
+
+<details>
+<summary><b>Command palette and notifications</b></summary>
+
+<br>
+
+```lua
+Window.CommandPalette:Register({
+    Id = "refresh",
+    Title = "Refresh",
+    Category = "Actions",
+    Callback = function()
+        Window:Notify({
+            Title = "Refreshed",
+            Kind = "Success",
+            Duration = 3,
+        })
+    end,
+})
+
+Window.CommandPalette:Open()
+```
+
+The palette searches registered commands and eligible value controls by name, description and keywords, with support for favorites, recent-use ordering and keyboard selection.
+
+Notifications support duration, progress, an optional action, manual dismissal and a bounded queue. A duration of zero makes a notification persistent until dismissed.
+
+```lua
+Window:Dialog({
+    Title = "Confirmation",
+    Description = "Apply these changes?",
+    Actions = {
+        { Id = "ok", Title = "Continue" },
+    },
+})
+```
+
+[Command palette example](examples/CommandPalette.story.luau) · [Notification example](examples/Notifications.story.luau)
+
+</details>
+
+<details>
+<summary><b>Profiles and configuration</b></summary>
+
+<br>
+
+Assign stable, unique IDs to value controls to make them available to configuration profiles. Set `Persist = false` for values that should not be saved.
+
+```lua
+Window.Profiles:Save("Default")
+Window.Profiles:Load("Default")
+
+local JSON = Window.Profiles:Export()
+Window.Profiles:Import(JSON)
+```
+
+The profile manager includes save, load, inspect, preview, duplicate, rename, delete, recovery, reset, schema migrations and autosave. Supply a storage adapter through `Storage` for persistence beyond the default in-memory implementation. The default storage does not survive a new session.
+
+</details>
+
+<details>
+<summary><b>Values, callbacks and cleanup</b></summary>
+
+<br>
+
+```lua
+local Toggle = Section:Toggle({
+    Id = "enabled",
+    Title = "Enabled",
+    Default = false,
+})
+
+local Disconnect = Toggle:OnChanged(function(Value)
+    print(Value)
+end)
+
+Toggle:SetValue(true)
+print(Toggle:GetValue())
+Toggle:Reset()
+
+Disconnect()
+```
+
+Value handles expose `GetValue`, `SetValue`, `Reset`, `OnChanged` and `Destroy`. The optional second argument to `SetValue` suppresses change callbacks when true. Action-only and display-only components have their own interfaces.
+
+```lua
+Window:Destroy()
+```
+
+Destroy the window when its lifecycle ends to release owned instances, connections and runtime resources.
+
+</details>
+
+<details>
+<summary><b>Localization and keyboard input</b></summary>
+
+<br>
+
+Configure `Localization = { Language = "en", Dictionaries = { en = { title = "Settings" } } }` when creating a window. Use `TitleKey` and `DescriptionKey` on supported components and `Window:SetLanguage(language)` to update bound labels.
+
+Keybinds support Press, Hold and Toggle modes and optional global activation. `Window.Keybinds:List()` exposes registered bindings and conflict information.
+
+</details>
+
+## Performance and reliability
+
+Monolith is designed to avoid unnecessary work while an interface is idle.
+
+- Event-driven controls and scoped connection cleanup.
+- Lazy icon catalog resolution and bounded visible slots for large collections.
+- Explicit value validation and guarded callbacks.
+- Reduced-motion option for the loading indicator.
+- Reproducible bundling and automated source/bundle runtime checks.
+
+The current development build has undergone offline runtime and visual verification. Actual client FPS, memory consumption, startup latency, touch behavior and asset delivery still require further testing. No comparative performance claims are made.
+
+[Performance harness](tests/performance.harness.luau) · [Runtime tests](tests/runtime.story.luau) · [Verification notes](docs/release-verification.md)
+
+## Examples
+
+<div align="center">
+<img src="docs/previews/NativeShowcase.png" alt="Monolith component showcase" width="720">
+<br>
+<sub>Component showcase</sub>
+</div>
+
+| Example | Explore |
+| :--- | :--- |
+| [Showcase](examples/Showcase.luau) | Controls, profiles and icon browsing |
+| [Window management](examples/WindowManagement.story.luau) | Layout, navigation and multiple windows |
+| [Advanced controls](examples/AdvancedControls.story.luau) | Selection, status and gradients |
+| [Data controls](examples/DataControls.story.luau) | Tables, trees and content |
+| [Chart details](examples/ChartDetails.story.luau) | Line and bar charts |
+| [Dropdown](examples/DropdownOpen.story.luau) | Searchable selections |
+| [Command palette](examples/CommandPalette.story.luau) | Commands and searchable settings |
+| [Notifications](examples/Notifications.story.luau) | Progress and notification actions |
+| [Mobile launcher](examples/MobileLauncher.story.luau) | Compact navigation and restoration |
+| [Mobile overlays](examples/MobileOverlays.story.luau) | Notifications and launcher layout |
+
+## Development
+
+```text
+src/             Modular Luau implementation
+dist/            Standalone distribution
+examples/        Component and application examples
+docs/            Reference material and visual previews
+tests/           Runtime and performance fixtures
+tools/           Build and verification utilities
+licenses/        Third-party notices
+```
+
+Build and verify the standalone distribution with Node.js:
+
+```sh
+node tools/bundle.mjs
+node tools/bundle.mjs --check
+```
+
+See the [changelog](CHANGELOG.md) for development progress and the [verification notes](docs/release-verification.md) for remaining release checks.
+
+Issues, reproducible bug reports and constructive API feedback are welcome via [GitHub Issues](https://github.com/yentheterrible/monolith/issues).
+
+## Credits and licensing
+
+- [Raycast](https://www.raycast.com/) and macOS for design inspiration.
+- [Footagesus](https://github.com/Footagesus/Icons) for the icon mapping snapshot.
+- Lucide contributors, 480 Design, Gravity UI and Eusha for their respective icon artwork.
+
+Refer to the [icon reference](docs/icons.md) and [third-party notices](licenses/) for attribution and terms. The project's own release license has not yet been finalized.
+
+---
+
+<div align="center">
+
+**Monolith**
+
+<sub>Built for developers who care about the interface as much as the functionality.</sub>
+
+[Source](src) · [Distribution](dist/Monolith.luau) · [Changelog](CHANGELOG.md) · [Issues](https://github.com/yentheterrible/monolith/issues)
+
+</div>
