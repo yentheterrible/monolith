@@ -502,9 +502,22 @@ return function(Controls, row, make)
             sync()
         end
         control = UI.Button(handle.Scope, nil, "", open, options.Width or 170, 32)
-        control.BackgroundColor3 = Color3.new(1, 1, 1)
-        local swatch = UI.Frame(control, 4, 4, 162, 24, Color3.new(1, 1, 1), 5)
-        swatch.Size = UDim2.new(1, -8, 1, -8)
+        control.BackgroundColor3 = C.Control
+        local edge = UI.New("UIStroke", control, {
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+            Color = C.Rule,
+            Transparency = 0.15,
+        })
+        local swatch = UI.Frame(control, 2, 2, 166, 28, Color3.new(1, 1, 1), 6)
+        swatch.Size = UDim2.new(1, -4, 1, -4)
+        handle.Scope:Connect(control.SelectionGained, function()
+            edge.Color = C.Focus
+            edge.Transparency = 0
+        end)
+        handle.Scope:Connect(control.SelectionLost, function()
+            edge.Color = C.Rule
+            edge.Transparency = 0.15
+        end)
         local gradient = UI.Gradient(swatch, ColorSequence.new(Color3.new(1, 1, 1)))
         handle.Paint = function(value)
             paintGradient(gradient, value)

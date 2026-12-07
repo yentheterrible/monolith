@@ -60,7 +60,14 @@ try {
         @{ Story = 'DataControls'; Size = '1120x760' },
         @{ Story = 'DataControls'; Size = '480x720' },
         @{ Story = 'AdvancedControls'; Size = '480x720' },
-        @{ Story = 'WindowManagement'; Size = '480x720' }
+        @{ Story = 'WindowManagement'; Size = '480x720' },
+        @{ Story = 'ChartDetails'; Size = '1120x760' },
+        @{ Story = 'ChartDetails'; Size = '480x720' },
+        @{ Story = 'DropdownOpen'; Size = '480x720' },
+        @{ Story = 'MobileOverlays'; Size = '480x720' },
+        @{ Story = 'NativeColorEditor'; Size = '320x568' },
+        @{ Story = 'CommandPalette'; Size = '844x390' },
+        @{ Story = 'DataControls'; Size = '320x568' }
     )) {
         $destination = Join-Path $output "$($capture.Story)-$($capture.Size)"
         & tools/roblox-ui-renderer/rur-native.exe render --offline --rojo showcase.project.json --story "examples/$($capture.Story).story.luau" --dir $destination --viewport $capture.Size --scale 1

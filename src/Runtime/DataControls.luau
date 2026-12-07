@@ -53,29 +53,41 @@ local function call(callback, ...)
     end
 end
 
-local function pager(scope, panel, width, y, size, getCount, paint)
+local function pager(scope, panel, width, y, size, getCount, paint, layout)
     local page = 1
-    local caption = UI.Label(panel, "", 44, y, width - 88, 30, 13, C.Muted)
+    local caption = UI.Label(panel, "", 44, y, width - 88, 44, 13, C.Muted)
     caption.TextXAlignment = Enum.TextXAlignment.Center
     local previous, nextButton
     local function update()
-        local total = math.max(1, math.ceil(getCount() / size))
+        local count = getCount()
+        local total = math.max(1, math.ceil(count / size))
         page = math.clamp(page, 1, total)
-        caption.Text = tostring(page) .. " / " .. tostring(total)
-        previous.Interactable = page > 1
-        nextButton.Interactable = page < total
+        local paginated = total > 1
+        local footerY = if layout then layout.Start + math.max(1, math.min(size, count - (page - 1) * size)) * layout.Stride + 6 else y
+        caption.Text = if paginated then tostring(page) .. " / " .. tostring(total) else (if count == 0 then "No results" else tostring(count) .. (if count == 1 then " item" else " items"))
+        previous.Visible = paginated
+        nextButton.Visible = paginated
+        previous.Interactable = paginated and page > 1
+        nextButton.Interactable = paginated and page < total
+        for _, item in ipairs({ caption, previous, nextButton }) do
+            item.Position = UDim2.new(item.Position.X.Scale, item.Position.X.Offset, 0, footerY)
+        end
+        caption.Size = UDim2.new(caption.Size.X.Scale, caption.Size.X.Offset, 0, if paginated then 44 else 22)
+        if layout then
+            panel.Size = UDim2.new(panel.Size.X.Scale, panel.Size.X.Offset, 0, footerY + (if paginated then 44 else 22))
+        end
         paint((page - 1) * size + 1)
     end
     previous = UI.Button(scope, panel, "‹", function()
         page -= 1
         update()
-    end, 36, 30)
+    end, 44, 44)
     previous.Position = UDim2.fromOffset(0, y)
     nextButton = UI.Button(scope, panel, "›", function()
         page += 1
         update()
-    end, 36, 30)
-    nextButton.Position = UDim2.fromOffset(width - 36, y)
+    end, 44, 44)
+    nextButton.Position = UDim2.fromOffset(width - 44, y)
     return function(reset)
         if reset then
             page = 1
@@ -125,9 +137,11 @@ return function(Controls, row, make)
                 if item and not item.Disabled and not handle.Disabled then
                     handle:SetValue(item.Id)
                 end
-            end, width, 24)
-            button.Position = UDim2.fromOffset(0, (i - 1) * 27)
-            button.TextSize = 13
+            end, width, 44)
+            button.Position = UDim2.fromOffset(0, (i - 1) * 47)
+            button.TextSize = 15
+            button.TextXAlignment = Enum.TextXAlignment.Left
+            UI.New("UIPadding", button, { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 10) })
             button.TextTruncate = Enum.TextTruncate.AtEnd
             buttons[i] = button
         end
@@ -147,7 +161,7 @@ return function(Controls, row, make)
         end
         local refresh = pager(scope, panel, width, 138, count, function()
             return #items
-        end, paint)
+        end, paint, { Start = 0, Stride = 47 })
         handle.Paint = function()
             refresh(false)
         end
@@ -178,8 +192,12 @@ return function(Controls, row, make)
         local handle = {}
         local width, count = 250, 5
         local panel = UI.Frame(nil, 0, 0, width, 210)
-        local search = UI.Entry(panel, "", 0, 0, width, 27)
+        local search = UI.Entry(panel, "", 0, 0, width, 36)
         search.PlaceholderText = "Filter rows..."
+        search.TextSize = 14
+        search.TextXAlignment = Enum.TextXAlignment.Left
+        UI.New("UIPadding", search, { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) })
+        local heading = UI.Frame(panel, 0, 42, width, 44, C.Control, 6)
         local source, filtered = {}, {}
         local columnWidth = width / #columns
         local sortKey, descending
@@ -219,11 +237,27 @@ return function(Controls, row, make)
             for index, column in ipairs(columns) do
                 headers[index].Text = column.Title
                     .. (if sortKey == column.Id then (if descending then " ↓" else " ↑") else "")
+                local numeric = false
+                for _, record in ipairs(source) do
+                    local value = record[column.Id]
+                    if value ~= nil then
+                        if type(value) ~= "number" then
+                            numeric = false
+                            break
+                        end
+                        numeric = true
+                    end
+                end
+                local alignment = if numeric then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
+                headers[index].TextXAlignment = alignment
+                for _, slot in ipairs(cells) do
+                    slot.Labels[index].TextXAlignment = alignment
+                end
             end
             refresh(true)
         end
         for index, column in ipairs(columns) do
-            local button = UI.Button(scope, panel, column.Title, function()
+            local button = UI.Button(scope, heading, column.Title, function()
                 if sortKey == column.Id then
                     descending = not descending
                 else
@@ -231,17 +265,28 @@ return function(Controls, row, make)
                     descending = false
                 end
                 filter()
-            end, columnWidth - 2, 25)
-            button.Position = UDim2.fromOffset((index - 1) * columnWidth, 31)
-            button.TextSize = 12
+            end, columnWidth, 44)
+            button.Position = UDim2.fromOffset((index - 1) * columnWidth, 0)
+            button.BackgroundTransparency = 1
+            button.FontFace = UI.Medium
+            button.TextSize = 14
+            button.TextXAlignment = Enum.TextXAlignment.Left
+            UI.New("UIPadding", button, { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) })
             button.TextTruncate = Enum.TextTruncate.AtEnd
+            scope:Connect(button.MouseEnter, function()
+                button.BackgroundTransparency = 0.45
+            end)
+            scope:Connect(button.MouseLeave, function()
+                button.BackgroundTransparency = 1
+            end)
             headers[index] = button
         end
         for index = 1, count do
             local labels = {}
-            local background = UI.Frame(panel, 0, 60 + (index - 1) * 23, width, 22, C.Surface, 3)
+            local background = UI.Frame(panel, 0, 90 + (index - 1) * 34, width, 33, C.Surface, 3)
+            background.BackgroundTransparency = if index % 2 == 0 then 0.4 else 0.1
             for col = 1, #columns do
-                local label = UI.Label(background, "", (col - 1) * columnWidth + 3, 0, columnWidth - 6, 22, 12)
+                local label = UI.Label(background, "", (col - 1) * columnWidth + 8, 0, columnWidth - 16, 33, 14)
                 label.TextTruncate = Enum.TextTruncate.AtEnd
                 labels[col] = label
             end
@@ -260,7 +305,7 @@ return function(Controls, row, make)
                     end
                 end
             end
-        end)
+        end, { Start = 90, Stride = 34 })
         function handle:SetRows(rows)
             if scope.closed or type(rows) ~= "table" or #rows > 5000 then
                 return false, "Expected at most 5000 rows"
@@ -344,9 +389,10 @@ return function(Controls, row, make)
                     update(false)
                     call(options.Callback, selected)
                 end
-            end, width, 25)
-            button.Position = UDim2.fromOffset(0, (index - 1) * 28)
-            button.TextSize = 13
+            end, width, 44)
+            button.Position = UDim2.fromOffset(0, (index - 1) * 47)
+            button.TextSize = 15
+            UI.New("UIPadding", button, { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) })
             button.TextXAlignment = Enum.TextXAlignment.Left
             button.TextTruncate = Enum.TextTruncate.AtEnd
             slots[index] = button
@@ -365,7 +411,7 @@ return function(Controls, row, make)
                     button.BackgroundTransparency = if selected == node.Id then 0.1 else 0.65
                 end
             end
-        end)
+        end, { Start = 0, Stride = 47 })
         function handle:SetNodes(value)
             if scope.closed or type(value) ~= "table" then
                 return false

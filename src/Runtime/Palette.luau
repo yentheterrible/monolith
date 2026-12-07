@@ -274,12 +274,15 @@ function Palette:Open()
         footer.Size = UDim2.new(1, -132, 0, 36)
         footer.TextTruncate = Enum.TextTruncate.AtEnd
         footer.Name = "Shortcuts"
+        local panelHeight = 430
         local function fit()
             local size = cover.AbsoluteSize
             local compact = size.X > 0 and size.X < 640
             local width = if compact then math.clamp(size.X - 24, 320, 540) else 540
-            panel.Size = UDim2.fromOffset(width, 430)
-            scale.Scale = math.clamp(math.min((size.X - 24) / width, (size.Y - 24) / 430), 0.1, 1)
+            panel.Size = UDim2.fromOffset(width, panelHeight)
+            if size.X > 24 and size.Y > 24 then
+                scale.Scale = math.clamp(math.min((size.X - 24) / width, (size.Y - 24) / panelHeight), 0.1, 1)
+            end
             footer.Text = if compact or (Input.TouchEnabled and not Input.KeyboardEnabled)
                 then "Tap a result to open"
                 else "↑ ↓  Navigate    Enter  Open    Esc  Close"
@@ -326,8 +329,23 @@ function Palette:Open()
                 activate(first + index - 1)
             end)
         end
+        local back, nextPage
         local function paint()
             first = math.clamp(first, math.max(1, selected - 5), math.max(1, selected))
+            local visibleCount = math.max(1, math.min(6, #results - first + 1))
+            local footerY = 92 + visibleCount * 48 + 6
+            local paginated = #results > 6
+            list.Size = UDim2.new(1, -24, 0, visibleCount * 48)
+            footer.Position = UDim2.fromOffset(20, footerY)
+            footer.Size = UDim2.new(1, if paginated then -132 else -40, 0, 44)
+            back.Position = UDim2.new(1, -104, 0, footerY)
+            nextPage.Position = UDim2.new(1, -54, 0, footerY)
+            back.Visible = paginated
+            nextPage.Visible = paginated
+            back.Interactable = selected > 1
+            nextPage.Interactable = selected < #results
+            panelHeight = footerY + 52
+            fit()
             label.Text = if #results == 0 then "No matching results" else ("Results  ·  " .. tostring(#results))
             for index, row in ipairs(rows) do
                 local result = results[first + index - 1]
@@ -346,13 +364,13 @@ function Palette:Open()
                 paint()
             end
         end
-        local back = UI.Button(scope, panel, "‹", function()
+        back = UI.Button(scope, panel, "‹", function()
             move(-6)
-        end, 44, 36)
+        end, 44, 44)
         back.Position = UDim2.new(1, -104, 0, 386)
-        local nextPage = UI.Button(scope, panel, "›", function()
+        nextPage = UI.Button(scope, panel, "›", function()
             move(6)
-        end, 44, 36)
+        end, 44, 44)
         nextPage.Position = UDim2.new(1, -54, 0, 386)
         local function refresh()
             results = self:Search(search.Text)
