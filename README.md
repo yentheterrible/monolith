@@ -12,13 +12,13 @@ Build anything from a compact settings panel to a complete multi-window applicat
 [![Distribution](https://img.shields.io/badge/distribution-standalone-313640?style=flat-square&labelColor=17191e)](dist/Monolith.luau)
 [![Status](https://img.shields.io/badge/status-in%20development-313640?style=flat-square&labelColor=17191e)](docs/release-verification.md)
 
-[Getting started](#getting-started) · [Components](#component-library) · [Customization](#appearance) · [Examples](#examples) · [Changelog](CHANGELOG.md)
+**[Documentation ↗](https://monolith.yentheterrible.workers.dev/docs/)** · [Getting started](#getting-started) · [Components](#component-library) · [Gallery](https://monolith.yentheterrible.workers.dev/docs/gallery/) · [Changelog](CHANGELOG.md)
 
 <br>
 
-<img src="docs/previews/NativePlainWindow.png" alt="Monolith window with graphite materials and a blue accent" width="900">
+<img src="https://monolith.yentheterrible.workers.dev/assets/foundation.webp" alt="Monolith window with graphite materials and a blue accent" width="900">
 
-<sub>Interface preview · Graphite appearance</sub>
+<sub>Interface preview · Graphite appearance · Development build cb01e33</sub>
 
 </div>
 
@@ -42,6 +42,8 @@ The focus is on **cohesion, flexibility and maintainability** rather than simply
 > Monolith is currently in active development. The current version is `0.1.0-dev`. APIs may evolve, and real-device compatibility and performance measurements are not yet complete.
 
 ## Getting started
+
+[Installation](https://monolith.yentheterrible.workers.dev/docs/installation/) · [Quick start](https://monolith.yentheterrible.workers.dev/docs/quick-start/)
 
 Monolith is distributed as a standalone Luau library. To get started, load the library and initialize your first window using the example below.
 
@@ -137,18 +139,19 @@ A window owns its navigation, controls and runtime resources. Sections organize 
 
 Monolith includes **24 standard, advanced and data-display constructors**, alongside layout primitives.
 
-| Standard | Advanced | Data & content |
-| :--- | :--- | :--- |
-| `Button` | `Progress` | `ListBox` |
-| `Toggle` | `Badge` | `DataTable` |
-| `Slider` | `SearchableDropdown` | `TreeView` |
-| `Dropdown` | `MultiSelect` | `CodeViewer` |
-| `Input` | `GradientEditor` | `ImageGallery` |
-| `Keybind` | `LineChart` | `Spinner` |
-| `ColorPicker` | `BarChart` | `EmptyState` |
-| | | `ErrorState` |
-| | | `Image` |
-| | | `IconButton` |
+**Standard · 7 components**
+
+`Button` · `Toggle` · `Slider` · `Dropdown` · `Input` · `Keybind` · `ColorPicker`
+
+**Advanced · 7 components**
+
+`Progress` · `Badge` · `SearchableDropdown` · `MultiSelect` · `GradientEditor` · `LineChart` · `BarChart`
+
+**Data & content · 10 components**
+
+`ListBox` · `DataTable` · `TreeView` · `CodeViewer` · `ImageGallery` · `Spinner` · `EmptyState` · `ErrorState` · `Image` · `IconButton`
+
+[Browse the complete component reference ↗](https://monolith.yentheterrible.workers.dev/docs/controls/)
 
 <details>
 <summary><b>Standard controls</b> · View examples</summary>
@@ -303,7 +306,7 @@ Extras:DependsOn(Automatic)
 ## Appearance
 
 <div align="center">
-<img src="docs/previews/NativeColorEditor.png" alt="Monolith color editor showing color, transparency and preset controls" width="720">
+<img src="https://monolith.yentheterrible.workers.dev/assets/color.webp" alt="Monolith color editor showing color, transparency and preset controls" width="720">
 <br>
 <sub>Color editor · RGB, HSV, HEX and transparency</sub>
 </div>
@@ -526,10 +529,12 @@ The current development build has undergone offline runtime and visual verificat
 
 ## Examples
 
+[Explore the visual gallery ↗](https://monolith.yentheterrible.workers.dev/docs/gallery/)
+
 <div align="center">
-<img src="docs/previews/NativeShowcase.png" alt="Monolith component showcase" width="720">
+<img src="https://monolith.yentheterrible.workers.dev/assets/advanced.webp" alt="Monolith advanced controls showing progress, badges, selection and gradient editing" width="720">
 <br>
-<sub>Component showcase</sub>
+<sub>Advanced controls · Status, selection and gradients</sub>
 </div>
 
 | Example | Explore |
@@ -584,6 +589,6 @@ Refer to the [icon reference](docs/icons.md) and [third-party notices](licenses/
 
 <sub>Built for developers who care about the interface as much as the functionality.</sub>
 
-[Source](src) · [Distribution](dist/Monolith.luau) · [Changelog](CHANGELOG.md) · [Issues](https://github.com/yentheterrible/monolith/issues)
+[Documentation](https://monolith.yentheterrible.workers.dev/docs/) · [Source](src) · [Distribution](dist/Monolith.luau) · [Changelog](CHANGELOG.md) · [Issues](https://github.com/yentheterrible/monolith/issues)
 
 </div>
