@@ -1,0 +1,330 @@
+[
+  {
+    "category": "design",
+    "name": "Moddingflow/better-design",
+    "url": "https://github.com/Moddingflow/better-design",
+    "version": "default-branch snapshot",
+    "commit": "c373ad7fa122b8c0d63b1be756443cc93a56e71d",
+    "license": "MIT",
+    "description": "UI/UX and frontend design skill for AI coding agents: Codex, Claude Code, Cursor. Art direction, DESIGN.md, design tokens, motion, accessibility, and real interface validation.",
+    "source_path": "references/design/better-design",
+    "install": "https://codeload.github.com/Moddingflow/better-design/tar.gz/c373ad7fa122b8c0d63b1be756443cc93a56e71d",
+    "license_files": [
+      "LICENSE"
+    ]
+  },
+  {
+    "category": "design",
+    "name": "ElVaddy-lab/frontend-codex-skills",
+    "url": "https://github.com/ElVaddy-lab/frontend-codex-skills",
+    "version": "1.13.0",
+    "commit": "873a3778538427ae5ea39acd5d8c3303528559d2",
+    "license": "MIT",
+    "description": "Codex skills for Web/UI design, planning, implementation, acceptance review, and website prompts",
+    "source_path": "references/design/frontend-codex-skills",
+    "install": "https://codeload.github.com/ElVaddy-lab/frontend-codex-skills/tar.gz/873a3778538427ae5ea39acd5d8c3303528559d2",
+    "license_files": [
+      "LICENSE"
+    ]
+  },
+  {
+    "category": "design",
+    "name": "anthropics/skills",
+    "url": "https://github.com/anthropics/skills",
+    "version": "default-branch snapshot",
+    "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+    "license": "Per skill. Review its LICENSE.txt and repository README.",
+    "description": "Public repository for Agent Skills",
+    "source_path": "references/design/skills",
+    "install": "https://codeload.github.com/anthropics/skills/tar.gz/c82f95bc9d46711013adb11f692bcd915f559ce0",
+    "license_files": []
+  },
+  {
+    "category": "design",
+    "name": "pbakaus/impeccable",
+    "url": "https://github.com/pbakaus/impeccable",
+    "version": "default-branch snapshot",
+    "commit": "0e75bc064dfb95799c5f21d96482c68d1f5fe0f2",
+    "license": "Apache-2.0",
+    "description": "The design vocabulary for your coding agent. Steer with polish and bolder, review with critique and audit, catch AI slop before it ships.",
+    "source_path": "references/design/impeccable",
+    "install": "https://codeload.github.com/pbakaus/impeccable/tar.gz/0e75bc064dfb95799c5f21d96482c68d1f5fe0f2",
+    "license_files": [
+      "LICENSE"
+    ]
+  },
+  {
+    "category": "design",
+    "name": "nextlevelbuilder/ui-ux-pro-max-skill",
+    "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
+    "version": "default-branch snapshot",
+    "commit": "9ea32acb021f2a8cc1389cc941f9219c75d16e8e",
+    "license": "MIT",
+    "description": "An AI skill that provides design intelligence for building professional UI/UX across multiple platforms.",
+    "source_path": "references/design/ui-ux-pro-max-skill",
+    "install": "https://codeload.github.com/nextlevelbuilder/ui-ux-pro-max-skill/tar.gz/9ea32acb021f2a8cc1389cc941f9219c75d16e8e",
+    "license_files": [
+      "LICENSE"
+    ]
+  },
+  {
+    "category": "ui",
+    "name": "Footagesus/WindUI",
+    "url": "https://github.com/Footagesus/WindUI",
+    "version": "1.6.66",
+    "commit": "d2c9bac5f96f997418d680d19cb759892542e492",
+    "license": "MIT",
+    "description": "WindUI is a open source UI library for Roblox Script Hubs",
+    "source_path": "references/ui/WindUI",
+    "install": "https://codeload.github.com/Footagesus/WindUI/tar.gz/d2c9bac5f96f997418d680d19cb759892542e492",
+    "license_files": [
+      "LICENSE"
+    ]
+  },
+  {
+    "category": "ui",
+    "name": "discoart/FluentPlus",
+    "url": "https://github.com/discoart/FluentPlus",
+    "version": "default-branch snapshot",
+    "commit": "b240e2ebdcf1945977e9a2d3ed97524a538bb9e8",
+    "license": "not reported by GitHub",
+    "description": "A modified fluent ui library for Roblox",
+    "source_path": "references/ui/FluentPlus",
+    "install": "https://codeload.github.com/discoart/FluentPlus/tar.gz/b240e2ebdcf1945977e9a2d3ed97524a538bb9e8",
+    "license_files": []
+  },
+  {
+    "category": "ui",
+    "name": "violin-suzutsuki/LinoriaLib",
+    "url": "https://github.com/violin-suzutsuki/LinoriaLib",
+    "version": "default-branch snapshot",
+    "commit": "1be38aa599bb1f6a7c28f47e6fc13ade52dd0acd",
+    "license": "MIT",
+    "description": null,
+    "source_path": "references/ui/LinoriaLib",
+    "install": "https://codeload.github.com/violin-suzutsuki/LinoriaLib/tar.gz/1be38aa599bb1f6a7c28f47e6fc13ade52dd0acd",
+    "license_files": [
+      "LICENSE"
+    ]
+  },
+  {
+    "category": "ui",
+    "name": "Sypse/Sypse-UI",
+    "url": "https://github.com/Sypse/Sypse-UI",
+    "version": "default-branch snapshot",
+    "commit": "7c7a88776c8849432d27ad7cb730a7ce8960f78a",
+    "license": "not reported by GitHub",
+    "description": "A themeable Roblox UI library in a single Luau ModuleScript. Pure Instance UI, 10 complete themes that re-skin live, and a full component set: tabs, segments, accordions, toggles, sliders, range sliders, dropdowns, inputs, keybinds, colour pickers, toasts, dialogs, console, player grid, config manager and a floating keybind HUD",
+    "source_path": "references/ui/Sypse-UI",
+    "install": "https://codeload.github.com/Sypse/Sypse-UI/tar.gz/7c7a88776c8849432d27ad7cb730a7ce8960f78a",
+    "license_files": []
+  },
+  {
+    "category": "ui",
+    "name": "SirMallard/Iris",
+    "url": "https://github.com/SirMallard/Iris",
+    "version": "default-branch snapshot",
+    "commit": "1043909bccf0c532811d60f915a1ce1ec28db867",
+    "license": "MIT",
+    "description": "Iris is an Immediate-Mode GUI Library for Roblox for creating debug and visualisation UI and tools and based on Dear ImGui.",
+    "source_path": "references/ui/Iris",
+    "install": "https://codeload.github.com/SirMallard/Iris/tar.gz/1043909bccf0c532811d60f915a1ce1ec28db867",
+    "license_files": [
+      "LICENSE.txt"
+    ]
+  },
+  {
+    "category": "ui",
+    "name": "dphfox/Fusion",
+    "url": "https://github.com/dphfox/Fusion",
+    "version": "default-branch snapshot",
+    "commit": "2790f7b6272bdf7cd0bbfee259a2f9d79ea20810",
+    "license": "MIT",
+    "description": "Futuristic Luau for every universe.",
+    "source_path": "references/ui/Fusion",
+    "install": "https://codeload.github.com/dphfox/Fusion/tar.gz/2790f7b6272bdf7cd0bbfee259a2f9d79ea20810",
+    "license_files": [
+      "LICENSE"
+    ]
+  },
+  {
+    "category": "ui",
+    "name": "Roblox/react-luau",
+    "url": "https://github.com/Roblox/react-luau",
+    "version": "default-branch snapshot",
+    "commit": "7dd336a109530487c01c459da763c1a2b3ffa9fd",
+    "license": "MIT",
+    "description": "A comprehensive, but not exhaustive, translation of ReactJS 17.x into Luau. This is a read-only mirror.",
+    "source_path": "references/ui/react-luau",
+    "install": "https://codeload.github.com/Roblox/react-luau/tar.gz/7dd336a109530487c01c459da763c1a2b3ffa9fd",
+    "license_files": [
+      "LICENSE"
+    ]
+  },
+  {
+    "category": "ui",
+    "name": "centau/vide",
+    "url": "https://github.com/centau/vide",
+    "version": "default-branch snapshot",
+    "commit": "62d6750b2eb59a9e96c9b2be70fe9059656b123a",
+    "license": "MIT",
+    "description": "A reactive Luau library for creating UI.",
+    "source_path": "references/ui/vide",
+    "install": "https://codeload.github.com/centau/vide/tar.gz/62d6750b2eb59a9e96c9b2be70fe9059656b123a",
+    "license_files": [
+      "LICENSE.md"
+    ]
+  },
+  {
+    "category": "ui",
+    "name": "1ForeverHD/TopbarPlus",
+    "url": "https://github.com/1ForeverHD/TopbarPlus",
+    "version": "default-branch snapshot",
+    "commit": "664958f0c74b9932bf50a866f245ebdb25c61f1a",
+    "license": "MPL-2.0 with TopbarPlus credit terms in LICENSE",
+    "description": "Construct dynamic and intuitive topbar icons. Enhance the appearance and behaviour of these icons with features such as themes, dropdowns and menus.",
+    "source_path": "references/ui/TopbarPlus",
+    "install": "https://codeload.github.com/1ForeverHD/TopbarPlus/tar.gz/664958f0c74b9932bf50a866f245ebdb25c61f1a",
+    "license_files": [
+      "LICENSE"
+    ]
+  },
+  {
+    "category": "rendering",
+    "name": "officialmmt/OpenRoblox",
+    "url": "https://github.com/officialmmt/OpenRoblox",
+    "version": "default-branch snapshot",
+    "commit": "7091211837854b45414cf176e30d33f9507bfc05",
+    "license": "not reported by GitHub",
+    "description": "Roblox tools and libraries updated list",
+    "source_path": "references/rendering/OpenRoblox",
+    "install": "https://codeload.github.com/officialmmt/OpenRoblox/tar.gz/7091211837854b45414cf176e30d33f9507bfc05",
+    "license_files": []
+  },
+  {
+    "category": "rendering",
+    "name": "Anime-Vanguards/roblox-engine-emulator",
+    "url": "https://github.com/Anime-Vanguards/roblox-engine-emulator",
+    "version": "v0.21.0",
+    "commit": "f77ce4316b8baf1ad656728be6aeb66a85ea5699",
+    "license": "GPL-2.0-or-later in upstream Cargo.toml. Renderer binary has separate notices in Monolith.",
+    "description": "An emulated Roblox engine that runs a game's own Luau offline: instances, signals, the scheduler, services and the 3D world",
+    "source_path": "references/rendering/roblox-engine-emulator",
+    "install": "https://codeload.github.com/Anime-Vanguards/roblox-engine-emulator/tar.gz/f77ce4316b8baf1ad656728be6aeb66a85ea5699",
+    "license_files": [
+      "LICENSE"
+    ]
+  },
+  {
+    "category": "rendering",
+    "name": "Anime-Vanguards/roblox-ui-renderer",
+    "url": "https://github.com/Anime-Vanguards/roblox-ui-renderer",
+    "version": "v0.21.0 corresponding source",
+    "commit": "771f6cb3e48030a8b28e30dc97400b8f7c8b17e6",
+    "license": "GPL-2.0-or-later in upstream Cargo.toml. Renderer binary has separate notices in Monolith.",
+    "description": "Offline Roblox UI renderer at Studio parity: renders UI stories and .rbxm trees as Studio shows them, with a storybook and live preview",
+    "source_path": "references/rendering/roblox-ui-renderer",
+    "install": "https://codeload.github.com/Anime-Vanguards/roblox-ui-renderer/tar.gz/771f6cb3e48030a8b28e30dc97400b8f7c8b17e6",
+    "license_files": [
+      "LICENSE"
+    ]
+  },
+  {
+    "category": "rendering",
+    "name": "flipbook-labs/flipbook",
+    "url": "https://github.com/flipbook-labs/flipbook",
+    "version": "default-branch snapshot",
+    "commit": "66e7973f79f2a5962a8ac47f708f21b7750d5d29",
+    "license": "MIT",
+    "description": "Storybook plugin for Roblox UI",
+    "source_path": "references/rendering/flipbook",
+    "install": "https://codeload.github.com/flipbook-labs/flipbook/tar.gz/66e7973f79f2a5962a8ac47f708f21b7750d5d29",
+    "license_files": [
+      "LICENSE"
+    ]
+  },
+  {
+    "category": "rendering",
+    "name": "PepeElToro41/ui-labs",
+    "url": "https://github.com/PepeElToro41/ui-labs",
+    "version": "default-branch snapshot",
+    "commit": "1e8f45f4fac34a10bc12d9263d8e3e2a8af0f2bd",
+    "license": "GPL-3.0",
+    "description": "UI Labs is a storybook plugin for Roblox",
+    "source_path": "references/rendering/ui-labs",
+    "install": "https://codeload.github.com/PepeElToro41/ui-labs/tar.gz/1e8f45f4fac34a10bc12d9263d8e3e2a8af0f2bd",
+    "license_files": [
+      "LICENSE"
+    ]
+  },
+  {
+    "category": "tooling",
+    "name": "luau-lang/luau",
+    "url": "https://github.com/luau-lang/luau",
+    "version": "0.749",
+    "commit": "5d0e79e61d11ac01888802afabf2476d4e18a0f4",
+    "license": "MIT",
+    "description": "A small, fast, and embeddable programming language based on Lua with a gradual type system.",
+    "source_path": "references/tooling/luau",
+    "install": "https://codeload.github.com/luau-lang/luau/tar.gz/5d0e79e61d11ac01888802afabf2476d4e18a0f4",
+    "license_files": [
+      "LICENSE.txt"
+    ]
+  },
+  {
+    "category": "tooling",
+    "name": "JohnnyMorganz/luau-lsp",
+    "url": "https://github.com/JohnnyMorganz/luau-lsp",
+    "version": "1.70.1",
+    "commit": "0382dc76ca9b73df3c8e7c9cd85a8dd493cbd0ae",
+    "license": "MIT",
+    "description": "Language Server Implementation for Luau",
+    "source_path": "references/tooling/luau-lsp",
+    "install": "https://codeload.github.com/JohnnyMorganz/luau-lsp/tar.gz/0382dc76ca9b73df3c8e7c9cd85a8dd493cbd0ae",
+    "license_files": [
+      "LICENSE.md"
+    ]
+  },
+  {
+    "category": "tooling",
+    "name": "rojo-rbx/rojo",
+    "url": "https://github.com/rojo-rbx/rojo",
+    "version": "v7.6.1",
+    "commit": "825726c8835d26e37290cb7343e7765741aefefd",
+    "license": "MPL-2.0",
+    "description": "Rojo enables Roblox developers to use professional-grade software engineering tools",
+    "source_path": "references/tooling/rojo",
+    "install": "https://codeload.github.com/rojo-rbx/rojo/tar.gz/825726c8835d26e37290cb7343e7765741aefefd",
+    "license_files": [
+      "LICENSE.txt"
+    ]
+  },
+  {
+    "category": "tooling",
+    "name": "Kampfkarren/selene",
+    "url": "https://github.com/Kampfkarren/selene",
+    "version": "0.33.0",
+    "commit": "37118d0bc7abc21d4842f41bbaa436aa34171907",
+    "license": "MPL-2.0",
+    "description": "A blazing-fast modern Lua linter written in Rust",
+    "source_path": "references/tooling/selene",
+    "install": "https://codeload.github.com/Kampfkarren/selene/tar.gz/37118d0bc7abc21d4842f41bbaa436aa34171907",
+    "license_files": [
+      "LICENSE.md"
+    ]
+  },
+  {
+    "category": "tooling",
+    "name": "JohnnyMorganz/StyLua",
+    "url": "https://github.com/JohnnyMorganz/StyLua",
+    "version": "v2.6.0",
+    "commit": "56f9630407f6bf6ee524fb1d7fe71f005a570478",
+    "license": "MPL-2.0",
+    "description": "A Lua code formatter",
+    "source_path": "references/tooling/StyLua",
+    "install": "https://codeload.github.com/JohnnyMorganz/StyLua/tar.gz/56f9630407f6bf6ee524fb1d7fe71f005a570478",
+    "license_files": [
+      "LICENSE.md"
+    ]
+  }
+]

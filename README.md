@@ -571,6 +571,8 @@ The development build passed offline runtime and native visual verification. The
 
 ## Development
 
+For Linux and cloud development on the `khloe` branch, see the [setup and verification guide](tools/dev/README.md).
+
 ```text
 src/             Modular Luau implementation
 dist/            Standalone distribution
