@@ -1,8 +1,6 @@
 name: Native checks
 
 on:
-  push:
-    branches: [codex/cloud-environment]
   pull_request:
   workflow_dispatch:
 
@@ -42,7 +40,7 @@ jobs:
       - name: Install software Vulkan and native tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y mesa-vulkan-drivers libudev1
+          sudo apt-get install -y mesa-vulkan-drivers libudev1 imagemagick
           bash tools/install-native-tools-linux.sh
       - name: Verify bundle, runtime, and rendered GUI
         shell: pwsh
@@ -51,6 +49,21 @@ jobs:
           New-Item -ItemType Directory -Force $env:XDG_RUNTIME_DIR | Out-Null
           chmod 700 $env:XDG_RUNTIME_DIR
           ./tools/check-native.ps1 -StrictTypes
+      - name: Verify capture comparison against matching and changed pixels
+        shell: bash
+        run: |
+          baseline="$RUNNER_TEMP/baseline"
+          current="$RUNNER_TEMP/current"
+          capture=NativeFoundation-1120x760
+          mkdir -p "$baseline/$capture" "$current/$capture"
+          cp ".dev-tools/checks/$capture/render.png" "$baseline/$capture/"
+          cp "$baseline/$capture/render.png" "$current/$capture/"
+          bash tools/compare-captures.sh "$baseline" "$current"
+          convert "$baseline/$capture/render.png" -fill magenta -draw 'rectangle 0,0 7,7' "$current/$capture/render.png"
+          if bash tools/compare-captures.sh "$baseline" "$current"; then
+            echo 'Visual comparison accepted changed pixels.' >&2
+            exit 1
+          fi
       - name: Upload scene, image, and performance reports
         if: always()
         uses: actions/upload-artifact@v4
