@@ -120,7 +120,10 @@ function Geometry:Layout()
         -- Keep text and hit targets at their intended size as the window gets smaller.
         local maximum = available / scaleLimit
         local upper = Vector2.new(math.min(self.Max.X, maximum.X), math.min(self.Max.Y, maximum.Y))
-        local lower = Vector2.new(math.min(upper.X, profile.Minimum.X), math.min(upper.Y, profile.Minimum.Y))
+        local minimumHeight = if landscape and self.LandscapeMinimum
+            then math.max(profile.Minimum.Y, self.LandscapeMinimum())
+            else profile.Minimum.Y
+        local lower = Vector2.new(math.min(upper.X, profile.Minimum.X), math.min(upper.Y, minimumHeight))
         self.TouchMinimum, self.TouchMaximum = lower, upper
         if not self.Maximized then
             wanted = self.TouchSizes[touchMode]

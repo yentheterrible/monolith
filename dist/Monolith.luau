@@ -15306,7 +15306,10 @@ function Geometry:Layout()
         -- Keep text and hit targets at their intended size as the window gets smaller.
         local maximum = available / scaleLimit
         local upper = Vector2.new(math.min(self.Max.X, maximum.X), math.min(self.Max.Y, maximum.Y))
-        local lower = Vector2.new(math.min(upper.X, profile.Minimum.X), math.min(upper.Y, profile.Minimum.Y))
+        local minimumHeight = if landscape and self.LandscapeMinimum
+            then math.max(profile.Minimum.Y, self.LandscapeMinimum())
+            else profile.Minimum.Y
+        local lower = Vector2.new(math.min(upper.X, profile.Minimum.X), math.min(upper.Y, minimumHeight))
         self.TouchMinimum, self.TouchMaximum = lower, upper
         if not self.Maximized then
             wanted = self.TouchSizes[touchMode]
@@ -16886,6 +16889,46 @@ Navigation.__index = Navigation
 local Category = {}
 Category.__index = Category
 
+local compactRow, compactGap = 36, 2
+local railInset, bottomInset = 16, 8
+
+function Navigation:LandscapeMetrics(height, search)
+    local count = self.VisibleCount or 0
+    local fullTop = if search then 148 else 122
+    local compactTop = if search then 81 else 49
+    local tabsTop = if search then 41 else 8
+    local function listHeight(rows, itemHeight, gap)
+        return rows * itemHeight + math.max(0, rows - 1) * gap
+    end
+    local fullHeight = fullTop + listHeight(count, 44, 4) + railInset + bottomInset
+    local fittingHeight = listHeight(math.min(count, 5), compactRow, compactGap) + railInset + bottomInset
+    local minimum = tabsTop + fittingHeight
+    local condensed = height < fullHeight
+    local tabsOnly = condensed and height < compactTop + fittingHeight
+    local top = if tabsOnly then tabsTop elseif condensed then compactTop else fullTop
+    return minimum, condensed, top, if condensed then compactGap else 4, tabsOnly
+end
+
+function Navigation:Reveal(tab)
+    if not tab or not tab.Button.Visible then
+        return
+    end
+    local list, button = self.Window.Nav, tab.Button
+    local view = list.AbsoluteWindowSize.Y
+    local maximum = list.AbsoluteCanvasSize.Y - view
+    if not list.Visible or view <= 0 or maximum <= 0 or self.Window.HorizontalNavigation then
+        return
+    end
+    local scale = self.Window.Geometry and self.Window.Geometry.Scale.Scale or 1
+    local top = (button.AbsolutePosition.Y - list.AbsolutePosition.Y) / scale
+    local bottom = top + button.AbsoluteSize.Y / scale
+    local offset = list.CanvasPosition
+    if top < 0 or bottom > view then
+        local delta = if top < 0 then top else bottom - view
+        list.CanvasPosition = Vector2.new(offset.X, math.clamp(offset.Y + delta, 0, maximum))
+    end
+end
+
 local function ordered(items)
     local result = table.clone(items)
     table.sort(result, function(a, b)
@@ -16957,7 +17000,7 @@ function Navigation:Available(tab)
 end
 
 function Navigation:Refresh()
-    local order = 0
+    local order, visibleCount = 0, 0
     local first, visibleFirst
     local query = self.Query
     local function matches(item)
@@ -16974,6 +17017,9 @@ function Navigation:Refresh()
             local match = query == "" or ancestorMatches or matches(item)
             local childMatch = visit(item.Children, depth + 1, unavailable, inactive, folded or item.Collapsed, match)
             local visible = not unavailable and (if query == "" then not folded else match or childMatch)
+            if visible then
+                visibleCount += 1
+            end
             local button = item.Button
             button.LayoutOrder = index
             button.Size = if self.Window.HorizontalNavigation
@@ -16982,7 +17028,11 @@ function Navigation:Refresh()
                     1,
                     0,
                     0,
-                    if item.IsCategory then 32 elseif self.Window.LandscapeSidebar then 44 else 38
+                    if self.Window.CondensedSidebar
+                        then compactRow
+                        elseif item.IsCategory then 32
+                        elseif self.Window.LandscapeSidebar then 44
+                        else 38
                 )
             button.Visible = visible
             button.Interactable = not inactive
@@ -17006,6 +17056,12 @@ function Navigation:Refresh()
         return found
     end
     visit(self.Entries, 0, false, false, false, false)
+    if self.VisibleCount ~= visibleCount then
+        self.VisibleCount = visibleCount
+        if self.Window.LandscapeSidebar and self.Window.Geometry then
+            self.Window.Geometry:Layout()
+        end
+    end
     if self.Window.Active and not self:Available(self.Window.Active) then
         self.Window:_show(nil)
     end
@@ -20868,10 +20924,23 @@ function Window.new(parent, options)
         local horizontal = navigationMode == "Horizontal"
         local flat = horizontal or customNav ~= nil
         local drawer = compact and not flat and not landscape
-        local changedNavigation = window.HorizontalNavigation ~= horizontal or window.LandscapeSidebar ~= landscape
+        local navTop, navGap = if search then 148 else 122, 4
+        local condensed, tabsOnly = false, false
+        if landscape then
+            local _, compactHeader, top, gap, onlyTabs =
+                window.Navigation:LandscapeMetrics(root.Size.Y.Offset, search ~= nil)
+            condensed, navTop, navGap, tabsOnly = compactHeader, top, gap, onlyTabs
+        end
+        window.SidebarTabsOnly = tabsOnly
+        local changedNavigation = window.HorizontalNavigation ~= horizontal
+            or window.LandscapeSidebar ~= landscape
+            or window.CondensedSidebar ~= condensed
+        window.CondensedSidebar = condensed
         window.Compact = compact
         window.HorizontalNavigation = horizontal
         window.LandscapeSidebar = landscape
+        mark.Visible = window.BrandSettings.Enabled and not condensed
+        identity.Visible, subtitle.Visible = not condensed, not condensed
         subtitle.TextSize = if landscape then 12 else 14
         subtitle.TextWrapped = landscape == true
         subtitle.Size = UDim2.new(subtitle.Size.X.Scale, subtitle.Size.X.Offset, 0, if landscape then 26 else 16)
@@ -20915,19 +20984,22 @@ function Window.new(parent, options)
         local navBar = window.Nav
         navBar.Name = if horizontal then "HorizontalNavigation" else "SidebarNavigation"
         navBar.Parent = if horizontal then root else rail
-        navBar.Position = if horizontal
-            then UDim2.fromOffset(12, 62)
-            else UDim2.fromOffset(9, if search then 148 else 122)
+        navBar.Position = if horizontal then UDim2.fromOffset(12, 62) else UDim2.fromOffset(9, navTop)
         navBar.Size = if horizontal
             then UDim2.new(1, if search then -152 else -24, 0, 43)
-            else UDim2.new(1, -18, 1, if search then -161 else -135)
+            else UDim2.new(1, -18, 1, -navTop - (if landscape then 8 else 13))
         navLayout.FillDirection = if horizontal then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical
+        navLayout.Padding = UDim.new(0, navGap)
+        navBar.ScrollBarThickness = if landscape then 3 else 2
+        navBar.ScrollBarImageTransparency = if landscape then 0.25 else 0.65
         navBar.ScrollingDirection = if horizontal then Enum.ScrollingDirection.X else Enum.ScrollingDirection.Y
         navBar.AutomaticCanvasSize = if horizontal then Enum.AutomaticSize.X else Enum.AutomaticSize.Y
         navBar.CanvasPosition = if changedNavigation then Vector2.zero else navBar.CanvasPosition
         if search then
             search.Parent = if horizontal then root else rail
-            search.Position = if horizontal then UDim2.new(1, -136, 0, 64) else UDim2.fromOffset(9, 114)
+            search.Position = if horizontal
+                then UDim2.new(1, -136, 0, 64)
+                else UDim2.fromOffset(9, if tabsOnly then 9 elseif condensed then 49 else 114)
             search.Size = if horizontal then UDim2.fromOffset(123, 36) else UDim2.new(1, -18, 0, 28)
         end
         local top = if flat then 112 elseif landscape then 58 else 67
@@ -20966,6 +21038,10 @@ function Window.new(parent, options)
         layout(window.Compact == true, window.LandscapeSidebar == true)
     end
     initialGeometry.InterfaceScale = appearance.Settings.Geometry.Scale
+    initialGeometry.LandscapeMinimum = function()
+        local height = window.Navigation:LandscapeMetrics(0, search ~= nil)
+        return height
+    end
     initialGeometry.CompactFor = function(viewport)
         local touch = Mobile.IsTouch()
         local landscape = navigationMode == "Auto"
@@ -20981,6 +21057,11 @@ function Window.new(parent, options)
     geometry = Geometry.new(scope, root, surface, scale, initialGeometry, layout)
     window.Geometry = geometry
     geometry:Layout()
+    scope:Connect(window.Nav:GetPropertyChangedSignal("AbsoluteWindowSize"), function()
+        if window.LandscapeSidebar then
+            window.Navigation:Reveal(window.Active)
+        end
+    end)
     for _, property in ipairs({ "TouchEnabled", "PreferredInput" }) do
         local ok, signal = pcall(Input.GetPropertyChangedSignal, Input, property)
         if ok then
@@ -21261,7 +21342,7 @@ function Window:_applyBranding(settings)
         return false, reason
     end
     self.BrandSettings = settings
-    brand.Parent.Visible = settings.Enabled
+    brand.Parent.Visible = settings.Enabled and not self.CondensedSidebar
     brand.Parent.Size = UDim2.fromOffset(settings.Size, settings.Size)
     brand.Parent.BackgroundColor3 = settings.BackgroundColor
     brand.Parent.BackgroundTransparency = settings.BackgroundTransparency
@@ -21769,6 +21850,9 @@ function Window:_show(tab)
         self.Motion:Enter(tab.Scope, "Navigation", tab.Page, UDim2.fromOffset(0, self.Motion.Settings.NavigationOffset))
     end
     self.Title.Text = if tab then tab.Title else ""
+    if self.LandscapeSidebar then
+        self.Navigation:Reveal(tab)
+    end
     if self.Compact and tab then
         self:_setDrawer(false)
     end
@@ -21828,6 +21912,7 @@ function Window:_createTab(options, parent)
         end
     end
     tab.UpdateIndent = function(indent)
+        label.TextSize = if self.CondensedSidebar then 15 elseif self.LandscapeSidebar then 16 else 18
         label.Position = UDim2.fromOffset(indent + (if tile then 45 else 13), 1)
         label.Size = UDim2.new(1, -(if tile then 53 else 22) - indent, 1, -2)
         if tile then
@@ -22444,7 +22529,9 @@ function Chrome.Build(window, root, rail, settings)
         end
     end
     local function layout(compact, rightReserve, landscape)
-        local inRail = settings.Style == "TrafficLights" and settings.Alignment == "Left" and (not compact or landscape)
+        local inRail = settings.Style == "TrafficLights"
+            and settings.Alignment == "Left"
+            and (not compact or (landscape and not window.SidebarTabsOnly))
         container.Parent = if inRail then rail else root
         local x, height = 0, 0
         for _, entry in ipairs(entries) do

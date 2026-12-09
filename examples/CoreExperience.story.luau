@@ -7,6 +7,8 @@ return {
         Brand = { "Default", "None", "Custom" },
         Variant = { "Default", "Violet", "Copper" },
         Density = { "Default", "Compact", "Comfortable" },
+        ExtraTabs = false,
+        NativeClient = false,
     },
     story = function(props)
         local variant = props.controls.Variant
@@ -25,7 +27,11 @@ return {
         local style = props.controls.Chrome or "TrafficLights"
         local branding = props.controls.Brand
         local density = props.controls.Density
-        local window = Monolith.CreateWindow(props.target, {
+        local target = props.target
+        if props.controls.NativeClient then
+            target = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+        end
+        local window = Monolith.CreateWindow(target, {
             Title = "Monolith",
             Subtitle = "Workspace preferences",
             ThemePreset = props.controls.Preset or "Graphite",
@@ -69,7 +75,13 @@ return {
                 window:Dialog({ Title = "Reset interface?", Description = "Restore the default display settings." })
             end,
         })
-        for _, title in ipairs({ "Input", "Accessibility", "Notifications", "About" }) do
+        local tabs = { "Input", "Accessibility", "Notifications", "About" }
+        if props.controls.ExtraTabs then
+            for _, title in ipairs({ "Storage", "Profiles", "Shortcuts", "Advanced" }) do
+                table.insert(tabs, title)
+            end
+        end
+        for _, title in ipairs(tabs) do
             local page = window:CreateTab({ Title = title }):Section({ Title = title })
             page:Toggle({ Title = "Enable " .. string.lower(title), Default = true })
         end

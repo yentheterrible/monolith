@@ -107,6 +107,11 @@ try {
         @{ Story = 'TopbarLauncher'; Size = '844x390'; Device = 'touch'; Launcher = $true; ExpectSidebar = $true; Resize = 'Limits'; Name = 'Resize-Landscape-Limits'; Actions = 'tests/mobile-resize-limits.actions.json' },
         @{ Story = 'TopbarLauncher'; Size = '390x844'; Device = 'touch'; Launcher = $true; ExpectSidebar = $false; Resize = 'Height'; Name = 'Resize-Portrait-Height'; Actions = 'tests/mobile-resize-height.actions.json' }
     )
+    $captures += @(
+        @{ Story = 'CoreExperience'; Size = '667x375'; Device = 'touch'; Tabs = 'Fit'; ActiveTab = 'About'; Name = 'Tabs-Fit-667x375'; Actions = 'tests/mobile-tabs-fit.actions.json' },
+        @{ Story = 'CoreExperience'; Size = '844x390'; Device = 'touch'; Tabs = 'Fit'; ActiveTab = 'About'; Name = 'Tabs-Fit-844x390'; Actions = 'tests/mobile-tabs-fit.actions.json' },
+        @{ Story = 'CoreExperience'; Size = '844x390'; Device = 'touch'; Tabs = 'Scroll'; ActiveTab = 'Advanced'; Name = 'Tabs-Overflow-844x390'; Actions = 'tests/mobile-tabs-scroll.actions.json' }
+    )
     $resizeBaselines = @{}
     foreach ($preset in @('Graphite', 'Midnight', 'Slate', 'OLED', 'HighContrastDark')) {
         $captures += @{ Story = 'ThemePresets'; Size = '1120x760'; Name = "Theme-$preset"; Preset = $preset }
@@ -124,6 +129,13 @@ try {
             [IO.File]::WriteAllText((Join-Path $PWD $controls), $preview)
             $renderArgs += @('--mode', 'play', '--topbar-inset', '58', '--all-layers', '1', '--controls', $controls)
         }
+        if ($capture.Tabs) {
+            $controls = Join-Path $output "$name.json"
+            [IO.File]::WriteAllText((Join-Path $PWD $controls), (@{
+                NativeClient = $true; ExtraTabs = $capture.Tabs -eq 'Scroll'
+            } | ConvertTo-Json))
+            $renderArgs += @('--mode', 'play', '--topbar-inset', '58', '--all-layers', '1', '--controls', $controls)
+        }
         if ($capture.Preset) {
             $controls = Join-Path $output "$name.json"
             [IO.File]::WriteAllText((Join-Path $PWD $controls), (@{ Preset = $capture.Preset } | ConvertTo-Json))
@@ -134,7 +146,7 @@ try {
         $artifact = if ($SceneOnly) { 'scene.json' } else { 'render.png' }
         if ($renderStatus -or !(Test-Path (Join-Path $destination $artifact))) { throw "Render failed for $destination" }
         $report | Set-Content -Encoding UTF8 (Join-Path $destination 'check-output.json')
-        if ($capture.Selected -or $capture.Contained -or $capture.Preset -or $capture.Camera -or $capture.Launcher) {
+        if ($capture.Selected -or $capture.Contained -or $capture.Preset -or $capture.Camera -or $capture.Launcher -or $capture.Tabs) {
             $scene = Get-Content -Raw (Join-Path $destination 'scene.json') | ConvertFrom-Json
         }
         if ($capture.Launcher) {
@@ -173,6 +185,23 @@ try {
                     ($capture.Resize -eq 'Height' -and ([math]::Abs($heightChange + 48) -gt 1 -or [math]::Abs($widthChange) -gt 1)) -or
                     ($capture.Resize -eq 'Limits' -and ([math]::Abs($rect[2] - 560) -gt 1 -or [math]::Abs($rect[3] - 245) -gt 1))) {
                     throw "Touch resize dimensions did not match the replay in $destination"
+                }
+            }
+        }
+        if ($capture.Tabs) {
+            $nav = $scene.nodes | Where-Object { $_.name -eq 'SidebarNavigation' -and $_.visible } | Select-Object -First 1
+            $active = $scene.nodes | Where-Object { $_.name -eq $capture.ActiveTab -and $_.visible -and $_.class -eq 'ScrollingFrame' }
+            if (!$nav -or !$active) { throw "Expected selectable sidebar tabs in $destination" }
+            $buttons = @($scene.nodes | Where-Object {
+                $_.path -like '*.SidebarNavigation.*' -and $_.visible -and $_.class -eq 'TextButton'
+            })
+            $required = if ($capture.Tabs -eq 'Fit') { $buttons } else { $buttons | Where-Object name -eq $capture.ActiveTab }
+            if (($capture.Tabs -eq 'Fit' -and $buttons.Count -ne 5) -or !$required) {
+                throw "Expected all requested tabs in $destination"
+            }
+            foreach ($tab in $required) {
+                if ($tab.rect[1] -lt $nav.rect[1] - 1 -or ($tab.rect[1] + $tab.rect[3]) -gt ($nav.rect[1] + $nav.rect[3] + 1)) {
+                    throw "Sidebar tab $($tab.name) is clipped in $destination"
                 }
             }
         }

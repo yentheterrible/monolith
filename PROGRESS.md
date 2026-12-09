@@ -41,3 +41,11 @@ The default touch window is smaller while retaining the landscape sidebar and po
 
 Native touch replays at 844×390 changed the default 701×262 window to 621×262 and 701×214. A diagonal drag reached the minimum and then enlarged both dimensions again. At 390×844 a vertical drag changed 339×510 to 339×462. Source and bundle fixtures cover rotation, geometry storage round trips and maximize/restore. Physical device feel remains unverified.
 The strict native suite passed with 59 captures, including the six mobile sizing and resize cases.
+
+## Landscape tab fit and preview gallery
+
+Short landscape windows prioritize the tab list. The sidebar condenses its header while keeping the tabs vertical. At the shortest size the window controls move to the titlebar and the sidebar reserves the full height for tabs. The resize floor accounts for the visible tab count and safe area. Lists beyond five entries scroll, and selection stays reachable.
+
+The strict suite passed with 62 native captures. Touch replay kept all five tabs inside the resized sidebar and selected the fifth tab at 667×375 and 844×390. A nine-tab replay swiped to and selected the last tab. Source and standalone bundle checks also passed. Physical device testing remains unverified.
+
+A local gallery at `.dev-tools/previews/index.html` links the 62 regression captures and eight extra views of the drawer, launchers and appearance. Playwright confirmed that all 70 PNGs loaded.

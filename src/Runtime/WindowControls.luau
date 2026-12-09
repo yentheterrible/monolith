@@ -195,7 +195,9 @@ function Chrome.Build(window, root, rail, settings)
         end
     end
     local function layout(compact, rightReserve, landscape)
-        local inRail = settings.Style == "TrafficLights" and settings.Alignment == "Left" and (not compact or landscape)
+        local inRail = settings.Style == "TrafficLights"
+            and settings.Alignment == "Left"
+            and (not compact or (landscape and not window.SidebarTabsOnly))
         container.Parent = if inRail then rail else root
         local x, height = 0, 0
         for _, entry in ipairs(entries) do
