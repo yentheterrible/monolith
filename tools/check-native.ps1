@@ -4,6 +4,9 @@ $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
     $cache = '.dev-tools'
+    $suffix = if ($IsLinux) { '' } else { '.exe' }
+    $renderer = if ($IsLinux) { "$cache/rur/rur-native" } else { 'tools/roblox-ui-renderer/rur-native.exe' }
+    $definitions = if ($IsLinux) { "$cache/roblox-1.70.1.d.luau" } else { "$cache/roblox.d.luau" }
     $output = Join-Path $cache 'checks'
     New-Item -ItemType Directory -Path $output -Force | Out-Null
     $source = @('src', 'examples', 'tests')
@@ -13,20 +16,20 @@ try {
     if ($LASTEXITCODE) { throw 'Distribution artifacts are stale' }
 
     Write-Host 'StyLua formatting'
-    & "$cache/stylua/stylua.exe" --check @source
+    & "$cache/stylua/stylua$suffix" --check @source
     if ($LASTEXITCODE) { throw 'StyLua check failed' }
 
     Write-Host 'Selene lint'
-    & "$cache/selene/selene.exe" @source
+    & "$cache/selene/selene$suffix" @source
     if ($LASTEXITCODE) { throw 'Selene check failed' }
 
     Write-Host 'Luau bytecode compilation'
     $files = @(Get-ChildItem $source -Recurse -Filter '*.luau' | ForEach-Object FullName)
-    & "$cache/luau/luau-compile.exe" --null @files dist/Monolith.luau
+    & "$cache/luau/luau-compile$suffix" --null @files dist/Monolith.luau
     if ($LASTEXITCODE) { throw 'Luau compilation failed' }
 
     Write-Host 'Roblox engine emulator runtime tests'
-    $result = & "$cache/ree/ree.exe" run --offline --seconds 1 --rojo tests/runtime.project.json --mount ReplicatedStorage/RuntimeStory=tests/runtime.story.luau --harness tests/runtime.harness.luau
+    $result = & "$cache/ree/ree$suffix" run --offline --seconds 1 --rojo tests/runtime.project.json --mount ReplicatedStorage/RuntimeStory=tests/runtime.story.luau --harness tests/runtime.harness.luau
     $report = $result | ConvertFrom-Json
     if ($LASTEXITCODE -or $report.status -ne 'ok' -or $report.errors -ne 0 -or $result -notmatch 'SourceAndBundlePassed') {
         throw 'Engine emulator assertions failed'
@@ -36,7 +39,7 @@ try {
         @{ File = 'standard-components'; Marker = 'StandardComponentsPassed'; Seconds = 3 },
         @{ File = 'performance'; Marker = 'PerformancePassed'; Seconds = 5 }
     )) {
-        $fixtureResult = & "$cache/ree/ree.exe" run --offline --seconds $fixture.Seconds --rojo tests/runtime.project.json --harness "tests/$($fixture.File).harness.luau"
+        $fixtureResult = & "$cache/ree/ree$suffix" run --offline --seconds $fixture.Seconds --rojo tests/runtime.project.json --harness "tests/$($fixture.File).harness.luau"
         $fixtureReport = $fixtureResult | ConvertFrom-Json
         if ($LASTEXITCODE -or $fixtureReport.status -ne 'ok' -or $fixtureReport.errors -ne 0 -or $fixtureResult -notmatch $fixture.Marker) {
             throw "Runtime fixture failed: $($fixture.File)"
@@ -94,6 +97,9 @@ try {
     foreach ($capture in $captures) {
         $name = if ($capture.Name) { $capture.Name } else { "$($capture.Story)-$($capture.Size)" }
         $destination = Join-Path $output $name
+        $artifact = if ($SceneOnly) { 'scene.json' } else { 'render.png' }
+        $artifactPath = Join-Path $destination $artifact
+        if (Test-Path -LiteralPath $artifactPath) { Remove-Item -LiteralPath $artifactPath }
         $renderArgs = @('render', '--offline', '--rojo', 'showcase.project.json', '--story', "examples/$($capture.Story).story.luau", '--dir', $destination, '--viewport', $capture.Size, '--scale', '1')
         if ($SceneOnly) { $renderArgs += '--no-png' }
         if ($capture.Actions) { $renderArgs += @('--actions', $capture.Actions) }
@@ -103,10 +109,9 @@ try {
             [IO.File]::WriteAllText((Join-Path $PWD $controls), (@{ Preset = $capture.Preset } | ConvertTo-Json))
             $renderArgs += @('--controls', $controls)
         }
-        $report = & tools/roblox-ui-renderer/rur-native.exe @renderArgs
+        $report = & $renderer @renderArgs
         $renderStatus = $LASTEXITCODE
-        $artifact = if ($SceneOnly) { 'scene.json' } else { 'render.png' }
-        if ($renderStatus -or !(Test-Path (Join-Path $destination $artifact))) { throw "Render failed for $destination" }
+        if ($renderStatus -or !(Test-Path -LiteralPath $artifactPath)) { throw "Render failed for $destination" }
         $report | Set-Content -Encoding UTF8 (Join-Path $destination 'check-output.json')
         if ($capture.Selected -or $capture.Contained -or $capture.Preset -or $capture.Camera) {
             $scene = Get-Content -Raw (Join-Path $destination 'scene.json') | ConvertFrom-Json
@@ -136,11 +141,11 @@ try {
 
     Write-Host 'Luau LSP Roblox-aware type analysis'
     $map = Join-Path $output 'sourcemap.json'
-    & "$cache/rojo/rojo.exe" sourcemap showcase.project.json --output $map
+    & "$cache/rojo/rojo$suffix" sourcemap showcase.project.json --output $map
     if ($LASTEXITCODE) { throw 'Rojo sourcemap generation failed' }
     $diagnostics = Join-Path $output 'luau-lsp.log'
-    $lsp = (Resolve-Path "$cache/luau-lsp/luau-lsp.exe").Path
-    $analysis = Start-Process -FilePath $lsp -ArgumentList @('analyze', '--formatter', 'gnu', '--definitions', "@roblox=$cache/roblox.d.luau", '--sourcemap', $map, 'src', 'examples') -WindowStyle Hidden -RedirectStandardError $diagnostics -RedirectStandardOutput (Join-Path $output 'luau-lsp.stdout.log') -Wait -PassThru
+    $lsp = (Resolve-Path "$cache/luau-lsp/luau-lsp$suffix").Path
+    $analysis = Start-Process -FilePath $lsp -ArgumentList @('analyze', '--formatter', 'gnu', '--definitions', "@roblox=$definitions", '--sourcemap', $map, 'src', 'examples') -RedirectStandardError $diagnostics -RedirectStandardOutput (Join-Path $output 'luau-lsp.stdout.log') -Wait -PassThru
     if ($analysis.ExitCode) {
         if ($StrictTypes) { throw "Luau LSP reported diagnostics. See $diagnostics" }
         Write-Warning "Luau LSP reported diagnostics. See $diagnostics"
