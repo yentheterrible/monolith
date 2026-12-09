@@ -128,10 +128,15 @@ return function(Controls, row, make)
             end
             mixed.Visible = value == "mixed"
             button.Text = if value == "mixed" then "Mixed" elseif value then "Checked" else "Unchecked"
-            button.BackgroundColor3 = if value
-                then section.Window.Theme.Colors.Accent:Lerp(C.Text, if hovered then 0.15 else 0)
-                elseif hovered then C.Hover
-                else C.Control
+            local window = section.Window
+            local theme = window.Theme
+            local accent = window.Appearance:Overrides(options.AppearanceFamily, options.ItemAppearance).Colors.Accent
+                or theme.Colors.Accent
+            local fill = if value
+                then theme:Color("Checked", accent:Lerp(C.Text, if hovered then 0.15 else 0))
+                elseif hovered then theme:Color("Hover", C.Hover)
+                else theme:Color("Unchecked", theme:Color("Control", C.Control))
+            window.Motion:Play(scope, "Controls", button, { BackgroundColor3 = fill })
             border.Enabled = value == false
         end
         scope:Connect(button.MouseEnter, function()
@@ -215,9 +220,21 @@ return function(Controls, row, make)
             local hover = false
             local function render()
                 local selected = handle:GetValue() == choice.Id
-                button.BackgroundColor3 = if selected then C.Hover else C.Control
-                button.BackgroundTransparency = if selected or hover then 0.15 else 1
-                label.TextColor3 = if choice.Disabled then C.Muted else C.Text
+                local window = section.Window
+                local theme = window.Theme
+                local color = if selected
+                    then theme:Color("Selected", theme:Color("AccentSurface", C.Hover))
+                    elseif hover then theme:Color("Hover", C.Hover)
+                    else theme:Color("Control", C.Control)
+                window.Motion:Play(scope, "Controls", button, {
+                    BackgroundColor3 = color,
+                    BackgroundTransparency = if selected or hover then 0.15 else 1,
+                })
+                local text = theme:Color("Text", C.Text)
+                label.TextColor3 = if choice.Disabled
+                    then theme:Color("DisabledText", theme:Color("Muted", C.Muted))
+                    elseif selected then theme:Color("SelectedText", text)
+                    else text
                 label.TextTransparency = if choice.Disabled then 0.38 else 0
                 label.FontFace = if selected then UI.Medium else UI.Font
                 if bead then
@@ -232,6 +249,7 @@ return function(Controls, row, make)
                 hover = false
                 render()
             end)
+            section.Window.Theme:Bind(scope, render)
             table.insert(states, render)
         end
         handle.Paint = function()

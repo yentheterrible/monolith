@@ -75,7 +75,7 @@ function Editor.Open(host, anchor, current, options, recent, finish)
     end
     panel, scope = UI.Popup(host, anchor, 382, 590, function()
         close(false)
-    end, options.Material)
+    end, options.Material, "Dialog", options.Motion)
     panel.Name = "ColorEditor"
     local title = UI.Label(panel, options.Title, 14, 9, 270, 26, 19)
     title.FontFace = UI.Medium

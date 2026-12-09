@@ -1,3 +1,4 @@
+local Theme = require(script.Parent.Theme)
 local Appearance = {}
 Appearance.__index = Appearance
 
@@ -11,6 +12,8 @@ local geometry = {
     BorderThickness = { 0, 5 },
     BorderTransparency = { 0, 1 },
     SidebarWidth = { 148, 300 },
+    Scale = { 0.7, 1.4 },
+    SurfaceTransparency = { 0, 1 },
 }
 local density = {
     Compact = { Padding = 11, Gap = 5 },
@@ -68,6 +71,7 @@ function Appearance.Style(raw)
         assert(typeof(raw.Accent) == "Color3", "Accent must be a Color3")
         colors.Accent = raw.Accent
     end
+    assert(Theme.Validate(colors))
     return {
         Colors = colors,
         Density = raw.Density,

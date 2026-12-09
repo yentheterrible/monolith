@@ -65,7 +65,14 @@ function Notifications:_layout()
         if index <= limit then
             item.Scale.Scale = scale
             item.Panel.AnchorPoint = Vector2.new(1, if top then 0 else 1)
-            item.Panel.Position = UDim2.new(1, -16, if top then 0 else 1, y)
+            local position = UDim2.new(1, -16, if top then 0 else 1, y)
+            if not item.Position then
+                item.Panel.Position = position
+                self.Window.Motion:Enter(item.Scope, "Overlay", item.Panel, UDim2.fromOffset(5, 0))
+            elseif item.Position ~= position then
+                self.Window.Motion:Play(item.Scope, "Overlay", item.Panel, { Position = position })
+            end
+            item.Position = position
             y += (item.Height * scale + 8) * (if top then 1 else -1)
         end
     end
@@ -102,15 +109,19 @@ function Notifications:_mount(item)
     close.BackgroundTransparency = 1
     local track = UI.Frame(panel, 26, item.Height - 13, 272, 4, C.Control, 2)
     local progress = UI.Frame(track, 0, 0, 0, 4, color, 2)
-    if item.Kind == "Info" then
-        window.Theme:Bind(scope, function(accent)
-            indicator.BackgroundColor3 = accent
-            progress.BackgroundColor3 = accent
-        end)
+    local function paint()
+        local tint =
+            window.Theme:Color(item.Kind, if item.Kind == "Info" then window.Theme.Colors.Accent else colors[item.Kind])
+        indicator.BackgroundColor3 = tint
+        progress.BackgroundColor3 = tint
+        title.TextColor3 = window.Theme:Color("Text", C.Text)
+        description.TextColor3 = window.Theme:Color("Muted", C.Muted)
     end
+    window.Theme:Bind(scope, paint)
+    paint()
     item.PaintProgress = function()
         track.Visible = item.Progress ~= nil
-        progress.Size = UDim2.fromScale(item.Progress or 0, 1)
+        window.Motion:Play(scope, "Controls", progress, { Size = UDim2.fromScale(item.Progress or 0, 1) })
     end
     item.PaintProgress()
     if item.Action then

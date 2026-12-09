@@ -1,0 +1,36 @@
+# Core experience progress
+
+## Recovery audit
+
+Recovered the clean `codex/core-experience` checkout at `e268df5`. The public `main` remains at `24a0eb7`. The previous strict checkpoint run passed bundle integrity, compilation, formatting, lint, type analysis, source/bundle runtime suites, performance fixtures and 46 native captures. The workspace tooling smoke passed again after recovery. Those checks establish the existing regression baseline.
+
+| Handoff | Checkpoint status and remaining work |
+| --- | --- |
+| 1–2, 17, 19. Recovery, references, environment | Checkpoint and branch preserved. Existing tools and references available. WindUI upstream HEAD checked. Native references inform implementation. Studio/client parity remains separate evidence. |
+| 3. Topbar | Safe-area ScreenGui ownership, slot allocator, states, icons, labels, optional fallback and runtime configuration implemented. Tooltip display and activation callback missing. Insets, overflow, priority, cleanup and real device layout unverified. |
+| 4. Visibility | Desktop K, normalized modifiers, shared input, runtime replacement, default mobile launcher, policy overrides and legacy compatibility implemented. Recovery currently treats a configured key as available on a touch-only device. New input and multiple-window regressions needed. |
+| 5. Motion | Native tween controller, cancellation, global/category configuration, window transitions, launcher and some control feedback implemented. Drawer, page, section, overlay and several control transitions are partial or missing. Transition style options and timeline verification pending. |
+| 6. Palette | Opt-in module, updated story and basic runtime expectations implemented. README migration remains. |
+| 7. Theme | Semantic keys, derived accent/contrast, Light and some live bindings implemented. Several declared roles and interaction surfaces still need consumers and verification. |
+| 8. Appearance | Defaults, window/family/item inheritance, typography and row geometry, custom navigation and runtime updates exist. Coverage varies by control. Extension ownership docs and advanced customization gaps remain. |
+| 9–10. Branding and chrome | Optional independent branding, runtime logos, five chrome styles and configurable controls implemented. Runtime and visual regression coverage pending. |
+| 11. Mobile | Auto horizontal/compact navigation, responsive geometry and touch slider baseline exist. Requested viewport matrix, clipping review, rotation, virtual keyboard, launcher placement and overlay usability need evidence. |
+| 12. Existing components | Legacy regression suite passes. Per-family appearance, interaction and layout review remains. |
+| 13. WindUI | Current source available at `d2c9bac`. Capability comparison and verified differences pending. |
+| 14. Performance | Scoped resources and baseline emulator count fixture available. Measure after changes. Roblox heap, connection count and frame timing need separate evidence. |
+| 15–16. Visual and engineering checks | Existing suites pass. Overhaul-specific captures, motion sequence and focused regressions pending. |
+| 18. Deliverables | Recovered standalone bundle is current. Rebuild after changes, update docs and examples and keep evidence linked here. |
+
+First implementation milestone is launcher placement and recovery. Follow it with motion, theme and customization, then the native device matrix and final review. Keep checkpoints local.
+
+## Verified landscape sidebar milestone
+
+The owner confirmed that landscape retains the left sidebar. Automatic navigation now uses a centered window with a narrower permanent rail on landscape phones, the standard sidebar on tablets and desktop, and the drawer in compact portrait. Horizontal navigation remains explicitly selectable. The landscape view uses the established Monolith branding and traffic-light controls. Dropdown row count adapts to the space beneath the trigger. The default topbar button contains one centered stone and no text. The example no longer contains the earlier placeholder name.
+
+The work includes the recovered launcher and motion follow-through in `Launcher`, `Topbar`, `Mobile`, `Motion`, `UI`, `Window` and the affected components. It adds activation callbacks, launcher tooltips, safe-area fallback, motion for navigation and overlays, keyboard-aware page sizing, and live appearance updates for additional controls. Programmatic dropdown dismissal remains synchronous for callers.
+
+- `tools/check-native.ps1 -StrictTypes` passed with 53 PNG captures and strict analysis. Native play scenes verified the sidebar at 667×375, 844×390, 852×393, 932×430 and 1024×768, the compact drawer layout at 390×844 and 320×568, and one centered logo across all seven touch fixtures. Desktop scenes at 1120×760, 1440×900 and 1920×1080 retained the sidebar.
+- The source and bundle engine tests, standard component suite, and new core experience fixture passed. The latter covers shortcut configuration, logo replacement, chrome icons, appearance inheritance, rapid tab switching, interrupted/reduced motions, shared topbar cleanup and slot overflow. Device replays separately exercised a modifier shortcut, focused text input, touch toggle, and fallback placement.
+- Before and after, the same emulator benchmark recorded peak descendant counts of 449, 5,209 and 5,536 for the three workloads. All had zero retained descendants. These are instance counts, with no inference about client memory, connection counts, FPS or latency.
+
+The native renderer and emulator evidence do not establish Roblox client behavior on real devices. Remaining work from the broader handoff includes real client Core UI and keyboard validation, full per-component appearance and chrome variant review, and the detailed WindUI comparison. The earlier layout checkpoint is preserved in Git history. No branch was pushed.

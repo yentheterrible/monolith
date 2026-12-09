@@ -89,6 +89,27 @@ function UI.Button(scope, parent, title, action, width, height)
         style.Rest, style.Hover, style.Pressed, style.Motion = rest, hover, press, motion
         if first then
             button.BackgroundColor3 = rest
+            scope:Connect(button.InputBegan, function(input)
+                if
+                    input.UserInputType == Enum.UserInputType.MouseButton1
+                    or input.UserInputType == Enum.UserInputType.Touch
+                then
+                    pressed = true
+                    paint()
+                end
+            end)
+            scope:Connect(button.InputEnded, function(input)
+                if
+                    pressed
+                    and (
+                        input.UserInputType == Enum.UserInputType.MouseButton1
+                        or input.UserInputType == Enum.UserInputType.Touch
+                    )
+                then
+                    pressed = false
+                    paint()
+                end
+            end)
         else
             paint()
         end
@@ -110,18 +131,6 @@ function UI.Button(scope, parent, title, action, width, height)
     scope:Connect(button.MouseLeave, function()
         hovered, pressed = false, false
         paint()
-    end)
-    scope:Connect(button.InputBegan, function(input)
-        if style.Motion and input.UserInputType == Enum.UserInputType.MouseButton1 then
-            pressed = true
-            paint()
-        end
-    end)
-    scope:Connect(button.InputEnded, function(input)
-        if pressed and input.UserInputType == Enum.UserInputType.MouseButton1 then
-            pressed = false
-            paint()
-        end
     end)
     return button
 end
@@ -275,7 +284,7 @@ function UI.PointerGesture(scope, target, begin)
     end)
 end
 
-function UI.Popup(host, anchor, width, height, close, material, role)
+function UI.Popup(host, anchor, width, height, close, material, role, motion)
     local scope = Scope.new()
     local cover = UI.New("TextButton", host, {
         Name = "PopupShield",
@@ -317,6 +326,19 @@ function UI.Popup(host, anchor, width, height, close, material, role)
         )
     end
     position()
+    if motion then
+        motion:Enter(scope, "Overlay", panel, UDim2.fromOffset(0, 4))
+    end
+    local function dismiss(animated)
+        if animated and motion and motion:Enabled("Overlay") and cover.Parent then
+            cover.Interactable = false
+            motion:Play(scope, "Overlay", scale, { Scale = scale.Scale * 0.96 }, function()
+                scope:Destroy()
+            end)
+        else
+            scope:Destroy()
+        end
+    end
     scope:Connect(cover:GetPropertyChangedSignal("AbsoluteSize"), position)
     scope:Connect(anchor:GetPropertyChangedSignal("AbsolutePosition"), position)
     scope:Connect(anchor:GetPropertyChangedSignal("AbsoluteSize"), position)
@@ -340,7 +362,7 @@ function UI.Popup(host, anchor, width, height, close, material, role)
     scope:Give(function()
         cover:Destroy()
     end)
-    return panel, scope
+    return panel, scope, dismiss
 end
 
 return UI

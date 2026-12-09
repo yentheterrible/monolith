@@ -32,6 +32,12 @@ function Motion.Validate(options)
         )
         settings[name] = TweenInfo.new(duration / speed, style :: Enum.EasingStyle, direction :: Enum.EasingDirection)
     end
+    local windowStyle = options.WindowStyle or "Slide"
+    local navigationStyle = options.NavigationStyle or "Slide"
+    assert(windowStyle == "Slide" or windowStyle == "None", "Motion.WindowStyle must be Slide or None")
+    assert(navigationStyle == "Slide" or navigationStyle == "None", "Motion.NavigationStyle must be Slide or None")
+    settings.WindowOffset = if windowStyle == "Slide" then 7 else 0
+    settings.NavigationOffset = if navigationStyle == "Slide" then 6 else 0
     return settings
 end
 
@@ -70,6 +76,14 @@ function Motion:Enabled(category)
         and not self.Reduced
         and not self.Settings.ReducedMotion
         and self.Settings[category].Time > 0
+end
+
+function Motion:Enter(scope, category, target, offset)
+    if self:Enabled(category) then
+        local position = target.Position
+        target.Position += offset
+        self:Play(scope, category, target, { Position = position })
+    end
 end
 
 function Motion:Play(scope, category, target, goals, done, key)

@@ -86,12 +86,28 @@ function Geometry:Layout()
     if viewport.X <= 2 * MARGIN or viewport.Y <= 2 * MARGIN then
         return
     end
-    local available = viewport - Vector2.new(2 * MARGIN, 2 * MARGIN)
-    local compact = self.Responsive and (if self.CompactFor then self.CompactFor(viewport) else viewport.X < 640)
+    local compact, landscape = false, false
+    if self.Responsive then
+        if self.CompactFor then
+            compact, landscape = self.CompactFor(viewport)
+        else
+            compact = viewport.X < 640
+        end
+    end
+    local margin = if landscape and not self.Maximized
+        then Vector2.new(
+            math.clamp(math.round(viewport.X * 0.046), 26, 42),
+            math.clamp(math.round(viewport.Y * 0.065), 18, 26)
+        )
+        else Vector2.new(MARGIN, MARGIN)
+    local available = viewport - margin * 2
     local wanted = if self.Maximized or compact then available else self.Size
-    local width = math.clamp(wanted.X, if compact then 286 else self.Min.X, self.Max.X)
-    local height = math.clamp(wanted.Y, if compact then 286 else self.Min.Y, self.Max.Y)
-    local scaling = math.min(1, available.X / width, available.Y / height)
+    if landscape and not self.Maximized then
+        wanted = Vector2.new(math.min(self.Size.X, available.X), math.min(self.Size.Y, available.Y))
+    end
+    local width = math.clamp(wanted.X, if landscape then 490 elseif compact then 286 else self.Min.X, self.Max.X)
+    local height = math.clamp(wanted.Y, if landscape then 244 elseif compact then 286 else self.Min.Y, self.Max.Y)
+    local scaling = math.min(self.InterfaceScale or 1, available.X / width, available.Y / height)
     if not self.Maximized and not compact then
         self.Size = Vector2.new(width, height)
     end
@@ -99,8 +115,8 @@ function Geometry:Layout()
     self.Root.Size = UDim2.fromOffset(width, height)
     local half = Vector2.new(width * scaling, height * scaling) / 2
     local center = if self.Maximized or compact then viewport / 2 else self.Position or viewport / 2
-    local x = math.clamp(center.X, MARGIN + half.X, math.max(MARGIN + half.X, viewport.X - MARGIN - half.X))
-    local y = math.clamp(center.Y, MARGIN + half.Y, math.max(MARGIN + half.Y, viewport.Y - MARGIN - half.Y))
+    local x = math.clamp(center.X, margin.X + half.X, math.max(margin.X + half.X, viewport.X - margin.X - half.X))
+    local y = math.clamp(center.Y, margin.Y + half.Y, math.max(margin.Y + half.Y, viewport.Y - margin.Y - half.Y))
     self.Center = Vector2.new(x, y)
     self.Root.Position = if not self.Position
             or self.Maximized
@@ -109,7 +125,7 @@ function Geometry:Layout()
         else UDim2.fromOffset(x, y)
     self.Compact = compact
     self.FramePosition, self.FrameSize = self.Root.Position, self.Root.Size
-    self.OnLayout(compact)
+    self.OnLayout(compact, landscape)
 end
 
 function Geometry:Get()

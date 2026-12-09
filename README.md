@@ -68,9 +68,9 @@ local Window = Monolith.CreateWindow(Parent, {
     Subtitle = "Preferences",
     CloseBehavior = "Hide",
     ThemePreset = "Graphite",
-    MobileLauncher = {
-        Mode = "Auto",
-        Draggable = true,
+    Launcher = {
+        Desktop = { Keybind = "K" },
+        Mobile = { Style = "Topbar", Fallback = "Floating" },
     },
 })
 
@@ -411,14 +411,14 @@ Window:RestoreWindow()
 Window:SetMaximized(true)
 Window:SetMaximized(false)
 
-Window:SetMobileLauncherMode("Auto")
+Window:SetVisibilityKeybind("Ctrl+K")
 ```
 
-Windows support drag, resize, snapping, maximize, minimize, focus and geometry configuration. Compact mode provides a collapsible navigation drawer; manual resizing is disabled in compact, maximized or scaled-down states.
+Windows support drag, resize, snapping, maximize, minimize, focus and geometry configuration. Automatic navigation keeps the left sidebar visible in landscape and uses a drawer in compact portrait. Set `Navigation.Mode = "Horizontal"` to opt into tabs across the top.
 
-The launcher supports `Auto`, `On` and `Off` modes, configurable size and position, optional dragging and custom icons. Closing can hide or destroy a window, or delegate to a callback.
+Desktop windows toggle with `K` by default. Touch devices get a logo-only launcher in the Roblox topbar, with a floating restore button when the topbar is unavailable. Use `SetLauncher` to update launcher settings and `SetVisibilityKeybind` to change or disable the shortcut. Closing can hide or destroy a window, or delegate to a callback.
 
-[Window example](examples/WindowManagement.story.luau) · [Mobile launcher example](examples/MobileLauncher.story.luau)
+[Window example](examples/WindowManagement.story.luau) · [Native topbar example](examples/TopbarLauncher.story.luau)
 
 </details>
 
@@ -426,6 +426,8 @@ The launcher supports `Auto`, `On` and `Off` modes, configurable size and positi
 <summary><b>Command palette and notifications</b></summary>
 
 <br>
+
+Pass `CommandPalette = true` to `CreateWindow` to enable the optional palette.
 
 ```lua
 Window.CommandPalette:Register({

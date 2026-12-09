@@ -14,6 +14,9 @@ function Mobile.IsTouch()
     if not Input.TouchEnabled then
         return false
     end
+    if not Input.KeyboardEnabled then
+        return true
+    end
     local ok, preferred = pcall(function()
         return Input.PreferredInput
     end)
@@ -51,7 +54,7 @@ function Mobile.Validate(settings)
     }
 end
 
-function Mobile.new(window, surface, settings, ownerScope)
+function Mobile.new(window, surface, settings, ownerScope, activate)
     local self = setmetatable({ Window = window, Settings = settings, Mode = settings.Mode }, Mobile)
     local scope = ownerScope or window.Scope
     local button = UI.New("TextButton", surface, {
@@ -112,9 +115,7 @@ function Mobile.new(window, surface, settings, ownerScope)
             self.SuppressActivation = false
             return
         end
-        if not window.Modal then
-            window:SetVisible(not window:IsVisible())
-        end
+        activate(input)
     end)
     for _, property in ipairs(if settings.Managed then {} else { "TouchEnabled", "KeyboardEnabled", "PreferredInput" }) do
         local available, signal = pcall(function()

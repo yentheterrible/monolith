@@ -129,7 +129,7 @@ function Chrome.Build(window, root, rail, settings)
                 local highlighted = hovered or focused or pressed
                 local enabled = button.Interactable
                 local maximum = restore and window.Geometry and window.Geometry.Maximized
-                local show = not isTraffic or highlighted or window.Compact == true
+                local show = not isTraffic or highlighted or (window.Compact == true and not window.LandscapeSidebar)
                 icon.Visible = show and not maximum
                 if restore then
                     restore.Visible = show and maximum == true
@@ -194,13 +194,13 @@ function Chrome.Build(window, root, rail, settings)
             end)
         end
     end
-    local function layout(compact, rightReserve)
-        local inRail = settings.Style == "TrafficLights" and settings.Alignment == "Left" and not compact
+    local function layout(compact, rightReserve, landscape)
+        local inRail = settings.Style == "TrafficLights" and settings.Alignment == "Left" and (not compact or landscape)
         container.Parent = if inRail then rail else root
         local x, height = 0, 0
         for _, entry in ipairs(entries) do
             local size = if compact then math.max(38, entry.Item.Size) else entry.Item.Size
-            local enabled = entry.Item.Name ~= "Maximize" or not compact
+            local enabled = entry.Item.Name ~= "Maximize" or not compact or landscape
             entry.Button.Visible, entry.Button.Interactable, entry.Button.Selectable = enabled, enabled, enabled
             entry.Button.Position = UDim2.fromOffset(x, 0)
             entry.Button.Size = UDim2.fromOffset(size, size)

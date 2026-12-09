@@ -57,6 +57,9 @@ local function row(section, options, widgets, scope, handle)
                 then bySurface[item.BackgroundColor3:ToHex()]
                 else nil
             local isText = item:IsA("TextButton") or item:IsA("TextLabel") or item:IsA("TextBox")
+            if item:IsA("TextBox") and fill == "Control" then
+                fill = "Input"
+            end
             if fill or isText then
                 local foreground = if isText and item.TextColor3 == C.Text
                     then "Text"
@@ -66,6 +69,7 @@ local function row(section, options, widgets, scope, handle)
                     Object = item,
                     Fill = fill,
                     BaseFill = item.BackgroundColor3,
+                    Alpha = item.BackgroundTransparency,
                     Foreground = foreground,
                     BaseText = if isText then item.TextColor3 else nil,
                     Face = if isText then item.FontFace else nil,
@@ -87,6 +91,7 @@ local function row(section, options, widgets, scope, handle)
         Hover = true,
         Pressed = true,
         Control = true,
+        Input = true,
         Border = true,
         Separator = true,
         Primary = true,
@@ -128,6 +133,9 @@ local function row(section, options, widgets, scope, handle)
                 if entry.Foreground then
                     item.TextColor3 = color(entry.Foreground, entry.BaseText)
                 end
+            end
+            if entry.Fill then
+                item.BackgroundTransparency = style.Geometry.SurfaceTransparency or entry.Alpha
             end
             if entry.NativeButton then
                 local rest = color(entry.Fill, entry.BaseFill)
@@ -487,17 +495,28 @@ function Controls.Dropdown(section, options)
             return false
         end
         if close then
-            close()
+            close(true)
             return false
         end
         local rowHeight = if window.Compact or Input.TouchEnabled then 44 else 34
         local visibleRows = math.min(#choices, 6)
-        local panel, scope = UI.Popup(window.Overlay, control, 170, visibleRows * rowHeight + 12, function()
-            if close then
-                close()
+        if window.LandscapeSidebar then
+            local below = window.Overlay.AbsolutePosition.Y
+                + window.Overlay.AbsoluteSize.Y
+                - control.AbsolutePosition.Y
+                - control.AbsoluteSize.Y
+            local rowsBelow = math.floor((below - 23) / rowHeight)
+            if rowsBelow >= 2 then
+                visibleRows = math.min(visibleRows, rowsBelow)
             end
-        end, window.Material, "Dropdown")
-        local function dismiss()
+        end
+        local panel, scope, finish = UI.Popup(window.Overlay, control, 170, visibleRows * rowHeight + 12, function()
+            if close then
+                close(true)
+            end
+        end, window.Material, "Dropdown", window.Motion)
+        handle.Scope:Own(scope)
+        local function dismiss(animated)
             if scope.closed then
                 return
             end
@@ -506,7 +525,7 @@ function Controls.Dropdown(section, options)
             window:UntrackPopup(dismiss)
             close = nil
             repaintPopup = nil
-            scope:Destroy()
+            finish(animated)
             if restoreFocus and window.PageVisible(section) and handle.Root.Visible and not handle.Disabled then
                 Gui.SelectedObject = control
             end
@@ -540,7 +559,7 @@ function Controls.Dropdown(section, options)
             local button = UI.Button(scope, scroll, "", function()
                 local choice = choices[entry.Index]
                 if choice then
-                    dismiss()
+                    dismiss(true)
                     handle:SetValue(choice)
                 end
             end, 158, rowHeight)
@@ -551,10 +570,16 @@ function Controls.Dropdown(section, options)
             local mark = UI.Frame(button, 132, 0, 20, rowHeight)
             icons:CreateInterface(mark, "lucide:check", C.Text)
             local function paint()
-                button.BackgroundTransparency = if entry.Hovered or entry.Index == activeIndex
-                    then 0
-                    elseif mark.Visible then 0.45
-                    else 1
+                local active = entry.Hovered or entry.Index == activeIndex
+                button.BackgroundColor3 = if mark.Visible
+                    then window.Theme:Color("Selected", window.Theme:Color("AccentSurface", C.Control))
+                    elseif active then window.Theme:Color("Hover", C.Hover)
+                    else window.Theme:Color("Control", C.Control)
+                label.TextColor3 = window.Theme:Color(
+                    if mark.Visible then "SelectedText" else "Text",
+                    window.Theme:Color("Text", C.Text)
+                )
+                button.BackgroundTransparency = if active then 0 elseif mark.Visible then 0.45 else 1
             end
             scope:Connect(button.MouseEnter, function()
                 entry.Hovered = true
@@ -599,9 +624,10 @@ function Controls.Dropdown(section, options)
             repaint()
         end
         repaintPopup = repaint
+        window.Theme:Bind(scope, repaint)
         scope:Connect(scroll:GetPropertyChangedSignal("CanvasPosition"), repaint)
         scope:Connect(Input.InputBegan, function(input)
-            if input.UserInputType ~= Enum.UserInputType.Keyboard or Input:GetFocusedTextBox() then
+            if close ~= dismiss or input.UserInputType ~= Enum.UserInputType.Keyboard or Input:GetFocusedTextBox() then
                 return
             end
             local key = input.KeyCode
@@ -610,7 +636,7 @@ function Controls.Dropdown(section, options)
                 reveal(activeIndex)
             elseif key == Enum.KeyCode.Return or key == Enum.KeyCode.KeypadEnter then
                 local choice = choices[activeIndex]
-                dismiss()
+                dismiss(true)
                 handle:SetValue(choice)
             end
         end)
@@ -722,11 +748,15 @@ local function textInput(section, options, search)
     local theme = section.Window.Theme
     local placeholder = control.PlaceholderColor3
     local function paintInput(colors)
-        control.TextColor3 = colors.Text or C.Text
-        control.BackgroundColor3 = colors.Input or C.Control
-        control.PlaceholderColor3 = colors.Placeholder or placeholder
+        control.PlaceholderColor3 = section.Window.Appearance:Overrides(
+            options.AppearanceFamily,
+            options.ItemAppearance
+        ).Colors.Placeholder or colors.Placeholder or placeholder
     end
-    theme:BindColors(handle.Scope, { Text = true, Input = true, Placeholder = true }, paintInput)
+    theme:BindColors(handle.Scope, { Placeholder = true }, paintInput)
+    section.Window.Appearance:Bind(handle.Scope, function()
+        paintInput(theme.Colors)
+    end)
     paintInput(theme.Colors)
     local widget = control
     if search then
@@ -856,6 +886,7 @@ function Controls.ColorPicker(section, options)
         local settings = table.clone(options)
         settings.Icons = section.Window.Icons
         settings.Material = section.Window.Material
+        settings.Motion = section.Window.Motion
         settings.OnPreview = function(value)
             paint(value)
             if options.OnPreview then

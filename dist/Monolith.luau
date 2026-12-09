@@ -11888,7 +11888,12 @@ return function(Controls, row, make)
         local number = UI.Label(nil, "", 0, 0, 48, 28, 14, C.Muted)
         number.TextXAlignment = Enum.TextXAlignment.Right
         handle.Paint = function(value)
-            fill.Size = UDim2.fromScale(value, 1)
+            local size = UDim2.fromScale(value, 1)
+            if fill.Size.X.Scale == 0 and number.Text == "" then
+                fill.Size = size
+            else
+                section.Window.Motion:Play(handle.Scope, "Controls", fill, { Size = size })
+            end
             number.Text = tostring(math.round(value * 100)) .. "%"
         end
         row(section, options, { track, number }, handle.Scope, handle)
@@ -12427,6 +12432,7 @@ end
 end
 
 factories["Runtime/Appearance"] = function()
+local Theme = requireModule("Runtime/Theme")
 local Appearance = {}
 Appearance.__index = Appearance
 
@@ -12440,6 +12446,8 @@ local geometry = {
     BorderThickness = { 0, 5 },
     BorderTransparency = { 0, 1 },
     SidebarWidth = { 148, 300 },
+    Scale = { 0.7, 1.4 },
+    SurfaceTransparency = { 0, 1 },
 }
 local density = {
     Compact = { Padding = 11, Gap = 5 },
@@ -12497,6 +12505,7 @@ function Appearance.Style(raw)
         assert(typeof(raw.Accent) == "Color3", "Accent must be a Color3")
         colors.Accent = raw.Accent
     end
+    assert(Theme.Validate(colors))
     return {
         Colors = colors,
         Density = raw.Density,
@@ -12873,7 +12882,7 @@ function Editor.Open(host, anchor, current, options, recent, finish)
     end
     panel, scope = UI.Popup(host, anchor, 382, 590, function()
         close(false)
-    end, options.Material)
+    end, options.Material, "Dialog", options.Motion)
     panel.Name = "ColorEditor"
     local title = UI.Label(panel, options.Title, 14, 9, 270, 26, 19)
     title.FontFace = UI.Medium
@@ -13157,21 +13166,26 @@ function ContextMenu.Open(window, anchor, options)
     end
 
     local previouslySelected = Gui.SelectedObject
-    local panel, scope
-    local function close()
-        if scope.closed then
+    local panel, scope, finish
+    local closing = false
+    local function close(animated)
+        if scope.closed or closing then
             return
         end
+        closing = true
         local selection = Gui.SelectedObject
         local restore = selection and selection:IsDescendantOf(panel)
         window:UntrackPopup(close)
-        scope:Destroy()
+        finish(animated)
         if restore and previouslySelected and previouslySelected.Parent and window:IsFocused() then
             Gui.SelectedObject = previouslySelected
         end
     end
     local height = if window.Compact or Input.TouchEnabled then 44 else 36
-    panel, scope = UI.Popup(window.Overlay, anchor, 224, #actions * height + 12, close, window.Material, "ContextMenu")
+    panel, scope, finish = UI.Popup(window.Overlay, anchor, 224, #actions * height + 12, function()
+        close(true)
+    end, window.Material, "ContextMenu", window.Motion)
+    window.Scope:Own(scope)
     panel.Name = "MonolithContextMenu"
     if not window:TrackPopup(close) then
         close()
@@ -13187,10 +13201,10 @@ function ContextMenu.Open(window, anchor, options)
     local handlers = {}
     for index, action in ipairs(actions) do
         local function activate()
-            if scope.closed or action.Disabled then
+            if scope.closed or closing or action.Disabled then
                 return
             end
-            close()
+            close(true)
             local ok, reason = pcall(action.Callback)
             if not ok then
                 warn("[Monolith] Context action: " .. tostring(reason))
@@ -13237,7 +13251,7 @@ function ContextMenu.Open(window, anchor, options)
     return {
         Close = close,
         IsOpen = function()
-            return not scope.closed
+            return not scope.closed and not closing
         end,
     }
 end
@@ -13305,6 +13319,9 @@ local function row(section, options, widgets, scope, handle)
                 then bySurface[item.BackgroundColor3:ToHex()]
                 else nil
             local isText = item:IsA("TextButton") or item:IsA("TextLabel") or item:IsA("TextBox")
+            if item:IsA("TextBox") and fill == "Control" then
+                fill = "Input"
+            end
             if fill or isText then
                 local foreground = if isText and item.TextColor3 == C.Text
                     then "Text"
@@ -13314,6 +13331,7 @@ local function row(section, options, widgets, scope, handle)
                     Object = item,
                     Fill = fill,
                     BaseFill = item.BackgroundColor3,
+                    Alpha = item.BackgroundTransparency,
                     Foreground = foreground,
                     BaseText = if isText then item.TextColor3 else nil,
                     Face = if isText then item.FontFace else nil,
@@ -13335,6 +13353,7 @@ local function row(section, options, widgets, scope, handle)
         Hover = true,
         Pressed = true,
         Control = true,
+        Input = true,
         Border = true,
         Separator = true,
         Primary = true,
@@ -13376,6 +13395,9 @@ local function row(section, options, widgets, scope, handle)
                 if entry.Foreground then
                     item.TextColor3 = color(entry.Foreground, entry.BaseText)
                 end
+            end
+            if entry.Fill then
+                item.BackgroundTransparency = style.Geometry.SurfaceTransparency or entry.Alpha
             end
             if entry.NativeButton then
                 local rest = color(entry.Fill, entry.BaseFill)
@@ -13735,17 +13757,28 @@ function Controls.Dropdown(section, options)
             return false
         end
         if close then
-            close()
+            close(true)
             return false
         end
         local rowHeight = if window.Compact or Input.TouchEnabled then 44 else 34
         local visibleRows = math.min(#choices, 6)
-        local panel, scope = UI.Popup(window.Overlay, control, 170, visibleRows * rowHeight + 12, function()
-            if close then
-                close()
+        if window.LandscapeSidebar then
+            local below = window.Overlay.AbsolutePosition.Y
+                + window.Overlay.AbsoluteSize.Y
+                - control.AbsolutePosition.Y
+                - control.AbsoluteSize.Y
+            local rowsBelow = math.floor((below - 23) / rowHeight)
+            if rowsBelow >= 2 then
+                visibleRows = math.min(visibleRows, rowsBelow)
             end
-        end, window.Material, "Dropdown")
-        local function dismiss()
+        end
+        local panel, scope, finish = UI.Popup(window.Overlay, control, 170, visibleRows * rowHeight + 12, function()
+            if close then
+                close(true)
+            end
+        end, window.Material, "Dropdown", window.Motion)
+        handle.Scope:Own(scope)
+        local function dismiss(animated)
             if scope.closed then
                 return
             end
@@ -13754,7 +13787,7 @@ function Controls.Dropdown(section, options)
             window:UntrackPopup(dismiss)
             close = nil
             repaintPopup = nil
-            scope:Destroy()
+            finish(animated)
             if restoreFocus and window.PageVisible(section) and handle.Root.Visible and not handle.Disabled then
                 Gui.SelectedObject = control
             end
@@ -13788,7 +13821,7 @@ function Controls.Dropdown(section, options)
             local button = UI.Button(scope, scroll, "", function()
                 local choice = choices[entry.Index]
                 if choice then
-                    dismiss()
+                    dismiss(true)
                     handle:SetValue(choice)
                 end
             end, 158, rowHeight)
@@ -13799,10 +13832,16 @@ function Controls.Dropdown(section, options)
             local mark = UI.Frame(button, 132, 0, 20, rowHeight)
             icons:CreateInterface(mark, "lucide:check", C.Text)
             local function paint()
-                button.BackgroundTransparency = if entry.Hovered or entry.Index == activeIndex
-                    then 0
-                    elseif mark.Visible then 0.45
-                    else 1
+                local active = entry.Hovered or entry.Index == activeIndex
+                button.BackgroundColor3 = if mark.Visible
+                    then window.Theme:Color("Selected", window.Theme:Color("AccentSurface", C.Control))
+                    elseif active then window.Theme:Color("Hover", C.Hover)
+                    else window.Theme:Color("Control", C.Control)
+                label.TextColor3 = window.Theme:Color(
+                    if mark.Visible then "SelectedText" else "Text",
+                    window.Theme:Color("Text", C.Text)
+                )
+                button.BackgroundTransparency = if active then 0 elseif mark.Visible then 0.45 else 1
             end
             scope:Connect(button.MouseEnter, function()
                 entry.Hovered = true
@@ -13847,9 +13886,10 @@ function Controls.Dropdown(section, options)
             repaint()
         end
         repaintPopup = repaint
+        window.Theme:Bind(scope, repaint)
         scope:Connect(scroll:GetPropertyChangedSignal("CanvasPosition"), repaint)
         scope:Connect(Input.InputBegan, function(input)
-            if input.UserInputType ~= Enum.UserInputType.Keyboard or Input:GetFocusedTextBox() then
+            if close ~= dismiss or input.UserInputType ~= Enum.UserInputType.Keyboard or Input:GetFocusedTextBox() then
                 return
             end
             local key = input.KeyCode
@@ -13858,7 +13898,7 @@ function Controls.Dropdown(section, options)
                 reveal(activeIndex)
             elseif key == Enum.KeyCode.Return or key == Enum.KeyCode.KeypadEnter then
                 local choice = choices[activeIndex]
-                dismiss()
+                dismiss(true)
                 handle:SetValue(choice)
             end
         end)
@@ -13970,11 +14010,15 @@ local function textInput(section, options, search)
     local theme = section.Window.Theme
     local placeholder = control.PlaceholderColor3
     local function paintInput(colors)
-        control.TextColor3 = colors.Text or C.Text
-        control.BackgroundColor3 = colors.Input or C.Control
-        control.PlaceholderColor3 = colors.Placeholder or placeholder
+        control.PlaceholderColor3 = section.Window.Appearance:Overrides(
+            options.AppearanceFamily,
+            options.ItemAppearance
+        ).Colors.Placeholder or colors.Placeholder or placeholder
     end
-    theme:BindColors(handle.Scope, { Text = true, Input = true, Placeholder = true }, paintInput)
+    theme:BindColors(handle.Scope, { Placeholder = true }, paintInput)
+    section.Window.Appearance:Bind(handle.Scope, function()
+        paintInput(theme.Colors)
+    end)
     paintInput(theme.Colors)
     local widget = control
     if search then
@@ -14104,6 +14148,7 @@ function Controls.ColorPicker(section, options)
         local settings = table.clone(options)
         settings.Icons = section.Window.Icons
         settings.Material = section.Window.Material
+        settings.Motion = section.Window.Motion
         settings.OnPreview = function(value)
             paint(value)
             if options.OnPreview then
@@ -15090,6 +15135,7 @@ function Dialog.Open(window, options)
         panel.Position = UDim2.fromScale(0.5, 0.5)
         panel.Active = true
         result.Root = panel
+        window.Motion:Enter(scope, "Overlay", panel, UDim2.fromOffset(0, 5))
         Material.apply(panel, "Dialog", window.Material)
         local scale = UI.New("UIScale", panel, {})
         local function fit()
@@ -15102,6 +15148,12 @@ function Dialog.Open(window, options)
         title.FontFace = UI.Medium
         title.TextTruncate = Enum.TextTruncate.AtEnd
         local description = UI.Label(panel, options.Description or "", 18, 54, 364, 98, 15, UI.Color.Muted)
+        local function paint()
+            title.TextColor3 = window.Theme:Color("Text", UI.Color.Text)
+            description.TextColor3 = window.Theme:Color("Muted", UI.Color.Muted)
+        end
+        window.Theme:Bind(scope, paint)
+        paint()
         description.TextWrapped = true
         description.TextYAlignment = Enum.TextYAlignment.Top
         for i, action in ipairs(actions) do
@@ -15220,12 +15272,28 @@ function Geometry:Layout()
     if viewport.X <= 2 * MARGIN or viewport.Y <= 2 * MARGIN then
         return
     end
-    local available = viewport - Vector2.new(2 * MARGIN, 2 * MARGIN)
-    local compact = self.Responsive and (if self.CompactFor then self.CompactFor(viewport) else viewport.X < 640)
+    local compact, landscape = false, false
+    if self.Responsive then
+        if self.CompactFor then
+            compact, landscape = self.CompactFor(viewport)
+        else
+            compact = viewport.X < 640
+        end
+    end
+    local margin = if landscape and not self.Maximized
+        then Vector2.new(
+            math.clamp(math.round(viewport.X * 0.046), 26, 42),
+            math.clamp(math.round(viewport.Y * 0.065), 18, 26)
+        )
+        else Vector2.new(MARGIN, MARGIN)
+    local available = viewport - margin * 2
     local wanted = if self.Maximized or compact then available else self.Size
-    local width = math.clamp(wanted.X, if compact then 286 else self.Min.X, self.Max.X)
-    local height = math.clamp(wanted.Y, if compact then 286 else self.Min.Y, self.Max.Y)
-    local scaling = math.min(1, available.X / width, available.Y / height)
+    if landscape and not self.Maximized then
+        wanted = Vector2.new(math.min(self.Size.X, available.X), math.min(self.Size.Y, available.Y))
+    end
+    local width = math.clamp(wanted.X, if landscape then 490 elseif compact then 286 else self.Min.X, self.Max.X)
+    local height = math.clamp(wanted.Y, if landscape then 244 elseif compact then 286 else self.Min.Y, self.Max.Y)
+    local scaling = math.min(self.InterfaceScale or 1, available.X / width, available.Y / height)
     if not self.Maximized and not compact then
         self.Size = Vector2.new(width, height)
     end
@@ -15233,8 +15301,8 @@ function Geometry:Layout()
     self.Root.Size = UDim2.fromOffset(width, height)
     local half = Vector2.new(width * scaling, height * scaling) / 2
     local center = if self.Maximized or compact then viewport / 2 else self.Position or viewport / 2
-    local x = math.clamp(center.X, MARGIN + half.X, math.max(MARGIN + half.X, viewport.X - MARGIN - half.X))
-    local y = math.clamp(center.Y, MARGIN + half.Y, math.max(MARGIN + half.Y, viewport.Y - MARGIN - half.Y))
+    local x = math.clamp(center.X, margin.X + half.X, math.max(margin.X + half.X, viewport.X - margin.X - half.X))
+    local y = math.clamp(center.Y, margin.Y + half.Y, math.max(margin.Y + half.Y, viewport.Y - margin.Y - half.Y))
     self.Center = Vector2.new(x, y)
     self.Root.Position = if not self.Position
             or self.Maximized
@@ -15243,7 +15311,7 @@ function Geometry:Layout()
         else UDim2.fromOffset(x, y)
     self.Compact = compact
     self.FramePosition, self.FrameSize = self.Root.Position, self.Root.Size
-    self.OnLayout(compact)
+    self.OnLayout(compact, landscape)
 end
 
 function Geometry:Get()
@@ -15719,6 +15787,7 @@ function Launcher.Validate(raw, legacy)
     local key = if keybind == false
         then nil
         else assert(Keybinds.Normalize(keybind or "K"), "Invalid visibility shortcut")
+    assert(raw.OnActivated == nil or type(raw.OnActivated) == "function", "Invalid launcher activation callback")
     local bar = raw.Topbar or {}
     assert(type(bar) == "table", "Launcher.Topbar must be a table")
     local alignment = bar.Alignment or "Left"
@@ -15729,15 +15798,16 @@ function Launcher.Validate(raw, legacy)
         Alignment = alignment,
         Order = number(bar, "Order", 0, -10000, 10000),
         Size = size,
-        IconSize = number(bar, "IconSize", math.min(24, size - padding * 2), 8, 48),
+        IconSize = number(bar, "IconSize", math.clamp(size - padding * 2, 8, 24), 8, 48),
         Padding = padding,
         Margin = number(bar, "Margin", 6, 0, 32),
         MarginY = number(bar, "MarginY", 2, 0, 12),
-        RightReserve = number(bar, "RightReserve", 144, 0, 512),
+        RightReserve = number(bar, "RightReserve", 0, 0, 512),
         CornerRadius = number(bar, "CornerRadius", size / 2, 0, 32),
         BackgroundTransparency = number(bar, "BackgroundTransparency", 0.12, 0, 1),
         Icon = bar.Icon or "Monolith",
         IconColor = bar.IconColor,
+        OnActivated = raw.OnActivated,
         Label = bar.Label,
         Caption = bar.Caption,
         Tooltip = bar.Tooltip,
@@ -15756,9 +15826,10 @@ function Launcher.Validate(raw, legacy)
         PressedColor = "434954",
         SelectedColor = "383E49",
     }) do
-        local color = bar[name] or Color3.fromHex(hex)
-        assert(typeof(color) == "Color3", "Invalid launcher " .. name)
+        local color = bar[name]
+        assert(color == nil or typeof(color) == "Color3", "Invalid launcher " .. name)
         settings[name] = color
+        settings[name .. "Default"] = Color3.fromHex(hex)
     end
     local floating = Mobile.Validate(raw.Floating)
     local floatingOptions = raw.Floating or {}
@@ -15787,7 +15858,7 @@ function Launcher.new(window, surface, parent, settings)
         Scope = scope,
         Enabled = true,
     }, Launcher)
-    for _, property in ipairs({ "TouchEnabled", "KeyboardEnabled", "PreferredInput" }) do
+    for _, property in ipairs({ "TouchEnabled", "KeyboardEnabled", "GamepadEnabled", "PreferredInput" }) do
         local ok, signal = pcall(Input.GetPropertyChangedSignal, Input, property)
         if ok then
             scope:Connect(signal, function()
@@ -15796,6 +15867,29 @@ function Launcher.new(window, surface, parent, settings)
         end
     end
     return self
+end
+
+function Launcher.ShortcutAvailable(key)
+    if not key then
+        return false
+    end
+    local base = key:match("[^ ]+$")
+    if base and (base:match("^Button") or base:match("^DPad") or base:match("^Thumbstick")) then
+        return Input.GamepadEnabled
+    end
+    return Input.KeyboardEnabled
+end
+
+function Launcher.Activate(window, callback, source, input)
+    if window.Modal or not window:SetVisible(not window:IsVisible()) then
+        return
+    end
+    if callback then
+        local ok, reason = pcall(callback, window, window:IsVisible(), source, input)
+        if not ok then
+            warn("[Monolith] Launcher: " .. tostring(reason))
+        end
+    end
 end
 
 function Launcher:CanRestore()
@@ -15817,7 +15911,12 @@ function Launcher:_fallback(wanted, index)
             config.IconColor = config.IconColor or self.Settings.Topbar.IconColor
         end
         local scope = self.Controls
-        self.Floating = Mobile.new(window, self.Surface, config, scope)
+        self.Floating = Mobile.new(window, self.Surface, config, scope, function(input)
+            Launcher.Activate(window, self.Settings.Topbar.OnActivated, "Floating", input)
+        end)
+        scope:Connect(self.Surface:GetPropertyChangedSignal("AbsoluteSize"), function()
+            self:_positionFallback()
+        end)
         for _, property in ipairs({ "AbsolutePosition", "AbsoluteSize", "Visible" }) do
             scope:Connect(self.Floating.Button:GetPropertyChangedSignal(property), function()
                 window.Notifications:_layout()
@@ -15826,10 +15925,9 @@ function Launcher:_fallback(wanted, index)
     end
     if self.Floating then
         self.Floating.Mode = if wanted then "On" else "Off"
-        if not self.Settings.Legacy and index and index ~= self.FloatIndex then
+        if wanted and index then
             self.FloatIndex = index
-            self.Floating.Button.Position = self.Settings.Floating.Position
-                + UDim2.fromOffset((math.max(1, index) - 1) * (self.Settings.Floating.Size + 6), 0)
+            self:_positionFallback()
         end
         self.Floating:Refresh()
     end
@@ -15837,12 +15935,37 @@ function Launcher:_fallback(wanted, index)
     if
         window.Launcher == self
         and not window:IsVisible()
-        and not window.VisibilityKey
+        and not Launcher.ShortcutAvailable(window.VisibilityKey)
         and not self:CanRestore()
         and not self.Scope.closed
     then
         window:SetVisible(true)
     end
+end
+
+function Launcher:_positionFallback()
+    local config = self.Settings.Floating
+    local index = self.FloatIndex
+    if not self.Floating or self.Settings.Legacy or not index or (config.Draggable and index == 1) then
+        return
+    end
+    local button, bounds = self.Floating.Button, self.Surface.AbsoluteSize
+    if bounds.X <= 0 or bounds.Y <= 0 then
+        return
+    end
+    local size, origin, anchor = config.Size, config.Position, config.AnchorPoint
+    local stride = size + 6
+    local columns = math.max(1, math.floor((bounds.X - 16 + 6) / stride))
+    local slot = index - 1
+    local column = slot % columns
+    local step = if column % 2 == 1 then math.ceil(column / 2) else -math.ceil(column / 2)
+    local x = bounds.X * origin.X.Scale + origin.X.Offset + step * stride
+    local y = bounds.Y * origin.Y.Scale + origin.Y.Offset + math.floor(slot / columns) * stride
+    local minX, minY = 8 + size * anchor.X, 8 + size * anchor.Y
+    button.Position = UDim2.fromOffset(
+        math.clamp(x, minX, math.max(minX, bounds.X - 8 - size * (1 - anchor.X))),
+        math.clamp(y, minY, math.max(minY, bounds.Y - 8 - size * (1 - anchor.Y)))
+    )
 end
 
 function Launcher:RefreshLogo()
@@ -15890,6 +16013,8 @@ function Launcher:Refresh()
                         and (deviceSettings.Style == "Floating" or deviceSettings.Fallback == "Floating"),
                     index
                 )
+            end, function(input)
+                Launcher.Activate(self.Window, settings.Topbar.OnActivated, "Topbar", input)
             end)
         end
     end
@@ -16392,6 +16517,9 @@ function Mobile.IsTouch()
     if not Input.TouchEnabled then
         return false
     end
+    if not Input.KeyboardEnabled then
+        return true
+    end
     local ok, preferred = pcall(function()
         return Input.PreferredInput
     end)
@@ -16429,7 +16557,7 @@ function Mobile.Validate(settings)
     }
 end
 
-function Mobile.new(window, surface, settings, ownerScope)
+function Mobile.new(window, surface, settings, ownerScope, activate)
     local self = setmetatable({ Window = window, Settings = settings, Mode = settings.Mode }, Mobile)
     local scope = ownerScope or window.Scope
     local button = UI.New("TextButton", surface, {
@@ -16490,9 +16618,7 @@ function Mobile.new(window, surface, settings, ownerScope)
             self.SuppressActivation = false
             return
         end
-        if not window.Modal then
-            window:SetVisible(not window:IsVisible())
-        end
+        activate(input)
     end)
     for _, property in ipairs(if settings.Managed then {} else { "TouchEnabled", "KeyboardEnabled", "PreferredInput" }) do
         local available, signal = pcall(function()
@@ -16585,6 +16711,12 @@ function Motion.Validate(options)
         )
         settings[name] = TweenInfo.new(duration / speed, style :: Enum.EasingStyle, direction :: Enum.EasingDirection)
     end
+    local windowStyle = options.WindowStyle or "Slide"
+    local navigationStyle = options.NavigationStyle or "Slide"
+    assert(windowStyle == "Slide" or windowStyle == "None", "Motion.WindowStyle must be Slide or None")
+    assert(navigationStyle == "Slide" or navigationStyle == "None", "Motion.NavigationStyle must be Slide or None")
+    settings.WindowOffset = if windowStyle == "Slide" then 7 else 0
+    settings.NavigationOffset = if navigationStyle == "Slide" then 6 else 0
     return settings
 end
 
@@ -16623,6 +16755,14 @@ function Motion:Enabled(category)
         and not self.Reduced
         and not self.Settings.ReducedMotion
         and self.Settings[category].Time > 0
+end
+
+function Motion:Enter(scope, category, target, offset)
+    if self:Enabled(category) then
+        local position = target.Position
+        target.Position += offset
+        self:Play(scope, category, target, { Position = position })
+    end
 end
 
 function Motion:Play(scope, category, target, goals, done, key)
@@ -16779,7 +16919,12 @@ function Navigation:Refresh()
             button.LayoutOrder = index
             button.Size = if self.Window.HorizontalNavigation
                 then UDim2.fromOffset(math.clamp(#item.Title * 8 + 48, 92, 180), 40)
-                else UDim2.new(1, 0, 0, if item.IsCategory then 32 else 38)
+                else UDim2.new(
+                    1,
+                    0,
+                    0,
+                    if item.IsCategory then 32 elseif self.Window.LandscapeSidebar then 44 else 38
+                )
             button.Visible = visible
             button.Interactable = not inactive
             button.Selectable = visible and not inactive
@@ -16951,7 +17096,14 @@ function Notifications:_layout()
         if index <= limit then
             item.Scale.Scale = scale
             item.Panel.AnchorPoint = Vector2.new(1, if top then 0 else 1)
-            item.Panel.Position = UDim2.new(1, -16, if top then 0 else 1, y)
+            local position = UDim2.new(1, -16, if top then 0 else 1, y)
+            if not item.Position then
+                item.Panel.Position = position
+                self.Window.Motion:Enter(item.Scope, "Overlay", item.Panel, UDim2.fromOffset(5, 0))
+            elseif item.Position ~= position then
+                self.Window.Motion:Play(item.Scope, "Overlay", item.Panel, { Position = position })
+            end
+            item.Position = position
             y += (item.Height * scale + 8) * (if top then 1 else -1)
         end
     end
@@ -16988,15 +17140,19 @@ function Notifications:_mount(item)
     close.BackgroundTransparency = 1
     local track = UI.Frame(panel, 26, item.Height - 13, 272, 4, C.Control, 2)
     local progress = UI.Frame(track, 0, 0, 0, 4, color, 2)
-    if item.Kind == "Info" then
-        window.Theme:Bind(scope, function(accent)
-            indicator.BackgroundColor3 = accent
-            progress.BackgroundColor3 = accent
-        end)
+    local function paint()
+        local tint =
+            window.Theme:Color(item.Kind, if item.Kind == "Info" then window.Theme.Colors.Accent else colors[item.Kind])
+        indicator.BackgroundColor3 = tint
+        progress.BackgroundColor3 = tint
+        title.TextColor3 = window.Theme:Color("Text", C.Text)
+        description.TextColor3 = window.Theme:Color("Muted", C.Muted)
     end
+    window.Theme:Bind(scope, paint)
+    paint()
     item.PaintProgress = function()
         track.Visible = item.Progress ~= nil
-        progress.Size = UDim2.fromScale(item.Progress or 0, 1)
+        window.Motion:Play(scope, "Controls", progress, { Size = UDim2.fromScale(item.Progress or 0, 1) })
     end
     item.PaintProgress()
     if item.Action then
@@ -18321,10 +18477,15 @@ return function(Controls, row, make)
             end
             mixed.Visible = value == "mixed"
             button.Text = if value == "mixed" then "Mixed" elseif value then "Checked" else "Unchecked"
-            button.BackgroundColor3 = if value
-                then section.Window.Theme.Colors.Accent:Lerp(C.Text, if hovered then 0.15 else 0)
-                elseif hovered then C.Hover
-                else C.Control
+            local window = section.Window
+            local theme = window.Theme
+            local accent = window.Appearance:Overrides(options.AppearanceFamily, options.ItemAppearance).Colors.Accent
+                or theme.Colors.Accent
+            local fill = if value
+                then theme:Color("Checked", accent:Lerp(C.Text, if hovered then 0.15 else 0))
+                elseif hovered then theme:Color("Hover", C.Hover)
+                else theme:Color("Unchecked", theme:Color("Control", C.Control))
+            window.Motion:Play(scope, "Controls", button, { BackgroundColor3 = fill })
             border.Enabled = value == false
         end
         scope:Connect(button.MouseEnter, function()
@@ -18408,9 +18569,21 @@ return function(Controls, row, make)
             local hover = false
             local function render()
                 local selected = handle:GetValue() == choice.Id
-                button.BackgroundColor3 = if selected then C.Hover else C.Control
-                button.BackgroundTransparency = if selected or hover then 0.15 else 1
-                label.TextColor3 = if choice.Disabled then C.Muted else C.Text
+                local window = section.Window
+                local theme = window.Theme
+                local color = if selected
+                    then theme:Color("Selected", theme:Color("AccentSurface", C.Hover))
+                    elseif hover then theme:Color("Hover", C.Hover)
+                    else theme:Color("Control", C.Control)
+                window.Motion:Play(scope, "Controls", button, {
+                    BackgroundColor3 = color,
+                    BackgroundTransparency = if selected or hover then 0.15 else 1,
+                })
+                local text = theme:Color("Text", C.Text)
+                label.TextColor3 = if choice.Disabled
+                    then theme:Color("DisabledText", theme:Color("Muted", C.Muted))
+                    elseif selected then theme:Color("SelectedText", text)
+                    else text
                 label.TextTransparency = if choice.Disabled then 0.38 else 0
                 label.FontFace = if selected then UI.Medium else UI.Font
                 if bead then
@@ -18425,6 +18598,7 @@ return function(Controls, row, make)
                 hover = false
                 render()
             end)
+            section.Window.Theme:Bind(scope, render)
             table.insert(states, render)
         end
         handle.Paint = function()
@@ -19179,6 +19353,11 @@ function Tooltip.Attach(window, anchor, options)
         Material.apply(box, "Tooltip", window.Material)
         local label = UI.Label(box, text, 9, 0, 1, 28, 13)
         label.Size = UDim2.new(1, -18, 0, 28)
+        local function paint()
+            label.TextColor3 = window.Theme:Color("Text", UI.Color.Text)
+        end
+        window.Theme:Bind(owner, paint)
+        paint()
         label.TextWrapped = true
         label.AutomaticSize = Enum.AutomaticSize.Y
         owner:Give(function()
@@ -19207,6 +19386,7 @@ function Tooltip.Attach(window, anchor, options)
         owner:Connect(window.Overlay:GetPropertyChangedSignal("AbsoluteSize"), position)
         owner:Connect(box:GetPropertyChangedSignal("AbsoluteSize"), position)
         position()
+        window.Motion:Enter(owner, "Overlay", box, UDim2.fromOffset(0, 3))
         return true
     end
     function handle:Hide()
@@ -19273,22 +19453,24 @@ local Input = game:GetService("UserInputService")
 local UI = requireModule("Runtime/UI")
 local Scope = requireModule("Runtime/Scope")
 local Branding = requireModule("Runtime/Branding")
+local Material = requireModule("Runtime/Material")
 
 local Topbar = {}
 local hosts = setmetatable({}, { __mode = "k" })
 
 local function inset()
+    local insetOk, band = pcall(function()
+        return Gui.TopbarInset
+    end)
+    if insetOk and typeof(band) == "Rect" then
+        return band.Width, band.Height
+    end
     local areaOk, area = pcall(function()
         return Gui:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
     end)
-    if areaOk and typeof(area) == "Rect" and area.Width > 0 and area.Height > 0 then
+    -- With the native bar disabled, some clients return the entire viewport.
+    if areaOk and typeof(area) == "Rect" and area.Height <= 128 then
         return area.Width, area.Height
-    end
-    local fallbackOk, fallback = pcall(function()
-        return Gui.TopbarInset
-    end)
-    if fallbackOk and typeof(fallback) == "Rect" then
-        return fallback.Width, fallback.Height
     end
     return 0, 0
 end
@@ -19315,7 +19497,7 @@ function Topbar.Place(entries, width, height)
             end
             if h >= 26 and last - first >= w then
                 local x = if options.Alignment == "Right" then last - w else first
-                slots[entry] = { X = x, Y = (height - h) / 2, Width = w, Height = h }
+                slots[entry] = { X = x, Y = height - h - options.MarginY, Width = w, Height = h }
                 if options.Alignment == "Right" then
                     right = x
                 else
@@ -19329,6 +19511,10 @@ end
 
 local function layout(host)
     local width, height = inset()
+    local bounds = host.Bounds.AbsoluteSize
+    if bounds.X > 0 and bounds.Y > 0 then
+        width, height = math.min(width, bounds.X), math.min(height, bounds.Y)
+    end
     local slots = Topbar.Place(host.Entries, width, height)
     local overflow = 0
     for _, entry in ipairs(table.clone(host.Entries)) do
@@ -19368,7 +19554,7 @@ local function getHost(parent)
     local bounds = UI.Frame(screen, 0, 0, 0, 0)
     bounds.Name = "AvailableSpace"
     bounds.Size = UDim2.fromScale(1, 1)
-    local host = { Scope = scope, Screen = screen, Entries = {}, Serial = 0 }
+    local host = { Scope = scope, Screen = screen, Bounds = bounds, Entries = {}, Serial = 0 }
     hosts[parent] = host
     local function refresh()
         layout(host)
@@ -19385,7 +19571,7 @@ local function getHost(parent)
     return host
 end
 
-function Topbar.new(scope, window, parent, options, onPlacement)
+function Topbar.new(scope, window, parent, options, onPlacement, activate)
     if not parent then
         return nil, "Topbar requires a PlayerGui"
     end
@@ -19407,12 +19593,32 @@ function Topbar.new(scope, window, parent, options, onPlacement)
     button:SetAttribute("MonolithLauncher", true)
     UI.Round(button, options.CornerRadius)
     local iconSlot = UI.Frame(button, 0, 0, options.Size, options.Size)
+    iconSlot.Name = "LauncherIcon"
+    local tooltip
+    if options.Tooltip and options.Tooltip ~= "" then
+        tooltip = UI.Frame(window.Surface, 0, 0, 0, 28, UI.Color.Surface, 6)
+        tooltip.Name = "LauncherTooltip"
+        tooltip.Visible = false
+        tooltip.ZIndex = 24
+        Material.apply(tooltip, "Tooltip", window.Material)
+        local label = UI.Label(tooltip, options.Tooltip, 9, 0, 0, 28, 13)
+        label.Size = UDim2.new(1, -18, 1, 0)
+        label.TextTruncate = Enum.TextTruncate.AtEnd
+        window.Theme:Bind(scope, function()
+            label.TextColor3 = window.Theme:Color("Text", UI.Color.Text)
+        end)
+        label.TextColor3 = window.Theme:Color("Text", UI.Color.Text)
+        scope:Give(function()
+            tooltip:Destroy()
+        end)
+    end
     local brand = {
         Parent = iconSlot,
         Size = options.IconSize,
         Stone = Branding.Stone(iconSlot, options.IconSize * 38 / 26),
         Icon = nil,
     }
+    brand.Stone.Name = "LauncherStone"
     local icon = if options.Icon == "Monolith" then nil else options.Icon
     local accepted, reason = Branding.Set(window, brand, icon, options.IconColor)
     if not accepted then
@@ -19446,17 +19652,39 @@ function Topbar.new(scope, window, parent, options, onPlacement)
         OnPlacement = onPlacement,
     }
     local function color()
-        return if pressed
-            then options.PressedColor
-            elseif hovered or focused then options.HoverColor
-            elseif window:IsVisible() then options.SelectedColor
-            else options.BackgroundColor
+        local key, role = "BackgroundColor", "Topbar"
+        if pressed then
+            key, role = "PressedColor", "Pressed"
+        elseif hovered or focused then
+            key, role = "HoverColor", "Hover"
+        elseif window:IsVisible() then
+            key, role = "SelectedColor", "Selected"
+        end
+        return options[key] or window.Theme:Color(role, options[key .. "Default"])
+    end
+    local function updateTooltip()
+        if not tooltip then
+            return
+        end
+        local surface = window.Surface.AbsoluteSize
+        tooltip.Visible = button.Visible and not pressed and (hovered or focused) and surface.X > 16
+        if tooltip.Visible then
+            local width = math.min(surface.X - 16, math.clamp(#options.Tooltip * 7 + 18, 68, 260))
+            local point = button.AbsolutePosition - window.Surface.AbsolutePosition
+            tooltip.Size = UDim2.fromOffset(width, 28)
+            tooltip.Position = UDim2.fromOffset(
+                math.clamp(point.X, 8, surface.X - width - 8),
+                math.clamp(point.Y + button.AbsoluteSize.Y + 6, 6, math.max(6, surface.Y - 34))
+            )
+        end
     end
     button.BackgroundColor3 = color()
     local stroke = UI.New("UIStroke", button, { Color = UI.Color.Focus, Transparency = 1 })
     local function paint()
         button:SetAttribute("Selected", window:IsVisible())
-        stroke.Transparency = if focused then 0.1 else 1
+        stroke.Color = window.Theme:Color("Focus", UI.Color.Focus)
+        stroke.Transparency = if focused then 0.1 elseif window:IsVisible() then 0.52 else 1
+        updateTooltip()
         if button.Visible then
             window.Motion:Play(scope, "Launcher", button, { BackgroundColor3 = color() })
         else
@@ -19495,13 +19723,19 @@ function Topbar.new(scope, window, parent, options, onPlacement)
             paint()
         end
     end)
-    scope:Connect(button.Activated, function()
+    scope:Connect(button.Activated, function(input)
         pressed = false
-        if not window.Modal then
-            window:SetVisible(not window:IsVisible())
+        activate(input)
+        if not scope.closed then
+            paint()
         end
-        paint()
     end)
+    window.Theme:Bind(scope, paint)
+    if tooltip then
+        scope:Connect(button:GetPropertyChangedSignal("AbsolutePosition"), updateTooltip)
+        scope:Connect(button:GetPropertyChangedSignal("Visible"), updateTooltip)
+        scope:Connect(window.Surface:GetPropertyChangedSignal("AbsoluteSize"), updateTooltip)
+    end
     scope:Connect(Input.WindowFocusReleased, function()
         pressed = false
         paint()
@@ -19625,6 +19859,27 @@ function UI.Button(scope, parent, title, action, width, height)
         style.Rest, style.Hover, style.Pressed, style.Motion = rest, hover, press, motion
         if first then
             button.BackgroundColor3 = rest
+            scope:Connect(button.InputBegan, function(input)
+                if
+                    input.UserInputType == Enum.UserInputType.MouseButton1
+                    or input.UserInputType == Enum.UserInputType.Touch
+                then
+                    pressed = true
+                    paint()
+                end
+            end)
+            scope:Connect(button.InputEnded, function(input)
+                if
+                    pressed
+                    and (
+                        input.UserInputType == Enum.UserInputType.MouseButton1
+                        or input.UserInputType == Enum.UserInputType.Touch
+                    )
+                then
+                    pressed = false
+                    paint()
+                end
+            end)
         else
             paint()
         end
@@ -19646,18 +19901,6 @@ function UI.Button(scope, parent, title, action, width, height)
     scope:Connect(button.MouseLeave, function()
         hovered, pressed = false, false
         paint()
-    end)
-    scope:Connect(button.InputBegan, function(input)
-        if style.Motion and input.UserInputType == Enum.UserInputType.MouseButton1 then
-            pressed = true
-            paint()
-        end
-    end)
-    scope:Connect(button.InputEnded, function(input)
-        if pressed and input.UserInputType == Enum.UserInputType.MouseButton1 then
-            pressed = false
-            paint()
-        end
     end)
     return button
 end
@@ -19811,7 +20054,7 @@ function UI.PointerGesture(scope, target, begin)
     end)
 end
 
-function UI.Popup(host, anchor, width, height, close, material, role)
+function UI.Popup(host, anchor, width, height, close, material, role, motion)
     local scope = Scope.new()
     local cover = UI.New("TextButton", host, {
         Name = "PopupShield",
@@ -19853,6 +20096,19 @@ function UI.Popup(host, anchor, width, height, close, material, role)
         )
     end
     position()
+    if motion then
+        motion:Enter(scope, "Overlay", panel, UDim2.fromOffset(0, 4))
+    end
+    local function dismiss(animated)
+        if animated and motion and motion:Enabled("Overlay") and cover.Parent then
+            cover.Interactable = false
+            motion:Play(scope, "Overlay", scale, { Scale = scale.Scale * 0.96 }, function()
+                scope:Destroy()
+            end)
+        else
+            scope:Destroy()
+        end
+    end
     scope:Connect(cover:GetPropertyChangedSignal("AbsoluteSize"), position)
     scope:Connect(anchor:GetPropertyChangedSignal("AbsolutePosition"), position)
     scope:Connect(anchor:GetPropertyChangedSignal("AbsoluteSize"), position)
@@ -19876,7 +20132,7 @@ function UI.Popup(host, anchor, width, height, close, material, role)
     scope:Give(function()
         cover:Destroy()
     end)
-    return panel, scope
+    return panel, scope, dismiss
 end
 
 return UI
@@ -20211,6 +20467,7 @@ local Scope = requireModule("Runtime/Scope")
 local UI = requireModule("Runtime/UI")
 local drawSymbol = requireModule("Runtime/Symbols")
 local GuiService = game:GetService("GuiService")
+local Input = game:GetService("UserInputService")
 local C = UI.Color
 local WIDTH, HEIGHT, RAIL = 826, 510, 231
 local CONTENT_X = RAIL + 25
@@ -20322,6 +20579,7 @@ function Window.new(parent, options)
     overlay.Size = UDim2.fromScale(1, 1)
     overlay.ZIndex = 10
     local rail = UI.Frame(root, 8, 8, RAIL, HEIGHT - 16, Color3.new(1, 1, 1), 16)
+    rail.Name = "WindowSidebar"
     rail.Size = UDim2.new(0, RAIL, 1, -16)
     Material.apply(rail, "Sidebar", material)
     local railTransparency = rail.BackgroundTransparency
@@ -20542,28 +20800,35 @@ function Window.new(parent, options)
     navToggle.Visible = false
     navToggle.ZIndex = 4
     window.NavToggle = navToggle
-    local function layout(compact)
+    local function layout(compact, landscape)
         if not window.Closing then
             window.Motion:Cancel("WindowFrame")
             root.Visible = window.Visible
         end
         local viewport = surface.AbsoluteSize
         local horizontal = navigationMode == "Horizontal"
-            or (navigationMode == "Auto" and compact and Mobile.IsTouch() and viewport.X > viewport.Y)
         local flat = horizontal or customNav ~= nil
-        local drawer = compact and not flat
-        local changedNavigation = window.HorizontalNavigation ~= horizontal
+        local drawer = compact and not flat and not landscape
+        local changedNavigation = window.HorizontalNavigation ~= horizontal or window.LandscapeSidebar ~= landscape
         window.Compact = compact
         window.HorizontalNavigation = horizontal
+        window.LandscapeSidebar = landscape
+        subtitle.TextSize = if landscape then 12 else 14
+        subtitle.TextWrapped = landscape == true
+        subtitle.Size = UDim2.new(subtitle.Size.X.Scale, subtitle.Size.X.Offset, 0, if landscape then 26 else 16)
+        local sidebarWidth = if landscape
+            then math.min(railWidth, math.clamp(math.round(viewport.X * 0.23), 148, 204))
+            else railWidth
         window.UseDrawer = drawer
         window.HideRail = flat
-        local content = if compact or flat then 12 else railWidth + 25
+        local content = if drawer or flat then 12 else sidebarWidth + (if landscape then 18 else 25)
         window.ContentX = content
         contentSurface.Position = UDim2.fromOffset(content, 57)
         contentSurface.Size = UDim2.new(1, -content - 8, 1, -65)
         titleSurface.Position = UDim2.fromOffset(content, 2)
         titleSurface.Size = UDim2.new(1, -content - 8, 0, 53)
-        local leftChrome, rightChrome = chromeLayout(compact or flat, (if compact then 100 else 82) + actionsWidth)
+        local leftChrome, rightChrome =
+            chromeLayout(compact or flat, (if compact then 100 else 82) + actionsWidth, landscape)
         local titleX = (if drawer then 62 else content + 14) + leftChrome
         window.Title.Position = UDim2.fromOffset(titleX, if compact then 8 else 10)
         window.Title.Size = UDim2.new(1, -titleX - (if compact then 107 else 92) - actionsWidth - rightChrome, 0, 39)
@@ -20583,10 +20848,11 @@ function Window.new(parent, options)
         rule.Size = UDim2.new(1, -content - 13, 0, 1)
         navToggle.Visible = drawer
         window:_setDrawer(window.DrawerOpen == true and drawer)
+        window.Motion:Cancel(rail)
         rail.ZIndex = if drawer then 4 else 1
         rail.BackgroundTransparency = if drawer then math.min(0.06, railTransparency) else railTransparency
         rail.Position = UDim2.fromOffset(8, if drawer then 54 else 8)
-        rail.Size = UDim2.new(0, railWidth, 1, if drawer then -62 else -16)
+        rail.Size = UDim2.new(0, sidebarWidth, 1, if drawer then -62 else -16)
         local navBar = window.Nav
         navBar.Name = if horizontal then "HorizontalNavigation" else "SidebarNavigation"
         navBar.Parent = if horizontal then root else rail
@@ -20605,12 +20871,14 @@ function Window.new(parent, options)
             search.Position = if horizontal then UDim2.new(1, -136, 0, 64) else UDim2.fromOffset(9, 114)
             search.Size = if horizontal then UDim2.fromOffset(123, 36) else UDim2.new(1, -18, 0, 28)
         end
-        local top = if flat then 112 else 67
+        local top = if flat then 112 elseif landscape then 58 else 67
         window.PageTop = top
         for _, tab in ipairs(window.Tabs) do
+            window.Motion:Cancel(tab.Page)
             tab.Page.Position = UDim2.fromOffset(content, top)
             tab.Page.Size = UDim2.new(1, -content - 13, 1, -top - 11)
         end
+        window:_fitFocusedInput()
         if changedNavigation then
             window.Navigation:Refresh()
         end
@@ -20626,29 +20894,52 @@ function Window.new(parent, options)
         identity.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Medium)
         subtitle.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Font)
         if geometry then
+            geometry.InterfaceScale = dimensions.Scale
             geometry:Layout()
         end
     end)
     window.ReplaceChrome = function(nextSettings)
         chromeScope:Destroy()
         chromeScope, chromeLayout = Chrome.Build(window, root, rail, nextSettings)
-        layout(window.Compact == true)
+        layout(window.Compact == true, window.LandscapeSidebar == true)
     end
+    initialGeometry.InterfaceScale = appearance.Settings.Geometry.Scale
     initialGeometry.CompactFor = function(viewport)
-        return navigationMode == "Compact"
-            or (navigationMode ~= "Sidebar" and (viewport.X < 640 or (Mobile.IsTouch() and viewport.Y < 560)))
+        local touch = Mobile.IsTouch()
+        local landscape = navigationMode == "Auto"
+            and touch
+            and viewport.X > viewport.Y
+            and viewport.X >= 520
+            and (viewport.X < 1024 or viewport.Y < 560)
+        local compact = landscape
+            or navigationMode == "Compact"
+            or (navigationMode ~= "Sidebar" and (viewport.X < 640 or (touch and viewport.Y < 560)))
+        return compact, landscape
     end
     geometry = Geometry.new(scope, root, surface, scale, initialGeometry, layout)
     window.Geometry = geometry
     for _, property in ipairs({ "TouchEnabled", "PreferredInput" }) do
-        local input = game:GetService("UserInputService")
-        local ok, signal = pcall(input.GetPropertyChangedSignal, input, property)
+        local ok, signal = pcall(Input.GetPropertyChangedSignal, Input, property)
         if ok then
             scope:Connect(signal, function()
                 geometry:Layout()
             end)
         end
     end
+    for _, property in ipairs({ "OnScreenKeyboardVisible", "OnScreenKeyboardPosition", "OnScreenKeyboardSize" }) do
+        local ok, signal = pcall(Input.GetPropertyChangedSignal, Input, property)
+        if ok then
+            scope:Connect(signal, function()
+                window:_fitFocusedInput()
+            end)
+        end
+    end
+    scope:Connect(Input.TextBoxFocusReleased, function()
+        window:_fitFocusedInput(true)
+    end)
+    scope:Connect(Input.TextBoxFocused, function()
+        window:_fitFocusedInput()
+    end)
     if customNav then
         local built, reason = pcall(nav.Render, customNav, window, scope)
         if not built then
@@ -20712,7 +21003,7 @@ function Window.new(parent, options)
     window.MobileLauncher = window.Launcher
     window.Launcher:Refresh()
     if window.Motion:Enabled("Window") then
-        root.Position = geometry.FramePosition + UDim2.fromOffset(0, 7)
+        root.Position = geometry.FramePosition + UDim2.fromOffset(0, window.Motion.Settings.WindowOffset)
         window.Motion:Play(scope, "Window", root, { Position = geometry.FramePosition }, nil, "WindowFrame")
     end
     return window
@@ -20899,7 +21190,7 @@ function Window:_applyBranding(settings)
     brand.Title.Position = UDim2.fromOffset(offset, 60)
     brand.Subtitle.Position = UDim2.fromOffset(offset, 86)
     brand.Title.Size = UDim2.new(1, -offset - 12, 0, 26)
-    brand.Subtitle.Size = UDim2.new(1, -offset - 12, 0, 16)
+    brand.Subtitle.Size = UDim2.new(1, -offset - 12, 0, if self.LandscapeSidebar then 26 else 16)
     self.LogoIdentifier = if settings.Enabled then settings.Icon else nil
     self.LogoColor = settings.IconColor
     if self.MobileLauncher then
@@ -20932,6 +21223,14 @@ function Window:SetLauncher(options)
     if not ok then
         return false, tostring(config)
     end
+    for _, icon in ipairs({ config.Topbar.Icon, config.Floating.Icon or "Monolith" }) do
+        if icon ~= "Monolith" then
+            local descriptor, reason = self.Icons:Resolve(icon)
+            if not descriptor then
+                return false, reason
+            end
+        end
+    end
     self.VisibilityKey = config.Key
     self.Launcher:Apply(config)
     return true
@@ -20941,7 +21240,7 @@ function Window:SetLauncherVisible(visible)
     if self.Scope.closed or type(visible) ~= "boolean" then
         return false, "Expected a boolean on a live window"
     end
-    if not visible and not self:IsVisible() and not self.VisibilityKey then
+    if not visible and not self:IsVisible() and not Launcher.ShortcutAvailable(self.VisibilityKey) then
         return false, "Restore the window before disabling its last launcher"
     end
     self.Launcher.Enabled = visible
@@ -20996,7 +21295,7 @@ function Window:RequestClose()
                 self.Scope,
                 "Window",
                 self.Root,
-                { Position = self.Root.Position + UDim2.fromOffset(0, 7) },
+                { Position = self.Root.Position + UDim2.fromOffset(0, self.Motion.Settings.WindowOffset) },
                 function()
                     self:Destroy()
                 end,
@@ -21191,7 +21490,12 @@ function Window:SetVisible(visible)
     if self.Scope.closed or self.Destroying or self.Closing or type(visible) ~= "boolean" then
         return false
     end
-    if not visible and not self.VisibilityKey and self.Launcher and not self.Launcher:CanRestore() then
+    if
+        not visible
+        and not Launcher.ShortcutAvailable(self.VisibilityKey)
+        and self.Launcher
+        and not self.Launcher:CanRestore()
+    then
         return false, "Enable a launcher or a keyboard shortcut before minimizing"
     end
     if self.Visible == visible then
@@ -21221,15 +21525,22 @@ function Window:SetVisible(visible)
     self.Overlay.Visible = visible
     if visible then
         if not root.Visible and self.Motion:Enabled("Window") then
-            root.Position = position + UDim2.fromOffset(0, 7)
+            root.Position = position + UDim2.fromOffset(0, self.Motion.Settings.WindowOffset)
         end
         root.Visible = true
         self.Motion:Play(self.Scope, "Window", root, { Position = position }, nil, "WindowFrame")
     else
-        self.Motion:Play(self.Scope, "Window", root, { Position = position + UDim2.fromOffset(0, 7) }, function()
-            root.Visible = false
-            root.Position = position
-        end, "WindowFrame")
+        self.Motion:Play(
+            self.Scope,
+            "Window",
+            root,
+            { Position = position + UDim2.fromOffset(0, self.Motion.Settings.WindowOffset) },
+            function()
+                root.Visible = false
+                root.Position = position
+            end,
+            "WindowFrame"
+        )
     end
     if self.Launcher then
         self.Launcher:Refresh()
@@ -21292,10 +21603,63 @@ function Window:_historyIndex(step)
     return nil
 end
 
+function Window:_fitFocusedInput(reset)
+    local active = self.Active
+    if not active or self.Scope.closed then
+        return
+    end
+    local page = active.Page
+    local normal = UDim2.new(1, -self.ContentX - 13, 1, -(self.PageTop or 67) - 11)
+    local focused = not reset and Input:GetFocusedTextBox()
+    if
+        not focused
+        or not focused:IsDescendantOf(page)
+        or not Input.OnScreenKeyboardVisible
+        or Input.OnScreenKeyboardSize.Y <= 0
+    then
+        if self.KeyboardPage then
+            self.KeyboardPage.Size = normal
+            self.KeyboardPage = nil
+        end
+        return
+    end
+    local keyboard = Input.OnScreenKeyboardPosition.Y
+    local inset = GuiService:GetGuiInset()
+    local pageY = page.AbsolutePosition.Y + inset.Y
+    local rootBottom = self.Root.AbsolutePosition.Y + self.Root.AbsoluteSize.Y + inset.Y
+    local scale = self.Geometry and self.Geometry.Scale.Scale or 1
+    if keyboard <= pageY or scale <= 0 then
+        return
+    end
+    self.KeyboardPage = page
+    local covered = math.max(0, rootBottom - keyboard + 8)
+    local usable = math.max(40, keyboard - pageY - 8)
+    local height = math.min(covered, math.max(0, rootBottom - pageY - usable)) / scale
+    page.Size = normal - UDim2.fromOffset(0, height)
+    local bottom = focused.AbsolutePosition.Y + focused.AbsoluteSize.Y + inset.Y + 8
+    if bottom > keyboard then
+        local maximum = math.max(0, page.AbsoluteCanvasSize.Y - page.AbsoluteWindowSize.Y)
+        page.CanvasPosition =
+            Vector2.new(page.CanvasPosition.X, math.min(maximum, page.CanvasPosition.Y + (bottom - keyboard) / scale))
+    end
+end
+
 function Window:_setDrawer(open)
+    local previous = self.DrawerOpen
     self.DrawerOpen = self.UseDrawer == true and open
     self.Rail.Visible = not self.HideRail and (not self.UseDrawer or self.DrawerOpen)
     self.DrawerScrim.Visible = self.DrawerOpen
+    if self.DrawerOpen and not previous then
+        self.Motion:Enter(
+            self.Scope,
+            "Navigation",
+            self.Rail,
+            UDim2.fromOffset(-self.Motion.Settings.NavigationOffset, 0)
+        )
+    elseif previous and not self.DrawerOpen then
+        self.Motion:Cancel(self.Rail)
+        self.Rail.Position = UDim2.fromOffset(8, if self.UseDrawer then 54 else 8)
+    end
 end
 
 function Window:_show(tab)
@@ -21306,10 +21670,21 @@ function Window:_show(tab)
     if self.Scope.closed then
         return
     end
+    local previous = self.Active
+    self:_fitFocusedInput(true)
     self.Active = tab
     for _, entry in ipairs(self.Tabs) do
         entry.Page.Visible = entry == tab
         entry.Paint()
+    end
+    local position = UDim2.fromOffset(self.ContentX, self.PageTop or 67)
+    if previous and previous ~= tab then
+        self.Motion:Cancel(previous.Page)
+        previous.Page.Position = position
+    end
+    if tab and previous and previous ~= tab then
+        tab.Page.Position = position
+        self.Motion:Enter(tab.Scope, "Navigation", tab.Page, UDim2.fromOffset(0, self.Motion.Settings.NavigationOffset))
     end
     self.Title.Text = if tab then tab.Title else ""
     if self.Compact and tab then
@@ -21678,10 +22053,16 @@ function Section:SetCollapsed(collapsed)
     if self.Scope.closed then
         return false
     end
+    local previous = self.Collapsed
     self.Collapsed = collapsed
     self.Body.Visible = not collapsed
     if self.CollapseIcon then
-        self.CollapseIcon.Rotation = if collapsed then -90 else 0
+        local rotation = if collapsed then -90 else 0
+        if previous == nil then
+            self.CollapseIcon.Rotation = rotation
+        else
+            self.Window.Motion:Play(self.Scope, "Navigation", self.CollapseIcon, { Rotation = rotation })
+        end
     end
     if collapsed then
         self.Window:_closePopup()
@@ -21915,7 +22296,7 @@ function Chrome.Build(window, root, rail, settings)
                 local highlighted = hovered or focused or pressed
                 local enabled = button.Interactable
                 local maximum = restore and window.Geometry and window.Geometry.Maximized
-                local show = not isTraffic or highlighted or window.Compact == true
+                local show = not isTraffic or highlighted or (window.Compact == true and not window.LandscapeSidebar)
                 icon.Visible = show and not maximum
                 if restore then
                     restore.Visible = show and maximum == true
@@ -21980,13 +22361,13 @@ function Chrome.Build(window, root, rail, settings)
             end)
         end
     end
-    local function layout(compact, rightReserve)
-        local inRail = settings.Style == "TrafficLights" and settings.Alignment == "Left" and not compact
+    local function layout(compact, rightReserve, landscape)
+        local inRail = settings.Style == "TrafficLights" and settings.Alignment == "Left" and (not compact or landscape)
         container.Parent = if inRail then rail else root
         local x, height = 0, 0
         for _, entry in ipairs(entries) do
             local size = if compact then math.max(38, entry.Item.Size) else entry.Item.Size
-            local enabled = entry.Item.Name ~= "Maximize" or not compact
+            local enabled = entry.Item.Name ~= "Maximize" or not compact or landscape
             entry.Button.Visible, entry.Button.Interactable, entry.Button.Selectable = enabled, enabled, enabled
             entry.Button.Position = UDim2.fromOffset(x, 0)
             entry.Button.Size = UDim2.fromOffset(size, size)

@@ -99,7 +99,12 @@ function Navigation:Refresh()
             button.LayoutOrder = index
             button.Size = if self.Window.HorizontalNavigation
                 then UDim2.fromOffset(math.clamp(#item.Title * 8 + 48, 92, 180), 40)
-                else UDim2.new(1, 0, 0, if item.IsCategory then 32 else 38)
+                else UDim2.new(
+                    1,
+                    0,
+                    0,
+                    if item.IsCategory then 32 elseif self.Window.LandscapeSidebar then 44 else 38
+                )
             button.Visible = visible
             button.Interactable = not inactive
             button.Selectable = visible and not inactive

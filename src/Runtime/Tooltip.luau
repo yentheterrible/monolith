@@ -71,6 +71,11 @@ function Tooltip.Attach(window, anchor, options)
         Material.apply(box, "Tooltip", window.Material)
         local label = UI.Label(box, text, 9, 0, 1, 28, 13)
         label.Size = UDim2.new(1, -18, 0, 28)
+        local function paint()
+            label.TextColor3 = window.Theme:Color("Text", UI.Color.Text)
+        end
+        window.Theme:Bind(owner, paint)
+        paint()
         label.TextWrapped = true
         label.AutomaticSize = Enum.AutomaticSize.Y
         owner:Give(function()
@@ -99,6 +104,7 @@ function Tooltip.Attach(window, anchor, options)
         owner:Connect(window.Overlay:GetPropertyChangedSignal("AbsoluteSize"), position)
         owner:Connect(box:GetPropertyChangedSignal("AbsoluteSize"), position)
         position()
+        window.Motion:Enter(owner, "Overlay", box, UDim2.fromOffset(0, 3))
         return true
     end
     function handle:Hide()

@@ -3,22 +3,24 @@ local Input = game:GetService("UserInputService")
 local UI = require(script.Parent.UI)
 local Scope = require(script.Parent.Scope)
 local Branding = require(script.Parent.Branding)
+local Material = require(script.Parent.Material)
 
 local Topbar = {}
 local hosts = setmetatable({}, { __mode = "k" })
 
 local function inset()
+    local insetOk, band = pcall(function()
+        return Gui.TopbarInset
+    end)
+    if insetOk and typeof(band) == "Rect" then
+        return band.Width, band.Height
+    end
     local areaOk, area = pcall(function()
         return Gui:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
     end)
-    if areaOk and typeof(area) == "Rect" and area.Width > 0 and area.Height > 0 then
+    -- With the native bar disabled, some clients return the entire viewport.
+    if areaOk and typeof(area) == "Rect" and area.Height <= 128 then
         return area.Width, area.Height
-    end
-    local fallbackOk, fallback = pcall(function()
-        return Gui.TopbarInset
-    end)
-    if fallbackOk and typeof(fallback) == "Rect" then
-        return fallback.Width, fallback.Height
     end
     return 0, 0
 end
@@ -45,7 +47,7 @@ function Topbar.Place(entries, width, height)
             end
             if h >= 26 and last - first >= w then
                 local x = if options.Alignment == "Right" then last - w else first
-                slots[entry] = { X = x, Y = (height - h) / 2, Width = w, Height = h }
+                slots[entry] = { X = x, Y = height - h - options.MarginY, Width = w, Height = h }
                 if options.Alignment == "Right" then
                     right = x
                 else
@@ -59,6 +61,10 @@ end
 
 local function layout(host)
     local width, height = inset()
+    local bounds = host.Bounds.AbsoluteSize
+    if bounds.X > 0 and bounds.Y > 0 then
+        width, height = math.min(width, bounds.X), math.min(height, bounds.Y)
+    end
     local slots = Topbar.Place(host.Entries, width, height)
     local overflow = 0
     for _, entry in ipairs(table.clone(host.Entries)) do
@@ -98,7 +104,7 @@ local function getHost(parent)
     local bounds = UI.Frame(screen, 0, 0, 0, 0)
     bounds.Name = "AvailableSpace"
     bounds.Size = UDim2.fromScale(1, 1)
-    local host = { Scope = scope, Screen = screen, Entries = {}, Serial = 0 }
+    local host = { Scope = scope, Screen = screen, Bounds = bounds, Entries = {}, Serial = 0 }
     hosts[parent] = host
     local function refresh()
         layout(host)
@@ -115,7 +121,7 @@ local function getHost(parent)
     return host
 end
 
-function Topbar.new(scope, window, parent, options, onPlacement)
+function Topbar.new(scope, window, parent, options, onPlacement, activate)
     if not parent then
         return nil, "Topbar requires a PlayerGui"
     end
@@ -137,12 +143,32 @@ function Topbar.new(scope, window, parent, options, onPlacement)
     button:SetAttribute("MonolithLauncher", true)
     UI.Round(button, options.CornerRadius)
     local iconSlot = UI.Frame(button, 0, 0, options.Size, options.Size)
+    iconSlot.Name = "LauncherIcon"
+    local tooltip
+    if options.Tooltip and options.Tooltip ~= "" then
+        tooltip = UI.Frame(window.Surface, 0, 0, 0, 28, UI.Color.Surface, 6)
+        tooltip.Name = "LauncherTooltip"
+        tooltip.Visible = false
+        tooltip.ZIndex = 24
+        Material.apply(tooltip, "Tooltip", window.Material)
+        local label = UI.Label(tooltip, options.Tooltip, 9, 0, 0, 28, 13)
+        label.Size = UDim2.new(1, -18, 1, 0)
+        label.TextTruncate = Enum.TextTruncate.AtEnd
+        window.Theme:Bind(scope, function()
+            label.TextColor3 = window.Theme:Color("Text", UI.Color.Text)
+        end)
+        label.TextColor3 = window.Theme:Color("Text", UI.Color.Text)
+        scope:Give(function()
+            tooltip:Destroy()
+        end)
+    end
     local brand = {
         Parent = iconSlot,
         Size = options.IconSize,
         Stone = Branding.Stone(iconSlot, options.IconSize * 38 / 26),
         Icon = nil,
     }
+    brand.Stone.Name = "LauncherStone"
     local icon = if options.Icon == "Monolith" then nil else options.Icon
     local accepted, reason = Branding.Set(window, brand, icon, options.IconColor)
     if not accepted then
@@ -176,17 +202,39 @@ function Topbar.new(scope, window, parent, options, onPlacement)
         OnPlacement = onPlacement,
     }
     local function color()
-        return if pressed
-            then options.PressedColor
-            elseif hovered or focused then options.HoverColor
-            elseif window:IsVisible() then options.SelectedColor
-            else options.BackgroundColor
+        local key, role = "BackgroundColor", "Topbar"
+        if pressed then
+            key, role = "PressedColor", "Pressed"
+        elseif hovered or focused then
+            key, role = "HoverColor", "Hover"
+        elseif window:IsVisible() then
+            key, role = "SelectedColor", "Selected"
+        end
+        return options[key] or window.Theme:Color(role, options[key .. "Default"])
+    end
+    local function updateTooltip()
+        if not tooltip then
+            return
+        end
+        local surface = window.Surface.AbsoluteSize
+        tooltip.Visible = button.Visible and not pressed and (hovered or focused) and surface.X > 16
+        if tooltip.Visible then
+            local width = math.min(surface.X - 16, math.clamp(#options.Tooltip * 7 + 18, 68, 260))
+            local point = button.AbsolutePosition - window.Surface.AbsolutePosition
+            tooltip.Size = UDim2.fromOffset(width, 28)
+            tooltip.Position = UDim2.fromOffset(
+                math.clamp(point.X, 8, surface.X - width - 8),
+                math.clamp(point.Y + button.AbsoluteSize.Y + 6, 6, math.max(6, surface.Y - 34))
+            )
+        end
     end
     button.BackgroundColor3 = color()
     local stroke = UI.New("UIStroke", button, { Color = UI.Color.Focus, Transparency = 1 })
     local function paint()
         button:SetAttribute("Selected", window:IsVisible())
-        stroke.Transparency = if focused then 0.1 else 1
+        stroke.Color = window.Theme:Color("Focus", UI.Color.Focus)
+        stroke.Transparency = if focused then 0.1 elseif window:IsVisible() then 0.52 else 1
+        updateTooltip()
         if button.Visible then
             window.Motion:Play(scope, "Launcher", button, { BackgroundColor3 = color() })
         else
@@ -225,13 +273,19 @@ function Topbar.new(scope, window, parent, options, onPlacement)
             paint()
         end
     end)
-    scope:Connect(button.Activated, function()
+    scope:Connect(button.Activated, function(input)
         pressed = false
-        if not window.Modal then
-            window:SetVisible(not window:IsVisible())
+        activate(input)
+        if not scope.closed then
+            paint()
         end
-        paint()
     end)
+    window.Theme:Bind(scope, paint)
+    if tooltip then
+        scope:Connect(button:GetPropertyChangedSignal("AbsolutePosition"), updateTooltip)
+        scope:Connect(button:GetPropertyChangedSignal("Visible"), updateTooltip)
+        scope:Connect(window.Surface:GetPropertyChangedSignal("AbsoluteSize"), updateTooltip)
+    end
     scope:Connect(Input.WindowFocusReleased, function()
         pressed = false
         paint()
