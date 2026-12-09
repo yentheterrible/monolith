@@ -416,6 +416,8 @@ Window:SetVisibilityKeybind("Ctrl+K")
 
 Windows support drag, resize, snapping, maximize, minimize, focus and geometry configuration. Automatic navigation keeps the left sidebar visible in landscape and uses a drawer in compact portrait. Set `Navigation.Mode = "Horizontal"` to opt into tabs across the top.
 
+On touch devices, drag the lower-right grip sideways to change the width or vertically to change the height. The window keeps separate sizes for portrait and landscape. If you supply `GeometryStorage`, those sizes are saved alongside desktop geometry.
+
 Desktop windows toggle with `K` by default. Touch devices get a logo-only launcher in the Roblox topbar, with a floating restore button when the topbar is unavailable. Use `SetLauncher` to update launcher settings and `SetVisibilityKeybind` to change or disable the shortcut. Closing can hide or destroy a window, or delegate to a callback.
 
 [Window example](examples/WindowManagement.story.luau) · [Native topbar example](examples/TopbarLauncher.story.luau)

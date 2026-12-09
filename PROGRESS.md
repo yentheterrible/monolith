@@ -34,3 +34,10 @@ The work includes the recovered launcher and motion follow-through in `Launcher`
 - Before and after, the same emulator benchmark recorded peak descendant counts of 449, 5,209 and 5,536 for the three workloads. All had zero retained descendants. These are instance counts, with no inference about client memory, connection counts, FPS or latency.
 
 The native renderer and emulator evidence do not establish Roblox client behavior on real devices. Remaining work from the broader handoff includes real client Core UI and keyboard validation, full per-component appearance and chrome variant review, and the detailed WindUI comparison. The earlier layout checkpoint is preserved in Git history. No branch was pushed.
+
+## Mobile window sizing and resize
+
+The default touch window is smaller while retaining the landscape sidebar and portrait drawer. The bottom-right grip stays visible on touch devices with a 44-pixel hit area. Horizontal and vertical drags resize each axis independently with the top-left corner anchored. Geometry clamps to the safe viewport and to orientation-specific minimum sizes. Portrait and landscape retain independent sizes and use the existing optional geometry storage without changing the desktop size.
+
+Native touch replays at 844×390 changed the default 701×262 window to 621×262 and 701×214. A diagonal drag reached the minimum and then enlarged both dimensions again. At 390×844 a vertical drag changed 339×510 to 339×462. Source and bundle fixtures cover rotation, geometry storage round trips and maximize/restore. Physical device feel remains unverified.
+The strict native suite passed with 59 captures, including the six mobile sizing and resize cases.

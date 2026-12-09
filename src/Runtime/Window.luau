@@ -177,6 +177,7 @@ function Window.new(parent, options)
         end)
     end
     local geometry
+    local refreshResizeGrip
     window.Rail = rail
     table.insert(group, 1, window)
     scope:Give(function()
@@ -361,7 +362,6 @@ function Window.new(parent, options)
             window.Motion:Cancel("WindowFrame")
             root.Visible = window.Visible
         end
-        local viewport = surface.AbsoluteSize
         local horizontal = navigationMode == "Horizontal"
         local flat = horizontal or customNav ~= nil
         local drawer = compact and not flat and not landscape
@@ -373,7 +373,7 @@ function Window.new(parent, options)
         subtitle.TextWrapped = landscape == true
         subtitle.Size = UDim2.new(subtitle.Size.X.Scale, subtitle.Size.X.Offset, 0, if landscape then 26 else 16)
         local sidebarWidth = if landscape
-            then math.min(railWidth, math.clamp(math.round(viewport.X * 0.23), 148, 204))
+            then math.min(railWidth, math.clamp(math.round(root.Size.X.Offset * 0.26), 132, 204))
             else railWidth
         window.UseDrawer = drawer
         window.HideRail = flat
@@ -435,6 +435,9 @@ function Window.new(parent, options)
             tab.Page.Size = UDim2.new(1, -content - 13, 1, -top - 11)
         end
         window:_fitFocusedInput()
+        if refreshResizeGrip then
+            refreshResizeGrip()
+        end
         if changedNavigation then
             window.Navigation:Refresh()
         end
@@ -470,10 +473,11 @@ function Window.new(parent, options)
         local compact = landscape
             or navigationMode == "Compact"
             or (navigationMode ~= "Sidebar" and (viewport.X < 640 or (touch and viewport.Y < 560)))
-        return compact, landscape
+        return compact, landscape, touch
     end
     geometry = Geometry.new(scope, root, surface, scale, initialGeometry, layout)
     window.Geometry = geometry
+    geometry:Layout()
     for _, property in ipairs({ "TouchEnabled", "PreferredInput" }) do
         local ok, signal = pcall(Input.GetPropertyChangedSignal, Input, property)
         if ok then
@@ -522,31 +526,50 @@ function Window.new(parent, options)
     end)
     local resize = UI.Frame(root, 0, 0, 17, 17)
     resize.Name = "WindowResizeGrip"
-    resize.Position = UDim2.new(1, -17, 1, -17)
+    resize.ZIndex = 5
     local grip = drawSymbol(resize, "Resize", C.Muted)
-    grip.Visible = false
+    local gripHovered, resizing = false, false
+    refreshResizeGrip = function()
+        local touch = geometry.TouchMode ~= nil
+        local size = if touch then math.ceil(44 / scale.Scale) else 17
+        resize.Size = UDim2.fromOffset(size, size)
+        resize.Position = UDim2.new(1, -size, 1, -size)
+        resize.Visible = geometry:CanResize()
+        grip.Visible = resize.Visible and (touch or gripHovered or resizing)
+    end
     scope:Connect(resize.MouseEnter, function()
-        grip.Visible = not geometry.Maximized and not geometry.Compact
+        gripHovered = true
+        refreshResizeGrip()
     end)
     scope:Connect(resize.MouseLeave, function()
-        grip.Visible = false
+        gripHovered = false
+        refreshResizeGrip()
     end)
     UI.PointerGesture(scope, resize, function()
-        window:Focus()
-        if geometry.Maximized or geometry.Compact or not geometry.Center or scale.Scale < 1 then
+        if not geometry:CanResize() or not geometry.Center then
             return nil
         end
-        local from, center = geometry.Size, geometry.Center
+        window:Focus()
+        local from = Vector2.new(root.Size.X.Offset, root.Size.Y.Offset)
+        local startScale = scale.Scale
+        local topLeft = geometry.Center - from * startScale / 2
+        local mode, viewport = geometry.TouchMode, surface.AbsoluteSize
+        resizing = true
+        refreshResizeGrip()
         local changed = false
         return function(delta)
-            geometry:Resize(from, center, delta)
-            changed = true
+            if geometry.TouchMode == mode and surface.AbsoluteSize == viewport then
+                changed = geometry:Resize(from, topLeft, delta, startScale) or changed
+            end
         end, function()
+            resizing = false
+            refreshResizeGrip()
             if changed then
                 geometry:Commit()
             end
         end
     end)
+    refreshResizeGrip()
     if #group > 1 then
         window:Focus()
     end

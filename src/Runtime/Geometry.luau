@@ -3,6 +3,11 @@ Geometry.__index = Geometry
 
 local DEFAULT = Vector2.new(826, 510)
 local MARGIN = 12
+local touchProfiles = {
+    Landscape = { Default = Vector2.new(0.83, 0.79), Minimum = Vector2.new(460, 200) },
+    Portrait = { Default = Vector2.new(0.87, 0.74), Minimum = Vector2.new(246, 320) },
+}
+local marginPixels = Vector2.new(MARGIN, MARGIN)
 local Http = game:GetService("HttpService")
 
 local function valid(vector)
@@ -26,6 +31,7 @@ function Geometry.resolve(options)
     local key = options.WindowKey
     local position = options.Position
     local maximized = false
+    local touchSizes = {}
     if adapter then
         assert(
             type(adapter.Read) == "function" and type(adapter.Write) == "function",
@@ -47,6 +53,14 @@ function Geometry.resolve(options)
                 size = vector(data.width, data.height) or size
                 position = vector(data.x, data.y) or position
                 maximized = data.maximized == true
+                if type(data.touch) == "table" then
+                    for mode in pairs(touchProfiles) do
+                        local value = data.touch[mode]
+                        if type(value) == "table" then
+                            touchSizes[mode] = vector(value.width, value.height)
+                        end
+                    end
+                end
             end
         elseif not read then
             warn("[Monolith] Could not read window geometry")
@@ -57,6 +71,8 @@ function Geometry.resolve(options)
         Max = maximum,
         Size = Vector2.new(math.clamp(size.X, minimum.X, maximum.X), math.clamp(size.Y, minimum.Y, maximum.Y)),
         Position = position,
+        TouchSizes = touchSizes,
+        TouchCenters = {},
         Maximized = maximized,
         OnChanged = options.OnGeometryChanged,
         Snap = snap,
@@ -77,7 +93,6 @@ function Geometry.new(scope, root, surface, scale, initial, layout)
     scope:Connect(surface:GetPropertyChangedSignal("AbsoluteSize"), function()
         self:Layout()
     end)
-    self:Layout()
     return self
 end
 
@@ -86,54 +101,79 @@ function Geometry:Layout()
     if viewport.X <= 2 * MARGIN or viewport.Y <= 2 * MARGIN then
         return
     end
-    local compact, landscape = false, false
+    local compact, landscape, touch = false, false, false
     if self.Responsive then
         if self.CompactFor then
-            compact, landscape = self.CompactFor(viewport)
+            compact, landscape, touch = self.CompactFor(viewport)
         else
             compact = viewport.X < 640
         end
     end
-    local margin = if landscape and not self.Maximized
-        then Vector2.new(
-            math.clamp(math.round(viewport.X * 0.046), 26, 42),
-            math.clamp(math.round(viewport.Y * 0.065), 18, 26)
-        )
-        else Vector2.new(MARGIN, MARGIN)
-    local available = viewport - margin * 2
+    local available = viewport - marginPixels * 2
+    local touchMode = if touch then (if viewport.X > viewport.Y then "Landscape" else "Portrait") else nil
+    self.TouchMode = touchMode
+    local profile = touchMode and touchProfiles[touchMode]
     local wanted = if self.Maximized or compact then available else self.Size
-    if landscape and not self.Maximized then
-        wanted = Vector2.new(math.min(self.Size.X, available.X), math.min(self.Size.Y, available.Y))
+    local scaleLimit = self.InterfaceScale or 1
+    local width, height
+    if profile then
+        -- Keep text and hit targets at their intended size as the window gets smaller.
+        local maximum = available / scaleLimit
+        local upper = Vector2.new(math.min(self.Max.X, maximum.X), math.min(self.Max.Y, maximum.Y))
+        local lower = Vector2.new(math.min(upper.X, profile.Minimum.X), math.min(upper.Y, profile.Minimum.Y))
+        self.TouchMinimum, self.TouchMaximum = lower, upper
+        if not self.Maximized then
+            wanted = self.TouchSizes[touchMode]
+                or Vector2.new(
+                    math.min(self.Size.X, math.round(viewport.X * profile.Default.X / scaleLimit)),
+                    math.min(self.Size.Y, math.round(viewport.Y * profile.Default.Y / scaleLimit))
+                )
+        else
+            wanted = maximum
+        end
+        width = math.clamp(wanted.X, lower.X, upper.X)
+        height = math.clamp(wanted.Y, lower.Y, upper.Y)
+    else
+        width = math.clamp(wanted.X, if compact then 286 else self.Min.X, self.Max.X)
+        height = math.clamp(wanted.Y, if compact then 286 else self.Min.Y, self.Max.Y)
     end
-    local width = math.clamp(wanted.X, if landscape then 490 elseif compact then 286 else self.Min.X, self.Max.X)
-    local height = math.clamp(wanted.Y, if landscape then 244 elseif compact then 286 else self.Min.Y, self.Max.Y)
-    local scaling = math.min(self.InterfaceScale or 1, available.X / width, available.Y / height)
-    if not self.Maximized and not compact then
+    local scaling = math.min(scaleLimit, available.X / width, available.Y / height)
+    if not self.Maximized and not compact and not profile then
         self.Size = Vector2.new(width, height)
     end
     self.Scale.Scale = scaling
     self.Root.Size = UDim2.fromOffset(width, height)
     local half = Vector2.new(width * scaling, height * scaling) / 2
-    local center = if self.Maximized or compact then viewport / 2 else self.Position or viewport / 2
-    local x = math.clamp(center.X, margin.X + half.X, math.max(margin.X + half.X, viewport.X - margin.X - half.X))
-    local y = math.clamp(center.Y, margin.Y + half.Y, math.max(margin.Y + half.Y, viewport.Y - margin.Y - half.Y))
+    local position = if self.Maximized
+        then nil
+        elseif profile then self.TouchCenters[touchMode]
+        elseif not compact then self.Position
+        else nil
+    local center = position or viewport / 2
+    local x = math.clamp(center.X, MARGIN + half.X, math.max(MARGIN + half.X, viewport.X - MARGIN - half.X))
+    local y = math.clamp(center.Y, MARGIN + half.Y, math.max(MARGIN + half.Y, viewport.Y - MARGIN - half.Y))
     self.Center = Vector2.new(x, y)
-    self.Root.Position = if not self.Position
-            or self.Maximized
-            or compact
-        then UDim2.fromScale(0.5, 0.5)
-        else UDim2.fromOffset(x, y)
+    self.Root.Position = if position then UDim2.fromOffset(x, y) else UDim2.fromScale(0.5, 0.5)
     self.Compact = compact
     self.FramePosition, self.FrameSize = self.Root.Position, self.Root.Size
     self.OnLayout(compact, landscape)
 end
 
 function Geometry:Get()
-    return { Size = self.Size, Position = self.Position, Maximized = self.Maximized == true }
+    return {
+        Size = self.Size,
+        Position = self.Position,
+        Maximized = self.Maximized == true,
+        TouchSize = self.TouchMode and self.TouchSizes[self.TouchMode],
+    }
 end
 
 function Geometry:Commit()
     if self.Storage then
+        local touch = {}
+        for mode, size in pairs(self.TouchSizes) do
+            touch[mode] = { width = size.X, height = size.Y }
+        end
         local ok, result = pcall(function()
             return self.Storage.Write(
                 self.StorageKey,
@@ -144,6 +184,7 @@ function Geometry:Commit()
                     x = self.Position and self.Position.X,
                     y = self.Position and self.Position.Y,
                     maximized = self.Maximized,
+                    touch = next(touch) and touch,
                 })
             )
         end)
@@ -164,6 +205,7 @@ function Geometry:Set(data)
         type(data) ~= "table"
         or (data.Size ~= nil and not valid(data.Size))
         or (data.Position ~= nil and not valid(data.Position))
+        or (data.TouchSize ~= nil and (not self.TouchMode or not valid(data.TouchSize) or data.TouchSize.X <= 0 or data.TouchSize.Y <= 0))
         or (data.Maximized ~= nil and type(data.Maximized) ~= "boolean")
     then
         return false, "Invalid window geometry"
@@ -171,6 +213,9 @@ function Geometry:Set(data)
     local size = data.Size or self.Size
     self.Size = Vector2.new(math.clamp(size.X, self.Min.X, self.Max.X), math.clamp(size.Y, self.Min.Y, self.Max.Y))
     self.Position = data.Position
+    if data.TouchSize then
+        self.TouchSizes[self.TouchMode] = data.TouchSize
+    end
     self.Maximized = data.Maximized == true
     self:Layout()
     self:Commit()
@@ -203,22 +248,36 @@ function Geometry:Move(from, delta, snap)
     self.Position = self.Center
 end
 
-function Geometry:Resize(from, center, delta)
-    if self.Maximized or self.Compact then
-        return
+function Geometry:CanResize()
+    return not self.Maximized and (self.TouchMode ~= nil or (not self.Compact and self.Scale.Scale >= 1))
+end
+
+function Geometry:Resize(from, topLeft, delta, scale)
+    if not self:CanResize() then
+        return false
     end
-    local topLeft = center - from / 2
-    local viewport = self.Surface.AbsoluteSize
-    local available = viewport - topLeft - Vector2.new(MARGIN, MARGIN)
-    local wanted = from + delta
+    local touchMode = self.TouchMode
+    local minimum = if touchMode then self.TouchMinimum else self.Min
+    local maximum = if touchMode then self.TouchMaximum else self.Max
+    local available = (self.Surface.AbsoluteSize - topLeft - marginPixels) / scale
+    local wanted = from + delta / scale
     local size = Vector2.new(
-        math.clamp(wanted.X, self.Min.X, math.max(self.Min.X, math.min(self.Max.X, available.X))),
-        math.clamp(wanted.Y, self.Min.Y, math.max(self.Min.Y, math.min(self.Max.Y, available.Y)))
+        math.clamp(math.round(wanted.X), minimum.X, math.max(minimum.X, math.min(maximum.X, available.X))),
+        math.clamp(math.round(wanted.Y), minimum.Y, math.max(minimum.Y, math.min(maximum.Y, available.Y)))
     )
-    self.Size = size
-    self.Position = topLeft + size / 2
+    if self.Root.Size == UDim2.fromOffset(size.X, size.Y) then
+        return false
+    end
+    local center = topLeft + size * scale / 2
+    if touchMode then
+        self.TouchSizes[touchMode] = size
+        self.TouchCenters[touchMode] = center
+    else
+        self.Size = size
+        self.Position = center
+    end
     self:Layout()
-    self.Position = self.Center
+    return true
 end
 
 return Geometry

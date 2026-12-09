@@ -58,12 +58,69 @@ local function check(library, playerGui)
     assert(not playerGui:FindFirstChild("Core fixture"), "Window destruction left its screen GUI")
 end
 
+local function checkTouchGeometry(library, gui)
+    local viewport = { AbsoluteSize = Vector2.new(800, 340) }
+    local saved
+    local options = {
+        Title = "Touch resize storage",
+        WindowKey = "touch-resize",
+        GeometryStorage = {
+            Read = function()
+                return saved
+            end,
+            Write = function(_, value)
+                saved = value
+            end,
+        },
+        Motion = { Enabled = false },
+    }
+    local function mount()
+        local window = library.CreateWindow(gui, options)
+        window.Geometry.Surface = viewport
+        window.Geometry.CompactFor = function(bounds)
+            return true, bounds.X > bounds.Y, true
+        end
+        window.Geometry:Layout()
+        return window
+    end
+    local window = mount()
+    local desktop = window:GetGeometry().Size
+    local geometry = window.Geometry
+    local from = Vector2.new(window.Root.Size.X.Offset, window.Root.Size.Y.Offset)
+    local topLeft = geometry.Center - from / 2
+    assert(geometry:Resize(from, topLeft, Vector2.new(-80, -30), 1))
+    local landscape = window:GetGeometry().TouchSize
+    assert(landscape == from - Vector2.new(80, 30))
+    geometry:Commit()
+    assert(window:GetGeometry().Size == desktop)
+    assert(window:SetMaximized(true) and not geometry:CanResize())
+    assert(window:SetMaximized(false) and geometry:CanResize())
+    assert(window.Root.Size == UDim2.fromOffset(landscape.X, landscape.Y))
+    viewport.AbsoluteSize = Vector2.new(390, 780)
+    geometry:Layout()
+    assert(geometry.TouchMode == "Portrait" and window:GetGeometry().TouchSize == nil)
+    assert(window:SetGeometry({ TouchSize = Vector2.new(285, 420) }))
+    assert(window:GetGeometry().TouchSize == Vector2.new(285, 420))
+    window:Destroy()
+
+    window = mount()
+    assert(window:GetGeometry().TouchSize == Vector2.new(285, 420))
+    viewport.AbsoluteSize = Vector2.new(800, 340)
+    window.Geometry:Layout()
+    assert(window:GetGeometry().TouchSize == landscape)
+    assert(window:GetGeometry().Size == desktop)
+    window:Destroy()
+end
+
 return function()
     local players = game:GetService("Players")
     local player = players.LocalPlayer or players:GetPlayers()[1]
     local gui = player:WaitForChild("PlayerGui")
-    check(require(storage.Monolith), gui)
-    check(require(storage.MonolithBundle), gui)
+    for _, module in ipairs({ storage.Monolith, storage.MonolithBundle }) do
+        local library = require(module)
+        check(library, gui)
+        checkTouchGeometry(library, gui)
+    end
 
     local first = require(storage.Monolith).CreateWindow(gui, { Launcher = { Desktop = { Enabled = true } } })
     local second = require(storage.Monolith).CreateWindow(gui, { Launcher = { Desktop = { Enabled = true } } })

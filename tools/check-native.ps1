@@ -95,6 +95,19 @@ try {
             ExpectSidebar = $viewport -notin @('390x844', '320x568')
         }
     }
+    foreach ($viewport in @('844x390', '390x844')) {
+        $captures += @{
+            Story = 'TopbarLauncher'; Size = $viewport; Device = 'touch'; Launcher = $true
+            ExpectSidebar = $viewport -eq '844x390'; Resize = 'Baseline'; Name = "Resize-Baseline-$viewport"
+        }
+    }
+    $captures += @(
+        @{ Story = 'TopbarLauncher'; Size = '844x390'; Device = 'touch'; Launcher = $true; ExpectSidebar = $true; Resize = 'Width'; Name = 'Resize-Landscape-Width'; Actions = 'tests/mobile-resize-width.actions.json' },
+        @{ Story = 'TopbarLauncher'; Size = '844x390'; Device = 'touch'; Launcher = $true; ExpectSidebar = $true; Resize = 'Height'; Name = 'Resize-Landscape-Height'; Actions = 'tests/mobile-resize-height.actions.json' },
+        @{ Story = 'TopbarLauncher'; Size = '844x390'; Device = 'touch'; Launcher = $true; ExpectSidebar = $true; Resize = 'Limits'; Name = 'Resize-Landscape-Limits'; Actions = 'tests/mobile-resize-limits.actions.json' },
+        @{ Story = 'TopbarLauncher'; Size = '390x844'; Device = 'touch'; Launcher = $true; ExpectSidebar = $false; Resize = 'Height'; Name = 'Resize-Portrait-Height'; Actions = 'tests/mobile-resize-height.actions.json' }
+    )
+    $resizeBaselines = @{}
     foreach ($preset in @('Graphite', 'Midnight', 'Slate', 'OLED', 'HighContrastDark')) {
         $captures += @{ Story = 'ThemePresets'; Size = '1120x760'; Name = "Theme-$preset"; Preset = $preset }
     }
@@ -107,7 +120,8 @@ try {
         if ($capture.Device) { $renderArgs += @('--device', $capture.Device) }
         if ($capture.Launcher) {
             $controls = Join-Path $output 'landscape-launcher-controls.json'
-            [IO.File]::WriteAllText((Join-Path $PWD $controls), '{"PreviewDropdown":true}')
+            $preview = if ($capture.Resize) { '{"PreviewDropdown":false}' } else { '{"PreviewDropdown":true}' }
+            [IO.File]::WriteAllText((Join-Path $PWD $controls), $preview)
             $renderArgs += @('--mode', 'play', '--topbar-inset', '58', '--all-layers', '1', '--controls', $controls)
         }
         if ($capture.Preset) {
@@ -135,6 +149,31 @@ try {
             if ($launcher.props.text -or [math]::Abs(($button[0] + $button[2] / 2) - ($icon[0] + $icon[2] / 2)) -gt 1 -or
                 [math]::Abs(($button[1] + $button[3] / 2) - ($icon[1] + $icon[3] / 2)) -gt 1) {
                 throw "Expected one centered logo and no launcher text in $destination"
+            }
+        }
+        if ($capture.Resize) {
+            $grip = $scene.nodes | Where-Object { $_.name -eq 'WindowResizeGrip' -and $_.visible } | Select-Object -First 1
+            if (!$grip -or $grip.rect[2] -lt 43 -or $grip.rect[3] -lt 43) {
+                throw "Expected a visible touch resize grip in $destination"
+            }
+            $rect = $window.rect
+            if ($capture.Resize -eq 'Baseline') {
+                $resizeBaselines[$capture.Size] = $rect
+                if ($rect[2] -gt $scene.viewport.width * 0.89 -or $rect[3] -gt ($scene.viewport.height - 58) * 0.81) {
+                    throw "Expected a compact mobile default in $destination"
+                }
+            } else {
+                $original = $resizeBaselines[$capture.Size]
+                $widthChange = $rect[2] - $original[2]
+                $heightChange = $rect[3] - $original[3]
+                if ([math]::Abs($rect[0] - $original[0]) -gt 1 -or [math]::Abs($rect[1] - $original[1]) -gt 1) {
+                    throw "The resize moved the window's top-left corner in $destination"
+                }
+                if (($capture.Resize -eq 'Width' -and ([math]::Abs($widthChange + 80) -gt 1 -or [math]::Abs($heightChange) -gt 1)) -or
+                    ($capture.Resize -eq 'Height' -and ([math]::Abs($heightChange + 48) -gt 1 -or [math]::Abs($widthChange) -gt 1)) -or
+                    ($capture.Resize -eq 'Limits' -and ([math]::Abs($rect[2] - 560) -gt 1 -or [math]::Abs($rect[3] - 245) -gt 1))) {
+                    throw "Touch resize dimensions did not match the replay in $destination"
+                }
             }
         }
         if ($capture.Selected) {

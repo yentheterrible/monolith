@@ -200,7 +200,10 @@ function Chrome.Build(window, root, rail, settings)
         local x, height = 0, 0
         for _, entry in ipairs(entries) do
             local size = if compact then math.max(38, entry.Item.Size) else entry.Item.Size
-            local enabled = entry.Item.Name ~= "Maximize" or not compact or landscape
+            local enabled = entry.Item.Name ~= "Maximize"
+                or not compact
+                or landscape
+                or (window.Geometry ~= nil and window.Geometry.Maximized)
             entry.Button.Visible, entry.Button.Interactable, entry.Button.Selectable = enabled, enabled, enabled
             entry.Button.Position = UDim2.fromOffset(x, 0)
             entry.Button.Size = UDim2.fromOffset(size, size)
