@@ -34,6 +34,7 @@ try {
 
     foreach ($fixture in @(
         @{ File = 'standard-components'; Marker = 'StandardComponentsPassed'; Seconds = 3 },
+        @{ File = 'core-experience'; Marker = 'CoreExperiencePassed'; Seconds = 3 },
         @{ File = 'performance'; Marker = 'PerformancePassed'; Seconds = 5 }
     )) {
         $fixtureResult = & "$cache/ree/ree.exe" run --offline --seconds $fixture.Seconds --rojo tests/runtime.project.json --harness "tests/$($fixture.File).harness.luau"
@@ -88,6 +89,30 @@ try {
         @{ Story = 'CommandPalette'; Size = '844x390'; Contained = 'CommandPalette' },
         @{ Story = 'DataControls'; Size = '320x568' }
     )
+    foreach ($viewport in @('667x375', '844x390', '852x393', '932x430', '1024x768', '390x844', '320x568')) {
+        $captures += @{
+            Story = 'TopbarLauncher'; Size = $viewport; Device = 'touch'; Launcher = $true
+            ExpectSidebar = $viewport -notin @('390x844', '320x568')
+        }
+    }
+    foreach ($viewport in @('844x390', '390x844')) {
+        $captures += @{
+            Story = 'TopbarLauncher'; Size = $viewport; Device = 'touch'; Launcher = $true
+            ExpectSidebar = $viewport -eq '844x390'; Resize = 'Baseline'; Name = "Resize-Baseline-$viewport"
+        }
+    }
+    $captures += @(
+        @{ Story = 'TopbarLauncher'; Size = '844x390'; Device = 'touch'; Launcher = $true; ExpectSidebar = $true; Resize = 'Width'; Name = 'Resize-Landscape-Width'; Actions = 'tests/mobile-resize-width.actions.json' },
+        @{ Story = 'TopbarLauncher'; Size = '844x390'; Device = 'touch'; Launcher = $true; ExpectSidebar = $true; Resize = 'Height'; Name = 'Resize-Landscape-Height'; Actions = 'tests/mobile-resize-height.actions.json' },
+        @{ Story = 'TopbarLauncher'; Size = '844x390'; Device = 'touch'; Launcher = $true; ExpectSidebar = $true; Resize = 'Limits'; Name = 'Resize-Landscape-Limits'; Actions = 'tests/mobile-resize-limits.actions.json' },
+        @{ Story = 'TopbarLauncher'; Size = '390x844'; Device = 'touch'; Launcher = $true; ExpectSidebar = $false; Resize = 'Height'; Name = 'Resize-Portrait-Height'; Actions = 'tests/mobile-resize-height.actions.json' }
+    )
+    $captures += @(
+        @{ Story = 'CoreExperience'; Size = '667x375'; Device = 'touch'; Tabs = 'Fit'; ActiveTab = 'About'; Name = 'Tabs-Fit-667x375'; Actions = 'tests/mobile-tabs-fit.actions.json' },
+        @{ Story = 'CoreExperience'; Size = '844x390'; Device = 'touch'; Tabs = 'Fit'; ActiveTab = 'About'; Name = 'Tabs-Fit-844x390'; Actions = 'tests/mobile-tabs-fit.actions.json' },
+        @{ Story = 'CoreExperience'; Size = '844x390'; Device = 'touch'; Tabs = 'Scroll'; ActiveTab = 'Advanced'; Name = 'Tabs-Overflow-844x390'; Actions = 'tests/mobile-tabs-scroll.actions.json' }
+    )
+    $resizeBaselines = @{}
     foreach ($preset in @('Graphite', 'Midnight', 'Slate', 'OLED', 'HighContrastDark')) {
         $captures += @{ Story = 'ThemePresets'; Size = '1120x760'; Name = "Theme-$preset"; Preset = $preset }
     }
@@ -98,6 +123,19 @@ try {
         if ($SceneOnly) { $renderArgs += '--no-png' }
         if ($capture.Actions) { $renderArgs += @('--actions', $capture.Actions) }
         if ($capture.Device) { $renderArgs += @('--device', $capture.Device) }
+        if ($capture.Launcher) {
+            $controls = Join-Path $output 'landscape-launcher-controls.json'
+            $preview = if ($capture.Resize) { '{"PreviewDropdown":false}' } else { '{"PreviewDropdown":true}' }
+            [IO.File]::WriteAllText((Join-Path $PWD $controls), $preview)
+            $renderArgs += @('--mode', 'play', '--topbar-inset', '58', '--all-layers', '1', '--controls', $controls)
+        }
+        if ($capture.Tabs) {
+            $controls = Join-Path $output "$name.json"
+            [IO.File]::WriteAllText((Join-Path $PWD $controls), (@{
+                NativeClient = $true; ExtraTabs = $capture.Tabs -eq 'Scroll'
+            } | ConvertTo-Json))
+            $renderArgs += @('--mode', 'play', '--topbar-inset', '58', '--all-layers', '1', '--controls', $controls)
+        }
         if ($capture.Preset) {
             $controls = Join-Path $output "$name.json"
             [IO.File]::WriteAllText((Join-Path $PWD $controls), (@{ Preset = $capture.Preset } | ConvertTo-Json))
@@ -108,8 +146,64 @@ try {
         $artifact = if ($SceneOnly) { 'scene.json' } else { 'render.png' }
         if ($renderStatus -or !(Test-Path (Join-Path $destination $artifact))) { throw "Render failed for $destination" }
         $report | Set-Content -Encoding UTF8 (Join-Path $destination 'check-output.json')
-        if ($capture.Selected -or $capture.Contained -or $capture.Preset -or $capture.Camera) {
+        if ($capture.Selected -or $capture.Contained -or $capture.Preset -or $capture.Camera -or $capture.Launcher -or $capture.Tabs) {
             $scene = Get-Content -Raw (Join-Path $destination 'scene.json') | ConvertFrom-Json
+        }
+        if ($capture.Launcher) {
+            $sidebar = $scene.nodes | Where-Object { $_.name -eq 'WindowSidebar' -and $_.visible }
+            $window = $scene.nodes | Where-Object { $_.name -eq 'MonolithWindow' -and $_.visible } | Select-Object -First 1
+            $launcher = $scene.nodes | Where-Object { $_.name -eq 'MonolithLauncher' -and $_.visible } | Select-Object -First 1
+            $stone = $scene.nodes | Where-Object { $_.name -eq 'LauncherStone' -and $_.visible } | Select-Object -First 1
+            if (!$window -or !$launcher -or !$stone -or [bool]$sidebar -ne $capture.ExpectSidebar) {
+                throw "Incorrect navigation or launcher for $destination"
+            }
+            $button, $icon = $launcher.rect, $stone.rect
+            if ($launcher.props.text -or [math]::Abs(($button[0] + $button[2] / 2) - ($icon[0] + $icon[2] / 2)) -gt 1 -or
+                [math]::Abs(($button[1] + $button[3] / 2) - ($icon[1] + $icon[3] / 2)) -gt 1) {
+                throw "Expected one centered logo and no launcher text in $destination"
+            }
+        }
+        if ($capture.Resize) {
+            $grip = $scene.nodes | Where-Object { $_.name -eq 'WindowResizeGrip' -and $_.visible } | Select-Object -First 1
+            if (!$grip -or $grip.rect[2] -lt 43 -or $grip.rect[3] -lt 43) {
+                throw "Expected a visible touch resize grip in $destination"
+            }
+            $rect = $window.rect
+            if ($capture.Resize -eq 'Baseline') {
+                $resizeBaselines[$capture.Size] = $rect
+                if ($rect[2] -gt $scene.viewport.width * 0.89 -or $rect[3] -gt ($scene.viewport.height - 58) * 0.81) {
+                    throw "Expected a compact mobile default in $destination"
+                }
+            } else {
+                $original = $resizeBaselines[$capture.Size]
+                $widthChange = $rect[2] - $original[2]
+                $heightChange = $rect[3] - $original[3]
+                if ([math]::Abs($rect[0] - $original[0]) -gt 1 -or [math]::Abs($rect[1] - $original[1]) -gt 1) {
+                    throw "The resize moved the window's top-left corner in $destination"
+                }
+                if (($capture.Resize -eq 'Width' -and ([math]::Abs($widthChange + 80) -gt 1 -or [math]::Abs($heightChange) -gt 1)) -or
+                    ($capture.Resize -eq 'Height' -and ([math]::Abs($heightChange + 48) -gt 1 -or [math]::Abs($widthChange) -gt 1)) -or
+                    ($capture.Resize -eq 'Limits' -and ([math]::Abs($rect[2] - 560) -gt 1 -or [math]::Abs($rect[3] - 245) -gt 1))) {
+                    throw "Touch resize dimensions did not match the replay in $destination"
+                }
+            }
+        }
+        if ($capture.Tabs) {
+            $nav = $scene.nodes | Where-Object { $_.name -eq 'SidebarNavigation' -and $_.visible } | Select-Object -First 1
+            $active = $scene.nodes | Where-Object { $_.name -eq $capture.ActiveTab -and $_.visible -and $_.class -eq 'ScrollingFrame' }
+            if (!$nav -or !$active) { throw "Expected selectable sidebar tabs in $destination" }
+            $buttons = @($scene.nodes | Where-Object {
+                $_.path -like '*.SidebarNavigation.*' -and $_.visible -and $_.class -eq 'TextButton'
+            })
+            $required = if ($capture.Tabs -eq 'Fit') { $buttons } else { $buttons | Where-Object name -eq $capture.ActiveTab }
+            if (($capture.Tabs -eq 'Fit' -and $buttons.Count -ne 5) -or !$required) {
+                throw "Expected all requested tabs in $destination"
+            }
+            foreach ($tab in $required) {
+                if ($tab.rect[1] -lt $nav.rect[1] - 1 -or ($tab.rect[1] + $tab.rect[3]) -gt ($nav.rect[1] + $nav.rect[3] + 1)) {
+                    throw "Sidebar tab $($tab.name) is clipped in $destination"
+                }
+            }
         }
         if ($capture.Selected) {
             $open = $scene.nodes | Where-Object { $_.name -eq 'PopupShield' -and $_.visible }

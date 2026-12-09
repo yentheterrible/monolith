@@ -1,0 +1,240 @@
+local UI = require(script.Parent.UI)
+local draw = require(script.Parent.Symbols)
+local Scope = require(script.Parent.Scope)
+
+local Chrome = {}
+local styles = { TrafficLights = true, Minimal = true, Windows = true, Custom = true, None = true }
+local defaults = { Close = "F66A64", Minimize = "EFC061", Maximize = "65C981" }
+local leftOrder = { "Close", "Minimize", "Maximize" }
+local rightOrder = { "Minimize", "Maximize", "Close" }
+
+local function number(value, default, minimum, maximum)
+    value = value or default
+    assert(type(value) == "number" and value >= minimum and value <= maximum, "Invalid window control dimension")
+    return value
+end
+
+function Chrome.Validate(raw, legacy)
+    raw = raw or {}
+    assert(type(raw) == "table", "WindowControls must be a table")
+    local style = raw.Style or (if legacy == false then "None" else "TrafficLights")
+    assert(styles[style], "Invalid window control style")
+    local alignment = raw.Alignment or (if style == "TrafficLights" then "Left" else "Right")
+    assert(alignment == "Left" or alignment == "Right", "Invalid window control alignment")
+    local order, seen = raw.Order or (if style == "Windows" then rightOrder else leftOrder), {}
+    assert(type(order) == "table" and #order <= 3, "Invalid window control order")
+    local buttons = {}
+    for index, name in ipairs(order) do
+        assert(defaults[name] and not seen[name], "Invalid or duplicate window control")
+        seen[name] = true
+        local item = raw[name] or {}
+        assert(type(item) == "table", "Invalid window control options")
+        assert(item.Enabled == nil or type(item.Enabled) == "boolean", "Invalid window control visibility")
+        local config = {
+            Name = name,
+            Enabled = item.Enabled ~= false,
+            IconSize = number(item.IconSize or raw.IconSize, 16, 8, 32),
+            Size = number(item.Size or raw.Size, if style == "TrafficLights" then 22 else 32, 18, 52),
+            Radius = number(item.CornerRadius or raw.CornerRadius, if style == "Windows" then 3 else 8, 0, 26),
+            Icon = item.Icon,
+            RestoreIcon = item.RestoreIcon,
+        }
+        for _, key in ipairs({ "Icon", "RestoreIcon" }) do
+            assert(
+                config[key] == nil or type(config[key]) == "string" or type(config[key]) == "number",
+                "Invalid chrome icon"
+            )
+            if raw.IconPack and type(config[key]) == "string" and not config[key]:find(":", 1, true) then
+                config[key] = raw.IconPack .. ":" .. config[key]
+            end
+        end
+        for _, key in ipairs({ "IconColor", "BackgroundColor", "HoverColor", "PressedColor", "DisabledColor" }) do
+            config[key] = item[key] or raw[key]
+            assert(config[key] == nil or typeof(config[key]) == "Color3", "Invalid chrome color " .. key)
+        end
+        buttons[index] = config
+    end
+    return {
+        Style = style,
+        Alignment = alignment,
+        Buttons = buttons,
+        Spacing = number(raw.Spacing, if style == "TrafficLights" then 0 else 4, 0, 18),
+        Margin = number(raw.Margin, 10, 0, 24),
+    }
+end
+
+function Chrome.Build(window, root, rail, settings)
+    local scope = Scope.new()
+    window.Scope:Own(scope)
+    if settings.Style == "None" then
+        return scope, function()
+            return 0, 0
+        end
+    end
+    local container = UI.Frame(root, 0, 0, 0, 0)
+    container.Name = "WindowControls"
+    container.ZIndex = 5
+    scope:Give(function()
+        container:Destroy()
+    end)
+    local entries = {}
+    local function glyph(parent, item, name, custom)
+        if custom then
+            local ok, icon = pcall(
+                window.Icons.Create,
+                window.Icons,
+                parent,
+                custom,
+                { Size = item.IconSize, Color = item.IconColor or UI.Color.Text }
+            )
+            if ok and icon then
+                icon.Frame.AnchorPoint = Vector2.new(0.5, 0.5)
+                icon.Frame.Position = UDim2.fromScale(0.5, 0.5)
+                return icon.Frame
+            end
+        end
+        local native = draw(
+            parent,
+            name,
+            item.IconColor or (if settings.Style == "TrafficLights" then UI.Color.Window else UI.Color.Text)
+        )
+        UI.New("UIScale", native, { Scale = item.IconSize / 16 })
+        return native
+    end
+    for _, item in ipairs(settings.Buttons) do
+        if item.Enabled then
+            local name = item.Name
+            local button = UI.New("TextButton", container, {
+                Name = name,
+                Text = "",
+                AutoButtonColor = false,
+                BorderSizePixel = 0,
+                BackgroundTransparency = 1,
+            })
+            UI.Round(button, item.Radius)
+            local isTraffic = settings.Style == "TrafficLights"
+            local rest = item.BackgroundColor
+                or (if isTraffic then Color3.fromHex(defaults[name]) else UI.Color.Control)
+            local mark = if isTraffic then UI.Frame(button, 0, 0, 14, 14, rest, 7) else button
+            if isTraffic then
+                mark.Position, mark.AnchorPoint = UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)
+            end
+            mark.BackgroundColor3 = rest
+            local icon = glyph(mark, item, name, item.Icon)
+            local restore = if name == "Maximize" then glyph(mark, item, "Restore", item.RestoreIcon) else nil
+            local entry = { Button = button, Icon = icon, Restore = restore, Item = item }
+            table.insert(entries, entry)
+            local hovered, pressed, focused = false, false, false
+            function entry.Paint()
+                local highlighted = hovered or focused or pressed
+                local enabled = button.Interactable
+                local maximum = restore and window.Geometry and window.Geometry.Maximized
+                local show = not isTraffic or highlighted or (window.Compact == true and not window.LandscapeSidebar)
+                icon.Visible = show and not maximum
+                if restore then
+                    restore.Visible = show and maximum == true
+                end
+                local shade = if not enabled
+                    then item.DisabledColor or rest
+                    elseif pressed then item.PressedColor or UI.Color.Edge
+                    elseif highlighted then item.HoverColor or (if isTraffic
+                        then rest:Lerp(UI.Color.Text, 0.20)
+                        else UI.Color.Hover)
+                    else rest
+                local alpha = if not enabled
+                    then 0.7
+                    elseif isTraffic or highlighted or item.BackgroundColor then 0
+                    else 1
+                window.Motion:Play(
+                    scope,
+                    "Controls",
+                    mark,
+                    { BackgroundColor3 = shade, BackgroundTransparency = alpha }
+                )
+            end
+            scope:Connect(button.MouseEnter, function()
+                hovered = true
+                entry.Paint()
+            end)
+            scope:Connect(button.MouseLeave, function()
+                hovered, pressed = false, false
+                entry.Paint()
+            end)
+            scope:Connect(button.SelectionGained, function()
+                focused = true
+                entry.Paint()
+            end)
+            scope:Connect(button.SelectionLost, function()
+                focused, pressed = false, false
+                entry.Paint()
+            end)
+            scope:Connect(button.InputBegan, function(input)
+                if
+                    input.UserInputType == Enum.UserInputType.MouseButton1
+                    or input.UserInputType == Enum.UserInputType.Touch
+                then
+                    pressed = true
+                    entry.Paint()
+                end
+            end)
+            scope:Connect(button.InputEnded, function()
+                if pressed then
+                    pressed = false
+                    entry.Paint()
+                end
+            end)
+            scope:Connect(button.Activated, function()
+                if name == "Close" then
+                    window:RequestClose()
+                elseif name == "Minimize" then
+                    window:Minimize()
+                else
+                    window:SetMaximized(not window.Geometry.Maximized)
+                end
+            end)
+        end
+    end
+    local function layout(compact, rightReserve, landscape)
+        local inRail = settings.Style == "TrafficLights"
+            and settings.Alignment == "Left"
+            and (not compact or (landscape and not window.SidebarTabsOnly))
+        container.Parent = if inRail then rail else root
+        local x, height = 0, 0
+        for _, entry in ipairs(entries) do
+            local size = if compact then math.max(38, entry.Item.Size) else entry.Item.Size
+            local enabled = entry.Item.Name ~= "Maximize"
+                or not compact
+                or landscape
+                or (window.Geometry ~= nil and window.Geometry.Maximized)
+            entry.Button.Visible, entry.Button.Interactable, entry.Button.Selectable = enabled, enabled, enabled
+            entry.Button.Position = UDim2.fromOffset(x, 0)
+            entry.Button.Size = UDim2.fromOffset(size, size)
+            entry.Paint()
+            if enabled then
+                x += size + settings.Spacing
+                height = math.max(height, size)
+            end
+        end
+        local width = math.max(0, x - settings.Spacing)
+        local right = settings.Alignment == "Right"
+        local compactTraffic = compact and settings.Style == "TrafficLights"
+        container.Size = UDim2.fromOffset(width, height)
+        container.Position = if inRail
+            then UDim2.fromOffset(settings.Margin, 11)
+            elseif right or compactTraffic then UDim2.new(
+                1,
+                -rightReserve - width - settings.Margin,
+                0,
+                math.max(5, (54 - height) / 2)
+            )
+            else UDim2.fromOffset(
+                if compact then 50 + settings.Margin else window.ContentX + settings.Margin,
+                math.max(5, (54 - height) / 2)
+            )
+        return if not inRail and not right and not compactTraffic then width + settings.Margin * 2 else 0,
+            if not inRail and (right or compactTraffic) then width + settings.Margin else 0
+    end
+    return scope, layout
+end
+
+return Chrome

@@ -1,4 +1,5 @@
 local Input = game:GetService("UserInputService")
+local Scope = require(script.Parent.Scope)
 local Keybinds = {}
 Keybinds.__index = Keybinds
 
@@ -7,6 +8,9 @@ local modifiers = {
     { "Alt", Enum.KeyCode.LeftAlt, Enum.KeyCode.RightAlt },
     { "Shift", Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift },
 }
+local managers = {}
+local inputScope
+local down = {}
 
 function Keybinds.Normalize(value)
     if typeof(value) == "EnumItem" and value.EnumType == Enum.KeyCode then
@@ -15,7 +19,7 @@ function Keybinds.Normalize(value)
     if type(value) ~= "string" or value == "" then
         return nil
     end
-    local parts = value:split(" + ")
+    local parts = value:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s*%+%s*", " + "):split(" + ")
     local base = table.remove(parts)
     local ok, key = pcall(function()
         return Enum.KeyCode[base]
@@ -64,42 +68,87 @@ end
 
 function Keybinds.new(window)
     local self = setmetatable({ Window = window, Entries = {}, ById = {}, Down = {} }, Keybinds)
-    window.Scope:Connect(Input.InputBegan, function(input, consumed)
-        self:_began(input, consumed)
-    end)
-    window.Scope:Connect(Input.InputEnded, function(input)
-        self:_ended(input)
-    end)
-    window.Scope:Connect(Input.WindowFocusReleased, function()
-        self:Cancel()
-        table.clear(self.Down)
-    end)
-    local supported, signal = pcall(function()
-        return Input.TextBoxFocused
-    end)
-    if supported and signal then
-        window.Scope:Connect(signal, function()
-            self:Cancel()
+    table.insert(managers, self)
+    if not inputScope then
+        inputScope = Scope.new()
+        inputScope:Connect(Input.InputBegan, function(input, consumed)
+            if down[input.KeyCode] or input.KeyCode.Name == "Unknown" or input.KeyCode.Name == "None" then
+                return
+            end
+            down[input.KeyCode] = true
+            local ordered = table.clone(managers)
+            for index = #ordered, 1, -1 do
+                local manager = ordered[index]
+                if manager.Recording then
+                    manager:_began(input, consumed)
+                    return
+                end
+            end
+            if consumed or Input:GetFocusedTextBox() then
+                return
+            end
+            local key = chord(input)
+            if not key then
+                return
+            end
+            for index = #ordered, 1, -1 do
+                local target = ordered[index].Window
+                if not target.Scope.closed and target.VisibilityKey == key and not target.Modal then
+                    target:SetVisible(not target:IsVisible())
+                    return
+                end
+            end
+            for index = #ordered, 1, -1 do
+                if ordered[index]:_began(input, consumed) then
+                    return
+                end
+            end
         end)
+        inputScope:Connect(Input.InputEnded, function(input)
+            down[input.KeyCode] = nil
+            for _, manager in ipairs(table.clone(managers)) do
+                manager:_ended(input)
+            end
+        end)
+        local function cancel()
+            table.clear(down)
+            for _, manager in ipairs(table.clone(managers)) do
+                manager:Cancel()
+                table.clear(manager.Down)
+            end
+        end
+        inputScope:Connect(Input.WindowFocusReleased, cancel)
+        inputScope:Connect(Input.TextBoxFocused, cancel)
     end
     window.Scope:Give(function()
         self:Cancel()
         table.clear(self.Entries)
         table.clear(self.ById)
         table.clear(self.Down)
+        local index = table.find(managers, self)
+        if index then
+            table.remove(managers, index)
+        end
+        if #managers == 0 and inputScope then
+            inputScope:Destroy()
+            inputScope = nil
+            table.clear(down)
+        end
     end)
     return self
 end
 
+function Keybinds:Promote()
+    local index = table.find(managers, self)
+    if index and index ~= #managers then
+        table.remove(managers, index)
+        table.insert(managers, self)
+    end
+end
+
 function Keybinds:Available(entry)
     local window = self.Window
-    if
-        window.Scope.closed
-        or window.Destroying
-        or not window.Root.Visible
-        or not window:IsFocused()
-        or window.Modal
-    then
+    if window.Scope.closed or window.Destroying or not window:IsVisible() or not window:IsFocused() or window.Modal then
         return false
     end
     if entry.Available then
@@ -230,9 +279,10 @@ function Keybinds:_began(input, consumed)
             else
                 invoke(entry, true)
             end
-            return
+            return true
         end
     end
+    return false
 end
 
 function Keybinds:_ended(input)

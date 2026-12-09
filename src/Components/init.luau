@@ -2,6 +2,7 @@
 
 local Icons = require(script.Parent.Icons)
 local Material = require(script.Parent.Runtime.Material)
+local Appearance = require(script.Parent.Runtime.Appearance)
 local Default = require(script.Tokens)
 local defaultIcons: Icons.Handle = Icons.new()
 local builder = "rbxasset://fonts/families/BuilderSans.json"
@@ -123,6 +124,7 @@ local function padding(parent: Instance, horizontal: number, vertical: number)
     inset.PaddingTop = UDim.new(0, vertical)
     inset.PaddingBottom = UDim.new(0, vertical)
     inset.Parent = parent
+    return inset
 end
 
 local function stack(parent: Instance, vertical: boolean, spacing: number, alignRight: boolean?)
@@ -167,6 +169,7 @@ local function copy(parent: Instance, options: Options, titleSize: number, width
     local title = text(words, "Title", options.Title, titleSize, theme.Text, face or regular)
     local detail: TextLabel? = nil
     local detailColor = theme.Muted
+    local detailFont, detailSize = regular, theme.Detail
     local function setTextColors(primary: Color3?, secondary: Color3?)
         title.TextColor3 = primary or theme.Text
         detailColor = secondary or theme.Muted
@@ -174,12 +177,21 @@ local function copy(parent: Instance, options: Options, titleSize: number, width
             detail.TextColor3 = detailColor
         end
     end
+    local function setTypography(style)
+        title.FontFace = Appearance.Font(style, face or regular)
+        title.TextSize = (if titleSize == theme.Heading then style.HeadingSize else style.Size) or titleSize
+        detailFont = Appearance.Font(style, regular)
+        detailSize = style.DetailSize or theme.Detail
+        if detail then
+            detail.FontFace, detail.TextSize = detailFont, detailSize
+        end
+    end
     local function setDescription(description: string?)
         if description ~= nil then
             if detail then
                 detail.Text = description
             else
-                local created = text(words, "Description", description, theme.Detail, detailColor, regular)
+                local created = text(words, "Description", description, detailSize, detailColor, detailFont)
                 created.LayoutOrder = 1
                 detail = created
             end
@@ -226,6 +238,7 @@ local function copy(parent: Instance, options: Options, titleSize: number, width
         SetDescription = setDescription,
         SetIcon = setIcon,
         SetTextColors = setTextColors,
+        SetTypography = setTypography,
     }
 end
 
@@ -297,7 +310,7 @@ function Components.Row(parent: Instance, options: Options)
         content = frame(root, "Content", nil)
         content.LayoutOrder = 1
     end
-    padding(content, theme.Padding, theme.Gap + 2)
+    local inset = padding(content, theme.Padding, theme.Gap + 2)
     local layout = stack(content, false, theme.Gap)
     local ok, label = pcall(copy, content, options, theme.Body, width)
     if not ok then
@@ -307,15 +320,16 @@ function Components.Row(parent: Instance, options: Options)
     local inline = controls(content, options.Controls, 1 - width, theme.Gap)
     local inlineLayout = assert(inline:FindFirstChildOfClass("UIListLayout"))
     local widgets = options.Controls or {}
-    local preferred = 0
-    for index, widget in ipairs(widgets) do
-        preferred += math.max(0, widget.Size.X.Offset) + (if index > 1 then theme.Gap else 0)
-    end
+    local rowPadding, gap = theme.Padding, theme.Gap
     local function fit()
-        local available = math.max(0, content.AbsoluteSize.X - 2 * theme.Padding)
+        local preferred = 0
+        for index, widget in ipairs(widgets) do
+            preferred += math.max(0, widget.Size.X.Offset) + (if index > 1 then gap else 0)
+        end
+        local available = math.max(0, content.AbsoluteSize.X - 2 * rowPadding)
         local hasControls = #widgets > 0
         local vertical = hasControls
-            and (options.FullWidth == true or (available > 0 and available < preferred + 120 + theme.Gap))
+            and (options.FullWidth == true or (available > 0 and available < preferred + 120 + gap))
         layout.FillDirection = if vertical then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
         layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
         inline.Visible = hasControls
@@ -331,9 +345,9 @@ function Components.Row(parent: Instance, options: Options)
         else
             local reserved = math.max(preferred, available * (1 - width))
             if available > 0 then
-                reserved = math.min(reserved, math.max(0, available - 120 - theme.Gap))
+                reserved = math.min(reserved, math.max(0, available - 120 - gap))
             end
-            label.Root.Size = UDim2.new(1, -reserved - theme.Gap, 0, 0)
+            label.Root.Size = UDim2.new(1, -reserved - gap, 0, 0)
             inline.Size = UDim2.fromOffset(reserved, 0)
             inlineLayout.FillDirection = Enum.FillDirection.Horizontal
             inlineLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
@@ -349,7 +363,18 @@ function Components.Row(parent: Instance, options: Options)
     if attachDivider and divider then
         attachDivider(root, divider)
     end
-    return { Root = root, Controls = inline, Label = label }
+    local function setMetrics(settings)
+        rowPadding = settings.Padding or theme.Padding
+        gap = settings.Gap or theme.Gap
+        inset.PaddingLeft, inset.PaddingRight = UDim.new(0, rowPadding), UDim.new(0, rowPadding)
+        inset.PaddingTop, inset.PaddingBottom = UDim.new(0, gap + 2), UDim.new(0, gap + 2)
+        layout.Padding, inlineLayout.Padding = UDim.new(0, gap), UDim.new(0, gap)
+        if divider then
+            divider.Size = UDim2.new(1, -2 * rowPadding, 0, 1)
+        end
+        fit()
+    end
+    return { Root = root, Controls = inline, Label = label, SetMetrics = setMetrics, Divider = divider }
 end
 
 function Components.NavigationRow(parent: Instance, options: Options)

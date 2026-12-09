@@ -76,7 +76,8 @@ function Dialog.Open(window, options)
         panel.Position = UDim2.fromScale(0.5, 0.5)
         panel.Active = true
         result.Root = panel
-        Material.apply(panel, "Popup", window.Material)
+        window.Motion:Enter(scope, "Overlay", panel, UDim2.fromOffset(0, 5))
+        Material.apply(panel, "Dialog", window.Material)
         local scale = UI.New("UIScale", panel, {})
         local function fit()
             local size = cover.AbsoluteSize
@@ -88,6 +89,12 @@ function Dialog.Open(window, options)
         title.FontFace = UI.Medium
         title.TextTruncate = Enum.TextTruncate.AtEnd
         local description = UI.Label(panel, options.Description or "", 18, 54, 364, 98, 15, UI.Color.Muted)
+        local function paint()
+            title.TextColor3 = window.Theme:Color("Text", UI.Color.Text)
+            description.TextColor3 = window.Theme:Color("Muted", UI.Color.Muted)
+        end
+        window.Theme:Bind(scope, paint)
+        paint()
         description.TextWrapped = true
         description.TextYAlignment = Enum.TextYAlignment.Top
         for i, action in ipairs(actions) do

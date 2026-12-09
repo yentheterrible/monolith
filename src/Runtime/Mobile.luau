@@ -10,9 +10,12 @@ local function validMode(mode)
     return mode == "Auto" or mode == "On" or mode == "Off"
 end
 
-local function isTouch()
+function Mobile.IsTouch()
     if not Input.TouchEnabled then
         return false
+    end
+    if not Input.KeyboardEnabled then
+        return true
     end
     local ok, preferred = pcall(function()
         return Input.PreferredInput
@@ -51,8 +54,9 @@ function Mobile.Validate(settings)
     }
 end
 
-function Mobile.new(window, surface, settings)
+function Mobile.new(window, surface, settings, ownerScope, activate)
     local self = setmetatable({ Window = window, Settings = settings, Mode = settings.Mode }, Mobile)
+    local scope = ownerScope or window.Scope
     local button = UI.New("TextButton", surface, {
         Name = "MobileLauncher",
         Text = "",
@@ -77,7 +81,7 @@ function Mobile.new(window, surface, settings)
         warn("[Monolith] Mobile launcher: " .. tostring(reason))
     end
     if settings.Draggable then
-        UI.PointerGesture(window.Scope, button, function()
+        UI.PointerGesture(scope, button, function()
             self.SuppressActivation = false
             local start = button.AbsolutePosition - surface.AbsolutePosition + button.AbsoluteSize * button.AnchorPoint
             return function(delta)
@@ -101,7 +105,7 @@ function Mobile.new(window, surface, settings)
             end
         end)
     end
-    window.Scope:Connect(button.Activated, function(input)
+    scope:Connect(button.Activated, function(input)
         local pointer = input
             and (
                 input.UserInputType == Enum.UserInputType.Touch
@@ -111,21 +115,19 @@ function Mobile.new(window, surface, settings)
             self.SuppressActivation = false
             return
         end
-        if not window.Modal then
-            window:SetVisible(not window.Root.Visible)
-        end
+        activate(input)
     end)
-    for _, property in ipairs({ "TouchEnabled", "KeyboardEnabled", "PreferredInput" }) do
+    for _, property in ipairs(if settings.Managed then {} else { "TouchEnabled", "KeyboardEnabled", "PreferredInput" }) do
         local available, signal = pcall(function()
             return Input:GetPropertyChangedSignal(property)
         end)
         if available and signal then
-            window.Scope:Connect(signal, function()
+            scope:Connect(signal, function()
                 self:Refresh()
             end)
         end
     end
-    window.Scope:Give(function()
+    scope:Give(function()
         if self.Brand.Icon then
             self.Brand.Icon:Destroy()
             self.Brand.Icon = nil
@@ -137,16 +139,17 @@ end
 
 function Mobile:RefreshLogo()
     local settings = self.Settings
-    return Branding.Set(
-        self.Window,
-        self.Brand,
-        settings.Icon or self.Window.LogoIdentifier,
-        settings.IconColor or self.Window.LogoColor
-    )
+    local identifier = settings.Icon
+    if identifier == "Monolith" then
+        identifier = nil
+    elseif identifier == nil and not settings.Managed then
+        identifier = self.Window.LogoIdentifier
+    end
+    return Branding.Set(self.Window, self.Brand, identifier, settings.IconColor or self.Window.LogoColor)
 end
 
 function Mobile:IsEnabled()
-    return self.Mode == "On" or (self.Mode == "Auto" and isTouch())
+    return self.Mode == "On" or (self.Mode == "Auto" and Mobile.IsTouch())
 end
 
 function Mobile:Refresh()
@@ -154,9 +157,8 @@ function Mobile:Refresh()
         return
     end
     local enabled = self:IsEnabled()
-    local open = self.Window.Root.Visible
+    local open = self.Window:IsVisible()
     self.Button.Visible = enabled and (not open or self.Settings.ShowWhenOpen)
-    self.Window.Restore.Visible = not open and not enabled
 end
 
 function Mobile:SetMode(mode)
