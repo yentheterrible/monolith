@@ -166,12 +166,20 @@ local function copy(parent: Instance, options: Options, titleSize: number, width
     stack(words, true, 3)
     local title = text(words, "Title", options.Title, titleSize, theme.Text, face or regular)
     local detail: TextLabel? = nil
+    local detailColor = theme.Muted
+    local function setTextColors(primary: Color3?, secondary: Color3?)
+        title.TextColor3 = primary or theme.Text
+        detailColor = secondary or theme.Muted
+        if detail then
+            detail.TextColor3 = detailColor
+        end
+    end
     local function setDescription(description: string?)
         if description ~= nil then
             if detail then
                 detail.Text = description
             else
-                local created = text(words, "Description", description, theme.Detail, theme.Muted, regular)
+                local created = text(words, "Description", description, theme.Detail, detailColor, regular)
                 created.LayoutOrder = 1
                 detail = created
             end
@@ -217,6 +225,7 @@ local function copy(parent: Instance, options: Options, titleSize: number, width
         Title = title,
         SetDescription = setDescription,
         SetIcon = setIcon,
+        SetTextColors = setTextColors,
     }
 end
 
@@ -254,7 +263,7 @@ function Components.Section(parent: Instance, options: Options, material: Materi
     padding(header, theme.Padding, 0)
     stack(header, false, theme.Gap)
     local labelWidth = if options.Actions and #options.Actions > 0 then 0.62 else 1
-    copy(header, options, theme.Heading, labelWidth, medium)
+    local label = copy(header, options, theme.Heading, labelWidth, medium)
     local actions = controls(header, options.Actions, 1 - labelWidth, theme.Gap)
     local body = frame(section, "Body", theme.Surface, theme.Radius)
     Material.apply(body, "Group", material or Material.Default, if options.Theme then theme.Surface else nil)
@@ -262,7 +271,7 @@ function Components.Section(parent: Instance, options: Options, material: Materi
     groupSeparators(body)
     body.LayoutOrder = 1
     stack(body, true, 0)
-    return { Root = section, Body = body, Actions = actions }
+    return { Root = section, Body = body, Actions = actions, Label = label }
 end
 
 function Components.Row(parent: Instance, options: Options)

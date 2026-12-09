@@ -1,5 +1,7 @@
 local UI = require(script.Parent.UI)
 local Scope = require(script.Parent.Scope)
+local CodeText = require(script.Parent.CodeText)
+local Viewport = require(script.Parent.Viewport)
 local C = UI.Color
 
 local function scalar(value)
@@ -182,6 +184,7 @@ return function(Controls, row, make)
             "Expected one to four columns"
         )
         local columns, ids = {}, {}
+        local totalWeight = 0
         for _, column in ipairs(options.Columns) do
             assert(
                 type(column) == "table"
@@ -192,11 +195,19 @@ return function(Controls, row, make)
                 "Invalid column"
             )
             ids[column.Id] = true
-            table.insert(columns, table.clone(column))
+            local weight = column.Weight or 1
+            assert(type(weight) == "number" and weight >= 0.5 and weight <= 4, "Expected column weight from 0.5 to 4")
+            totalWeight += weight
+            table.insert(columns, { Id = column.Id, Title = column.Title, Weight = weight })
         end
+        local count = options.VisibleRows or 5
+        assert(
+            type(count) == "number" and count % 1 == 0 and count >= 1 and count <= 12,
+            "Expected 1–12 visible rows"
+        )
         local scope = Scope.new()
         local handle = {}
-        local width, count = 250, 5
+        local width = 250
         local panel = UI.Frame(nil, 0, 0, width, 210)
         local search = UI.Entry(panel, "", 0, 0, width, 36)
         search.PlaceholderText = "Filter rows..."
@@ -205,31 +216,33 @@ return function(Controls, row, make)
         UI.New("UIPadding", search, { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) })
         local heading = UI.Frame(panel, 0, 42, width, 44, C.Control, 6)
         local source, filtered = {}, {}
-        local columnWidth = width / #columns
+        local position = 0
+        for _, column in ipairs(columns) do
+            column.X = position
+            column.Width = width * column.Weight / totalWeight
+            position += column.Width
+        end
         local sortKey, descending
         local headers, cells = {}, {}
         local refresh
+        local appliedQuery
+        local kinds = { ["nil"] = 1, boolean = 2, number = 3, string = 4 }
         local function filter()
             table.clear(filtered)
             local query = string.lower(search.Text)
+            appliedQuery = query
             for _, record in ipairs(source) do
-                local pieces = {}
-                for _, column in ipairs(columns) do
-                    local value = record[column.Id]
-                    table.insert(pieces, if value == nil then "" else tostring(value))
-                end
-                if string.find(string.lower(table.concat(pieces, " ")), query, 1, true) then
+                if string.find(record.Search, query, 1, true) then
                     table.insert(filtered, record)
                 end
             end
             if sortKey then
                 table.sort(filtered, function(a, b)
-                    local x, y = a[sortKey], b[sortKey]
+                    local x, y = a.Cells[sortKey], b.Cells[sortKey]
                     if x == y then
-                        return a._order < b._order
+                        return a.Order < b.Order
                     end
                     local less
-                    local kinds = { ["nil"] = 1, boolean = 2, number = 3, string = 4 }
                     if type(x) ~= type(y) then
                         less = kinds[type(x)] < kinds[type(y)]
                     elseif type(x) == "number" then
@@ -243,24 +256,17 @@ return function(Controls, row, make)
             for index, column in ipairs(columns) do
                 headers[index].Text = column.Title
                     .. (if sortKey == column.Id then (if descending then " ↓" else " ↑") else "")
-                local numeric = false
-                for _, record in ipairs(source) do
-                    local value = record[column.Id]
-                    if value ~= nil then
-                        if type(value) ~= "number" then
-                            numeric = false
-                            break
-                        end
-                        numeric = true
-                    end
-                end
-                local alignment = if numeric then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
+            end
+            refresh(true)
+        end
+        local function alignColumns()
+            for index, column in ipairs(columns) do
+                local alignment = if column.Numeric then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
                 headers[index].TextXAlignment = alignment
                 for _, slot in ipairs(cells) do
                     slot.Labels[index].TextXAlignment = alignment
                 end
             end
-            refresh(true)
         end
         for index, column in ipairs(columns) do
             local button = UI.Button(scope, heading, column.Title, function()
@@ -271,8 +277,8 @@ return function(Controls, row, make)
                     descending = false
                 end
                 filter()
-            end, columnWidth, 44)
-            button.Position = UDim2.fromOffset((index - 1) * columnWidth, 0)
+            end, column.Width, 44)
+            button.Position = UDim2.fromOffset(column.X, 0)
             button.BackgroundTransparency = 1
             button.FontFace = UI.Medium
             button.TextSize = 14
@@ -291,8 +297,9 @@ return function(Controls, row, make)
             local labels = {}
             local background = UI.Frame(panel, 0, 90 + (index - 1) * 34, width, 33, C.Surface, 3)
             background.BackgroundTransparency = if index % 2 == 0 then 0.4 else 0.1
-            for col = 1, #columns do
-                local label = UI.Label(background, "", (col - 1) * columnWidth + 8, 0, columnWidth - 16, 33, 14)
+            for col, column in ipairs(columns) do
+                local padding = math.min(8, column.Width / 6)
+                local label = UI.Label(background, "", column.X + padding, 0, column.Width - padding * 2, 33, 14)
                 label.TextTruncate = Enum.TextTruncate.AtEnd
                 labels[col] = label
             end
@@ -306,7 +313,7 @@ return function(Controls, row, make)
                 slot.Root.Visible = record ~= nil
                 if record then
                     for col, column in ipairs(columns) do
-                        local value = record[column.Id]
+                        local value = record.Cells[column.Id]
                         slot.Labels[col].Text = if value == nil then "" else tostring(value)
                     end
                 end
@@ -317,21 +324,34 @@ return function(Controls, row, make)
                 return false, "Expected at most 5000 rows"
             end
             local nextRows = {}
+            local columnTypes = {}
             for index, record in ipairs(rows) do
                 if type(record) ~= "table" then
                     return false, "Invalid row"
                 end
-                local copy = { _order = index }
-                for _, column in ipairs(columns) do
+                local copy = {}
+                local pieces = {}
+                for columnIndex, column in ipairs(columns) do
                     local value = record[column.Id]
                     if value ~= nil and not scalar(value) then
                         return false, "Invalid cell"
                     end
                     copy[column.Id] = value
+                    pieces[columnIndex] = if value == nil then "" else tostring(value)
+                    if value ~= nil and columnTypes[columnIndex] ~= false then
+                        columnTypes[columnIndex] = type(value) == "number"
+                    end
                 end
-                table.insert(nextRows, copy)
+                table.insert(
+                    nextRows,
+                    { Cells = copy, Order = index, Search = string.lower(table.concat(pieces, " ")) }
+                )
             end
             source = nextRows
+            for index, column in ipairs(columns) do
+                column.Numeric = columnTypes[index] == true
+            end
+            alignColumns()
             filter()
             return true
         end
@@ -340,7 +360,9 @@ return function(Controls, row, make)
                 return false
             end
             search.Text = query
-            filter()
+            if appliedQuery ~= string.lower(query) then
+                filter()
+            end
             return true
         end
         function handle:GetVisibleCount()
@@ -354,7 +376,11 @@ return function(Controls, row, make)
             filter()
             return true
         end
-        scope:Connect(search:GetPropertyChangedSignal("Text"), filter)
+        scope:Connect(search:GetPropertyChangedSignal("Text"), function()
+            if appliedQuery ~= string.lower(search.Text) then
+                filter()
+            end
+        end)
         assert(handle:SetRows(options.Rows or {}))
         return own(section, row, fullWidth(options, panel, width), panel, scope, handle)
     end
@@ -470,6 +496,11 @@ return function(Controls, row, make)
     function Controls.CodeViewer(section, options)
         local settings = table.clone(options)
         settings.Persist = options.Persist == true
+        local language = options.Language or "text"
+        assert(language == "text" or language == "luau", "CodeViewer language must be text or luau")
+        assert(options.OnCopy == nil or type(options.OnCopy) == "function", "OnCopy must be a function")
+        local wrap = options.Wrap ~= false
+        local numbers = options.LineNumbers == true
         local handle = make(section, settings, "", function(value)
             return if type(value) == "string" and #value <= 20000 then value else nil
         end)
@@ -478,21 +509,108 @@ return function(Controls, row, make)
             BorderSizePixel = 0,
             BackgroundColor3 = C.Window,
             CanvasSize = UDim2.new(),
-            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            AutomaticCanvasSize = if wrap then Enum.AutomaticSize.Y else Enum.AutomaticSize.XY,
+            ScrollingDirection = if wrap then Enum.ScrollingDirection.Y else Enum.ScrollingDirection.XY,
             ScrollBarThickness = 3,
         })
         UI.Round(panel, 7)
-        local label = UI.Label(panel, "", 8, 4, 224, 20, 12, C.Text)
+        local label = UI.Label(panel, "", 8, 4, if wrap then 224 else 0, 20, 12, C.Text)
+        label.Name = "CodeText"
         label.Font = Enum.Font.Code
-        label.TextWrapped = true
+        label.TextWrapped = wrap
         label.TextYAlignment = Enum.TextYAlignment.Top
-        label.AutomaticSize = Enum.AutomaticSize.Y
+        label.AutomaticSize = if wrap then Enum.AutomaticSize.Y else Enum.AutomaticSize.XY
+        label.RichText = language == "luau" or numbers
         handle.Paint = function(value)
-            label.Text = value
+            label.Text = if label.RichText then CodeText.Render(value, language, numbers) else value
+            panel.CanvasPosition = Vector2.zero
+        end
+        function handle:Copy()
+            if self.Scope.closed or not options.OnCopy then
+                return false, "No copy handler is available"
+            end
+            local ok, result = pcall(options.OnCopy, self:GetValue())
+            if not ok or result == false then
+                return false, if ok then "The copy handler rejected the value" else tostring(result)
+            end
+            return true
         end
         row(section, fullWidth(options, panel, 240), { panel }, handle.Scope, handle)
         handle.Paint(handle:GetValue())
         return handle
+    end
+
+    function Controls.Console(section, options)
+        local capacity = options.Capacity or 100
+        assert(
+            type(capacity) == "number" and capacity % 1 == 0 and capacity >= 1 and capacity <= 200,
+            "Expected 1–200 log entries"
+        )
+        local settings = table.clone(options)
+        settings.Default = ""
+        settings.Persist = false
+        settings.Callback = nil
+        settings.Language = "text"
+        settings.LineNumbers = false
+        local handle = Controls.CodeViewer(section, settings)
+        local entries = {}
+        local levels = { Debug = true, Info = true, Warning = true, Error = true }
+        local query = ""
+        local levelFilter
+        local function paint()
+            local selected = {}
+            local size = 0
+            for index = 1, #entries do
+                local item = entries[index]
+                if (not levelFilter or item.Level == levelFilter) and item.Search:find(query, 1, true) then
+                    local line = "[" .. item.Level .. "] " .. item.Message
+                    size += #line + 1
+                    table.insert(selected, line)
+                end
+            end
+            local first = 1
+            while size > 20000 do
+                size -= #selected[first] + 1
+                first += 1
+            end
+            return handle:SetValue(table.concat(selected, "\n", first), true)
+        end
+        function handle:Append(level, message)
+            if self.Scope.closed or not levels[level] or type(message) ~= "string" or #message > 512 then
+                return false, "Expected a supported severity and a message of up to 512 bytes"
+            end
+            if #entries >= capacity then
+                table.remove(entries, 1)
+            end
+            table.insert(entries, { Level = level, Message = message, Search = string.lower(message) })
+            return paint()
+        end
+        function handle:SetFilter(text, level)
+            if self.Scope.closed or type(text) ~= "string" or (level ~= nil and not levels[level]) then
+                return false, "Expected a query and an optional severity"
+            end
+            query, levelFilter = string.lower(text), level
+            return paint()
+        end
+        function handle:Clear()
+            if self.Scope.closed then
+                return false, "Component is destroyed"
+            end
+            table.clear(entries)
+            return paint()
+        end
+        handle.Scope:Give(function()
+            table.clear(entries)
+        end)
+        return handle
+    end
+
+    function Controls.Viewport(section, options)
+        local scope = Scope.new()
+        local panel, handle = Viewport.Create(scope, options)
+        local props = table.clone(options)
+        props.FullWidth = true
+        return own(section, row, props, panel, scope, handle)
     end
 
     function Controls.ImageGallery(section, options)
@@ -557,9 +675,21 @@ return function(Controls, row, make)
             segments[index] = dot
         end
         local timer, phase = nil, 0
+        local ancestors = {}
+        local function shouldAnimate()
+            if handle.Scope.closed or not handle:GetValue() or section.Window.ReducedMotion then
+                return false
+            end
+            for _, ancestor in ipairs(ancestors) do
+                if not ancestor.Visible then
+                    return false
+                end
+            end
+            return true
+        end
         local function tick()
             timer = nil
-            if handle.Scope.closed or not handle:GetValue() then
+            if not shouldAnimate() then
                 return
             end
             phase = (phase + 1) % 8
@@ -574,23 +704,31 @@ return function(Controls, row, make)
                 timer = nil
             end
         end
-        handle.Paint = function(active)
-            stop()
-            panel.Visible = active
-            if active and not section.Window.ReducedMotion then
+        local function syncAnimation()
+            if not shouldAnimate() then
+                stop()
+            elseif not timer then
                 tick()
             end
         end
+        handle.Paint = function(active)
+            panel.Visible = active
+            syncAnimation()
+        end
         handle.Scope:Give(stop)
-        section.Window:BindMotion(handle.Scope, function()
-            handle.Paint(handle:GetValue())
-        end)
+        section.Window:BindMotion(handle.Scope, syncAnimation)
         section.Window.Theme:Bind(handle.Scope, function(accent)
             for _, dot in ipairs(segments) do
                 dot.BackgroundColor3 = accent
             end
         end)
         row(section, options, { panel }, handle.Scope, handle)
+        local ancestor = panel.Parent
+        while ancestor and ancestor:IsA("GuiObject") do
+            table.insert(ancestors, ancestor)
+            handle.Scope:Connect(ancestor:GetPropertyChangedSignal("Visible"), syncAnimation)
+            ancestor = ancestor.Parent
+        end
         handle.Paint(handle:GetValue())
         return handle
     end

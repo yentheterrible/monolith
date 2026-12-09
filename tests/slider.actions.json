@@ -1,0 +1,10 @@
+[
+  {
+    "t": 0.25,
+    "type": "drag",
+    "from": { "node": "SliderTrack", "anchor": { "x": 0.2, "y": 0.5 } },
+    "to": { "node": "SliderTrack", "anchor": { "x": 0.8, "y": 0.5 } },
+    "duration": 0.3,
+    "steps": 12
+  }
+]

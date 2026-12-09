@@ -192,12 +192,20 @@ local function copy(parent: Instance, options: Options, titleSize: number, width
     stack(words, true, 3)
     local title = text(words, "Title", options.Title, titleSize, theme.Text, face or regular)
     local detail: TextLabel? = nil
+    local detailColor = theme.Muted
+    local function setTextColors(primary: Color3?, secondary: Color3?)
+        title.TextColor3 = primary or theme.Text
+        detailColor = secondary or theme.Muted
+        if detail then
+            detail.TextColor3 = detailColor
+        end
+    end
     local function setDescription(description: string?)
         if description ~= nil then
             if detail then
                 detail.Text = description
             else
-                local created = text(words, "Description", description, theme.Detail, theme.Muted, regular)
+                local created = text(words, "Description", description, theme.Detail, detailColor, regular)
                 created.LayoutOrder = 1
                 detail = created
             end
@@ -243,6 +251,7 @@ local function copy(parent: Instance, options: Options, titleSize: number, width
         Title = title,
         SetDescription = setDescription,
         SetIcon = setIcon,
+        SetTextColors = setTextColors,
     }
 end
 
@@ -280,7 +289,7 @@ function Components.Section(parent: Instance, options: Options, material: Materi
     padding(header, theme.Padding, 0)
     stack(header, false, theme.Gap)
     local labelWidth = if options.Actions and #options.Actions > 0 then 0.62 else 1
-    copy(header, options, theme.Heading, labelWidth, medium)
+    local label = copy(header, options, theme.Heading, labelWidth, medium)
     local actions = controls(header, options.Actions, 1 - labelWidth, theme.Gap)
     local body = frame(section, "Body", theme.Surface, theme.Radius)
     Material.apply(body, "Group", material or Material.Default, if options.Theme then theme.Surface else nil)
@@ -288,7 +297,7 @@ function Components.Section(parent: Instance, options: Options, material: Materi
     groupSeparators(body)
     body.LayoutOrder = 1
     stack(body, true, 0)
-    return { Root = section, Body = body, Actions = actions }
+    return { Root = section, Body = body, Actions = actions, Label = label }
 end
 
 function Components.Row(parent: Instance, options: Options)
@@ -11893,11 +11902,14 @@ return function(Controls, row, make)
 
     local function picker(section, options, multiple)
         local records, lookup = parseOptions(options.Options)
+        local searchText = {}
         local first
         for _, item in ipairs(records) do
-            if not item.Disabled then
+            searchText[item.Id] = string.lower(
+                item.Title .. " " .. item.Id .. " " .. (item.Group or "") .. " " .. (item.Description or "")
+            )
+            if not first and not item.Disabled then
                 first = item.Id
-                break
             end
         end
         assert(multiple or first, "No selectable options")
@@ -12024,10 +12036,7 @@ return function(Controls, row, make)
                 local query = string.lower(search.Text)
                 table.clear(filtered)
                 for _, item in ipairs(records) do
-                    local haystack = string.lower(
-                        item.Title .. " " .. item.Id .. " " .. (item.Group or "") .. " " .. (item.Description or "")
-                    )
-                    if string.find(haystack, query, 1, true) then
+                    if string.find(searchText[item.Id], query, 1, true) then
                         table.insert(filtered, item)
                     end
                 end
@@ -12287,11 +12296,31 @@ return function(Controls, row, make)
         local plot = UI.Frame(nil, 0, 0, width, height + 22, C.Surface, 7)
         plot.Size = UDim2.new(1, 0, 0, height + 22)
         local drawing = UI.Frame(plot, 8, 5, width - 16, height)
+        drawing.Name = "ChartDrawing"
         drawing.Size = UDim2.new(1, -16, 0, height)
+        if options.Gridlines == true then
+            for index = 0, 4 do
+                local line = UI.Frame(drawing, 0, 4 + (height - 8) * index / 4, 0, 1, C.Rule)
+                line.Size = UDim2.new(1, 0, 0, 1)
+                line.BackgroundTransparency = 0.4
+            end
+        end
         local footer = UI.Label(plot, "", 8, height + 4, width - 16, 16, 11, C.Muted)
         footer.Size = UDim2.new(1, -16, 0, 16)
+        local units = if type(options.Unit) == "string" and options.Unit ~= "" then " " .. options.Unit else ""
+        footer.TextTruncate = Enum.TextTruncate.AtEnd
+        local segments, markers = {}, {}
+        local function primitive(pool, index, radius, accent)
+            local item = pool[index]
+            if not item then
+                item = UI.Frame(drawing, 0, 0, 0, 0, accent, radius)
+                pool[index] = item
+            end
+            item.BackgroundColor3 = accent
+            item.Visible = true
+            return item
+        end
         local function paint(value)
-            drawing:ClearAllChildren()
             local low, high = math.huge, -math.huge
             for _, number in ipairs(value) do
                 low, high = math.min(low, number), math.max(high, number)
@@ -12314,32 +12343,38 @@ return function(Controls, row, make)
                     local cell = w / #value
                     local base = y(0)
                     local top = y(number)
-                    UI.Frame(
-                        drawing,
-                        (i - 1) * cell + 1,
-                        math.min(base, top),
-                        math.max(1, cell - 2),
-                        math.max(1, math.abs(base - top)),
-                        accent,
-                        2
-                    )
+                    local bar = primitive(segments, i, 2, accent)
+                    bar.Position = UDim2.fromOffset((i - 1) * cell + 1, math.min(base, top))
+                    bar.Size = UDim2.fromOffset(math.max(1, cell - 2), math.max(1, math.abs(base - top)))
                 else
                     local point = Vector2.new(3 + (i - 1) / math.max(1, #value - 1) * (w - 6), y(number))
                     if previous then
                         local delta = point - previous
                         local middle = (point + previous) / 2
-                        local line = UI.Frame(drawing, middle.X, middle.Y, math.max(1, delta.Magnitude), 2, accent, 1)
+                        local line = primitive(segments, i - 1, 1, accent)
+                        line.Position = UDim2.fromOffset(middle.X, middle.Y)
+                        line.Size = UDim2.fromOffset(math.max(1, delta.Magnitude), 2)
                         line.AnchorPoint = Vector2.new(0.5, 0.5)
                         line.Rotation = math.deg(math.atan2(delta.Y, delta.X))
                     end
                     if #value <= 16 then
-                        local dot = UI.Frame(drawing, point.X, point.Y, 5, 5, accent, 3)
+                        local dot = primitive(markers, i, 3, accent)
+                        dot.Position = UDim2.fromOffset(point.X, point.Y)
+                        dot.Size = UDim2.fromOffset(5, 5)
                         dot.AnchorPoint = Vector2.new(0.5, 0.5)
                     end
                     previous = point
                 end
             end
-            footer.Text = string.format("%.4g – %.4g", low, high)
+            local used = if bars then #value else #value - 1
+            for index = used + 1, #segments do
+                segments[index].Visible = false
+            end
+            local markerCount = if not bars and #value <= 16 then #value else 0
+            for index = markerCount + 1, #markers do
+                markers[index].Visible = false
+            end
+            footer.Text = string.format("%.4g – %.4g%s", low, high, units)
         end
         handle.Paint = paint
         local props = table.clone(options)
@@ -12419,6 +12454,106 @@ end
 return Branding
 end
 
+factories["Runtime/CodeText"] = function()
+local CodeText = {}
+
+local luauKeywords = {}
+for word in
+    string.gmatch(
+        "and break continue do else elseif end export false for function if in local nil not or repeat return then true type until while",
+        "%S+"
+    )
+do
+    luauKeywords[word] = true
+end
+
+local function escape(text)
+    return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+end
+
+local function colored(text, color)
+    return '<font color="#' .. color .. '">' .. escape(text) .. "</font>"
+end
+
+local function longStringEnd(text, start)
+    local _, opening, equals = string.find(text, "^%[(=*)%[", start)
+    if opening then
+        local _, ending = string.find(text, "]" .. equals .. "]", opening + 1, true)
+        return ending or #text
+    end
+    return nil
+end
+
+local function quotedEnd(text, from, quote)
+    local index = from + 1
+    while index <= #text do
+        local char = text:sub(index, index)
+        if char == quote then
+            return index
+        elseif char == "\\" then
+            index += 1
+        elseif char == "\n" and quote ~= "`" then
+            return index - 1
+        end
+        index += 1
+    end
+    return #text
+end
+
+local function luau(text)
+    local parts = {}
+    local cursor, unstyled = 1, 1
+    while cursor <= #text do
+        local char = text:sub(cursor, cursor)
+        local untilIndex, color
+        if text:sub(cursor, cursor + 1) == "--" then
+            local newline = text:find("\n", cursor, true)
+            untilIndex = longStringEnd(text, cursor + 2) or (if newline then newline - 1 else #text)
+            color = "9AAA93"
+        elseif char == "'" or char == '"' or char == "`" then
+            untilIndex, color = quotedEnd(text, cursor, char), "A9D0A0"
+        elseif char == "[" then
+            untilIndex, color = longStringEnd(text, cursor), "A9D0A0"
+        elseif char:match("[%a_]") then
+            local _, ending = text:find("^[%w_]+", cursor)
+            untilIndex = ending
+            if luauKeywords[text:sub(cursor, ending)] then
+                color = "C6ACF1"
+            end
+        elseif char:match("%d") then
+            local _, ending = text:find("^[%w_%.]+", cursor)
+            untilIndex, color = ending, "F0BC93"
+        end
+        if color and untilIndex then
+            table.insert(parts, escape(text:sub(unstyled, cursor - 1)))
+            table.insert(parts, colored(text:sub(cursor, untilIndex), color))
+            unstyled = untilIndex + 1
+        end
+        cursor = (untilIndex or cursor) + 1
+    end
+    table.insert(parts, escape(text:sub(unstyled)))
+    return table.concat(parts)
+end
+
+function CodeText.Render(value, language, numbers)
+    local text = if language == "luau" then luau(value) else escape(value)
+    if not numbers then
+        return text
+    end
+    local _, breaks = value:gsub("\n", "")
+    local width = #tostring(breaks + 1)
+    local format = "%" .. width .. "d  "
+    local index = 1
+    return colored(string.format(format, index), "9CA2AD")
+        .. text:gsub("\n", function()
+            index += 1
+            return "\n" .. colored(string.format(format, index), "9CA2AD")
+        end)
+end
+
+return CodeText
+end
+
 factories["Runtime/ColorEditor"] = function()
 local UI = requireModule("Runtime/UI")
 local Editor = {}
@@ -12451,17 +12586,23 @@ function Editor.Equal(a, b)
 end
 
 local function checker(root, width, height, cell)
-    for y = 0, math.ceil(height / cell) - 1 do
-        for x = 0, math.ceil(width / cell) - 1 do
-            local shade = if (x + y) % 2 == 0 then 0.68 else 0.36
-            UI.Frame(
-                root,
-                x * cell,
-                y * cell,
-                math.min(cell, width - x * cell),
-                math.min(cell, height - y * cell),
-                Color3.new(shade, shade, shade)
-            )
+    local colors = { Color3.new(0.68, 0.68, 0.68), Color3.new(0.36, 0.36, 0.36) }
+    local stripWidth = cell * 8
+    for y = 0, height - 1, cell do
+        for x = 0, width - 1, stripWidth do
+            local span = math.min(stripWidth, width - x)
+            local strip = UI.Frame(root, x, y, span, math.min(cell, height - y), white)
+            strip.Name = "CheckerStrip"
+            local phase = (y / cell) % 2
+            local stops = { ColorSequenceKeypoint.new(0, colors[phase + 1]) }
+            -- Limit each strip to eight cells to fit the native ColorSequence keypoint budget.
+            for offset = cell, span - 1, cell do
+                table.insert(stops, ColorSequenceKeypoint.new((offset - 0.01) / span, colors[phase + 1]))
+                phase = 1 - phase
+                table.insert(stops, ColorSequenceKeypoint.new(offset / span, colors[phase + 1]))
+            end
+            table.insert(stops, ColorSequenceKeypoint.new(1, colors[phase + 1]))
+            UI.Gradient(strip, ColorSequence.new(stops))
         end
     end
 end
@@ -12741,8 +12882,131 @@ end
 return Editor
 end
 
+factories["Runtime/ContextMenu"] = function()
+local Gui = game:GetService("GuiService")
+local Input = game:GetService("UserInputService")
+local UI = requireModule("Runtime/UI")
+
+local ContextMenu = {}
+
+function ContextMenu.Open(window, anchor, options)
+    if window.Scope.closed or window.Destroying or not window.Root.Visible then
+        return nil, "Expected a visible window"
+    end
+    if typeof(anchor) ~= "Instance" or not anchor:IsA("GuiObject") or not anchor:IsDescendantOf(window.Root) then
+        return nil, "Expected a GUI anchor inside the window"
+    end
+    local supplied = type(options) == "table" and options.Actions
+    if type(supplied) ~= "table" or #supplied == 0 or #supplied > 12 then
+        return nil, "Expected 1–12 context actions"
+    end
+    local actions = {}
+    for index = 1, #supplied do
+        local action = supplied[index]
+        if
+            type(action) ~= "table"
+            or type(action.Title) ~= "string"
+            or action.Title == ""
+            or type(action.Callback) ~= "function"
+            or (action.Disabled ~= nil and type(action.Disabled) ~= "boolean")
+        then
+            return nil, "Invalid context action at index " .. index
+        end
+        actions[index] = table.clone(action)
+    end
+
+    local previouslySelected = Gui.SelectedObject
+    local panel, scope
+    local function close()
+        if scope.closed then
+            return
+        end
+        local selection = Gui.SelectedObject
+        local restore = selection and selection:IsDescendantOf(panel)
+        window:UntrackPopup(close)
+        scope:Destroy()
+        if restore and previouslySelected and previouslySelected.Parent and window:IsFocused() then
+            Gui.SelectedObject = previouslySelected
+        end
+    end
+    local height = if window.Compact or Input.TouchEnabled then 44 else 36
+    panel, scope = UI.Popup(window.Overlay, anchor, 224, #actions * height + 12, close, window.Material)
+    panel.Name = "MonolithContextMenu"
+    if not window:TrackPopup(close) then
+        close()
+        return nil, "Context menu could not open"
+    end
+    scope:Connect(anchor.Destroying, close)
+    scope:Connect(anchor.AncestryChanged, function()
+        if not anchor:IsDescendantOf(window.Root) then
+            close()
+        end
+    end)
+    local enabled = {}
+    local handlers = {}
+    for index, action in ipairs(actions) do
+        local function activate()
+            if scope.closed or action.Disabled then
+                return
+            end
+            close()
+            local ok, reason = pcall(action.Callback)
+            if not ok then
+                warn("[Monolith] Context action: " .. tostring(reason))
+            end
+        end
+        local button = UI.Button(scope, panel, action.Title, activate, 212, height - 2)
+        button.Position = UDim2.fromOffset(6, 6 + (index - 1) * height)
+        button.TextXAlignment = Enum.TextXAlignment.Left
+        button.TextTruncate = Enum.TextTruncate.AtEnd
+        UI.New("UIPadding", button, { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) })
+        button.Interactable = not action.Disabled
+        button.Selectable = not action.Disabled
+        if action.Disabled then
+            button.TextTransparency = 0.45
+        else
+            table.insert(enabled, button)
+            handlers[button] = activate
+        end
+    end
+    if #enabled > 0 then
+        local cursor
+        local function focus(index)
+            cursor = index
+            Gui.SelectedObject = enabled[index]
+        end
+        if previouslySelected == anchor then
+            focus(1)
+        end
+        scope:Connect(Input.InputBegan, function(input)
+            if input.UserInputType ~= Enum.UserInputType.Keyboard or Input:GetFocusedTextBox() then
+                return
+            end
+            local key = input.KeyCode
+            if key == Enum.KeyCode.Up or key == Enum.KeyCode.Down then
+                local direction = if key == Enum.KeyCode.Up then -1 else 1
+                focus(
+                    if cursor then (cursor - 1 + direction) % #enabled + 1 else (if direction > 0 then 1 else #enabled)
+                )
+            elseif cursor and (key == Enum.KeyCode.Return or key == Enum.KeyCode.KeypadEnter) then
+                handlers[enabled[cursor]]()
+            end
+        end)
+    end
+    return {
+        Close = close,
+        IsOpen = function()
+            return not scope.closed
+        end,
+    }
+end
+
+return ContextMenu
+end
+
 factories["Runtime/Controls"] = function()
 local Gui = game:GetService("GuiService")
+local Input = game:GetService("UserInputService")
 local Components = requireModule("Components")
 local Editor = requireModule("Runtime/ColorEditor")
 local registerStandard = requireModule("Runtime/StandardControls")
@@ -12772,6 +13036,12 @@ local function row(section, options, widgets, scope, handle)
         end
         error(composition, 0)
     end
+    local theme = section.Window.Theme
+    local function paintText(colors)
+        composition.Label.SetTextColors(colors.Text, colors.Muted)
+    end
+    theme:BindColors(scope, { Text = true, Muted = true }, paintText)
+    paintText(theme.Colors)
     if handle then
         handle.Root = composition.Root
         local original = {}
@@ -13001,6 +13271,7 @@ function Controls.Slider(section, options)
     local control = UI.Frame(nil, 0, 0, 198, 28)
     control.Name = "Slider"
     local target = UI.Frame(control, 0, 0, 147, 28)
+    target.Name = "SliderTrack"
     local track = UI.Frame(target, 0, 12, 147, 4, C.Rule, 2)
     local fill = UI.Frame(track, 0, 0, 0, 4, section.Window.Theme.Colors.Accent:Lerp(C.Rule, 0.2), 2)
     section.Window.Theme:Bind(handle.Scope, function(accent)
@@ -13044,79 +13315,173 @@ function Controls.Slider(section, options)
     return handle
 end
 
-function Controls.Dropdown(section, options)
-    local choices = table.clone(options.Options)
-    assert(#choices > 0, "Dropdown requires at least one option")
-    for _, item in ipairs(choices) do
-        assert(type(item) == "string" and item ~= "", "Invalid dropdown option")
+local function dropdownChoices(options)
+    if type(options) ~= "table" or #options == 0 then
+        return nil, "Dropdown requires at least one option"
     end
-    local handle = make(section, options, choices[1], function(value)
-        if table.find(choices, value) then
-            return value
+    local choices, indices = {}, {}
+    for index = 1, #options do
+        local choice = options[index]
+        if type(choice) ~= "string" or choice == "" then
+            return nil, "Invalid dropdown option"
         end
-        return nil
+        choices[index] = choice
+        indices[choice] = indices[choice] or index
+    end
+    return choices, indices
+end
+
+function Controls.Dropdown(section, options)
+    local choices, indices = dropdownChoices(options.Options)
+    assert(choices, indices)
+    local handle = make(section, options, choices[1], function(value)
+        return if indices[value] then value else nil
     end)
+    local window = section.Window
     local control, edge, chevron, close
     local focused = false
-    local icons = section.Window.Icons
+    local icons = window.Icons
+    local focusColor = window.Theme.Colors.Focus or C.Focus
+    local repaintPopup
     local function open()
-        if handle.Scope.closed or handle.Disabled or not handle.Root.Visible then
-            return
+        if
+            handle.Scope.closed
+            or handle.Disabled
+            or not handle.Root.Visible
+            or not window.PageVisible(section, true)
+        then
+            return false
         end
         if close then
             close()
-            return
+            return false
         end
-        local panel, scope = UI.Popup(section.Window.Overlay, control, 170, math.min(#choices, 6) * 34 + 12, function()
-            close()
-        end, section.Window.Material)
-        edge.Color = C.Focus
-        edge.Transparency = 0.32
-        chevron.Rotation = 180
-        close = function()
+        local rowHeight = if window.Compact or Input.TouchEnabled then 44 else 34
+        local visibleRows = math.min(#choices, 6)
+        local panel, scope = UI.Popup(window.Overlay, control, 170, visibleRows * rowHeight + 12, function()
+            if close then
+                close()
+            end
+        end, window.Material)
+        local function dismiss()
             if scope.closed then
                 return
             end
-            section.Window:UntrackPopup(close)
-            scope:Destroy()
+            local selected = Gui.SelectedObject
+            local restoreFocus = selected and selected:IsDescendantOf(panel)
+            window:UntrackPopup(dismiss)
             close = nil
-            edge.Color = if focused then C.Focus else C.Rule
+            repaintPopup = nil
+            scope:Destroy()
+            if restoreFocus and window.PageVisible(section) and handle.Root.Visible and not handle.Disabled then
+                Gui.SelectedObject = control
+            end
+            edge.Color = if focused then focusColor else C.Rule
             edge.Transparency = if focused then 0.32 else 0.15
             chevron.Rotation = 0
         end
-        section.Window:TrackPopup(close)
+        close = dismiss
+        if not window:TrackPopup(dismiss) then
+            dismiss()
+            return false
+        end
+        edge.Color = focusColor
+        edge.Transparency = 0.32
+        chevron.Rotation = 180
+
         local scroll = UI.New("ScrollingFrame", panel, {
+            Name = "DropdownOptions",
             Position = UDim2.fromOffset(5, 5),
-            Size = UDim2.new(1, -10, 1, -10),
+            Size = UDim2.new(1, -10, 0, visibleRows * rowHeight),
             BorderSizePixel = 0,
             BackgroundTransparency = 1,
-            CanvasSize = UDim2.fromOffset(0, #choices * 34),
-            ScrollBarThickness = 1,
+            CanvasSize = UDim2.fromOffset(0, #choices * rowHeight),
+            ScrollBarThickness = 2,
+            ScrollingDirection = Enum.ScrollingDirection.Y,
         })
-        for index, choice in ipairs(choices) do
-            local entry = UI.Button(scope, scroll, choice, function()
-                close()
-                handle:SetValue(choice)
-            end, 158, 34)
-            entry.Position = UDim2.fromOffset(0, (index - 1) * 34)
-            entry.TextTransparency = 1
-            local selected = choice == handle:GetValue()
-            local restingAlpha = if selected then 0.45 else 1
-            entry.BackgroundTransparency = restingAlpha
-            local label = UI.Label(entry, choice, 10, 0, 115, 34, 16)
+        local entries = {}
+        local activeIndex = indices[handle:GetValue()]
+        for slot = 1, math.min(#choices, visibleRows + 1) do
+            local entry = { Index = 0, Hovered = false }
+            local button = UI.Button(scope, scroll, "", function()
+                local choice = choices[entry.Index]
+                if choice then
+                    dismiss()
+                    handle:SetValue(choice)
+                end
+            end, 158, rowHeight)
+            button.TextTransparency = 1
+            button.Selectable = false
+            local label = UI.Label(button, "", 10, 0, 115, rowHeight, 16)
             label.TextTruncate = Enum.TextTruncate.AtEnd
-            if selected then
-                label.FontFace = UI.Medium
-                local mark = UI.Frame(entry, 132, 0, 20, 34)
-                icons:CreateInterface(mark, "lucide:check", C.Text)
+            local mark = UI.Frame(button, 132, 0, 20, rowHeight)
+            icons:CreateInterface(mark, "lucide:check", C.Text)
+            local function paint()
+                button.BackgroundTransparency = if entry.Hovered or entry.Index == activeIndex
+                    then 0
+                    elseif mark.Visible then 0.45
+                    else 1
             end
-            scope:Connect(entry.MouseEnter, function()
-                entry.BackgroundTransparency = 0
+            scope:Connect(button.MouseEnter, function()
+                entry.Hovered = true
+                paint()
             end)
-            scope:Connect(entry.MouseLeave, function()
-                entry.BackgroundTransparency = restingAlpha
+            scope:Connect(button.MouseLeave, function()
+                entry.Hovered = false
+                paint()
             end)
+            entry.Button, entry.Label, entry.Mark, entry.Paint = button, label, mark, paint
+            entries[slot] = entry
         end
+        local function repaint()
+            local first = math.floor(scroll.CanvasPosition.Y / rowHeight) + 1
+            local selected = handle:GetValue()
+            for slot, entry in ipairs(entries) do
+                local index = first + slot - 1
+                local choice = choices[index]
+                if entry.Index ~= index then
+                    entry.Index, entry.Hovered = index, false
+                end
+                entry.Button.Visible = choice ~= nil
+                if choice then
+                    entry.Button.Position = UDim2.fromOffset(0, (index - 1) * rowHeight)
+                    entry.Button.Text = choice
+                    entry.Label.Text = choice
+                    entry.Label.FontFace = if choice == selected then UI.Medium else UI.Font
+                    entry.Mark.Visible = choice == selected
+                    entry.Paint()
+                end
+            end
+        end
+        local function reveal(index)
+            local top = (index - 1) * rowHeight
+            local offset = scroll.CanvasPosition.Y
+            local bottom = offset + visibleRows * rowHeight
+            if top < offset then
+                scroll.CanvasPosition = Vector2.new(0, top)
+            elseif top + rowHeight > bottom then
+                scroll.CanvasPosition = Vector2.new(0, top + rowHeight - visibleRows * rowHeight)
+            end
+            repaint()
+        end
+        repaintPopup = repaint
+        scope:Connect(scroll:GetPropertyChangedSignal("CanvasPosition"), repaint)
+        scope:Connect(Input.InputBegan, function(input)
+            if input.UserInputType ~= Enum.UserInputType.Keyboard or Input:GetFocusedTextBox() then
+                return
+            end
+            local key = input.KeyCode
+            if key == Enum.KeyCode.Up or key == Enum.KeyCode.Down then
+                activeIndex = math.clamp(activeIndex + (if key == Enum.KeyCode.Up then -1 else 1), 1, #choices)
+                reveal(activeIndex)
+            elseif key == Enum.KeyCode.Return or key == Enum.KeyCode.KeypadEnter then
+                local choice = choices[activeIndex]
+                dismiss()
+                handle:SetValue(choice)
+            end
+        end)
+        reveal(activeIndex)
+        return true
     end
     control = UI.Button(handle.Scope, nil, "", open, 170, 32)
     control.BackgroundTransparency = 0.4
@@ -13135,8 +13500,14 @@ function Controls.Dropdown(section, options)
     valueLabel.TextTransparency = if options.Disabled then 0.45 else 0
     handle.Scope:Connect(control.SelectionGained, function()
         focused = true
-        edge.Color = C.Focus
+        edge.Color = focusColor
         edge.Transparency = 0.32
+    end)
+    window.Theme:BindColors(handle.Scope, { Focus = true }, function(colors)
+        focusColor = colors.Focus or C.Focus
+        if focused or close then
+            edge.Color = focusColor
+        end
     end)
     handle.Scope:Connect(control.SelectionLost, function()
         focused = false
@@ -13148,11 +13519,34 @@ function Controls.Dropdown(section, options)
     handle.Paint = function(value)
         control.Text = value
         valueLabel.Text = value
+        if repaintPopup then
+            repaintPopup()
+        end
     end
+    handle.Open = open
     handle.Close = function()
         if close then
             close()
         end
+    end
+    function handle:SetOptions(replacement, silent)
+        if self.Scope.closed then
+            return false, "Component is destroyed"
+        end
+        local nextChoices, nextIndices = dropdownChoices(replacement)
+        if not nextChoices then
+            return false, nextIndices
+        end
+        self:Close()
+        local previousChoices, previousIndices, previousDefault = choices, indices, self.Default
+        choices, indices = nextChoices, nextIndices
+        self.Default = if indices[self.Default] then self.Default else choices[1]
+        local current = self:GetValue()
+        local ok, reason = self:SetValue(if indices[current] then current else self.Default, silent)
+        if not ok then
+            choices, indices, self.Default = previousChoices, previousIndices, previousDefault
+        end
+        return ok, reason
     end
     handle.Paint(handle:GetValue())
     handle.Scope:Give(function()
@@ -13163,7 +13557,7 @@ function Controls.Dropdown(section, options)
     return handle
 end
 
-function Controls.Input(section, options)
+local function textInput(section, options, search)
     local handle = make(section, options, "", function(value)
         if type(value) == "string" and #value <= (options.MaxLength or 256) then
             return value
@@ -13175,11 +13569,11 @@ function Controls.Input(section, options)
         handle:GetValue(),
         0,
         0,
-        options.Width or 146,
-        if options.Multiline then (options.Height or 78) else nil
+        options.Width or (if search then 188 else 146),
+        if search then 36 elseif options.Multiline then (options.Height or 78) else nil
     )
-    control.MultiLine = options.Multiline == true
-    if options.Multiline then
+    control.MultiLine = not search and options.Multiline == true
+    if control.MultiLine then
         control.TextWrapped = true
         control.TextXAlignment = Enum.TextXAlignment.Left
         control.TextYAlignment = Enum.TextYAlignment.Top
@@ -13190,11 +13584,40 @@ function Controls.Input(section, options)
             PaddingBottom = UDim.new(0, 6),
         })
     end
-    control.PlaceholderText = options.Placeholder or ""
-    handle.Paint = function(value)
-        control.Text = value
+    control.PlaceholderText = options.Placeholder or (if search then "Search" else "")
+    local theme = section.Window.Theme
+    local placeholder = control.PlaceholderColor3
+    local function paintInput(colors)
+        control.TextColor3 = colors.Text or C.Text
+        control.BackgroundColor3 = colors.Input or C.Control
+        control.PlaceholderColor3 = colors.Placeholder or placeholder
     end
-    handle.Scope:Connect(control.FocusLost, function()
+    theme:BindColors(handle.Scope, { Text = true, Input = true, Placeholder = true }, paintInput)
+    paintInput(theme.Colors)
+    local widget = control
+    if search then
+        widget = UI.Frame(nil, 0, 0, control.Size.X.Offset, control.Size.Y.Offset)
+        control.Parent = widget
+        control.Size = UDim2.fromScale(1, 1)
+        control.TextSize = 14
+        control.TextXAlignment = Enum.TextXAlignment.Left
+        local iconSlot = UI.Frame(widget, 8, 0, 16, widget.Size.Y.Offset)
+        iconSlot.ZIndex = control.ZIndex + 1
+        section.Window.Icons:CreateInterface(iconSlot, "lucide:search", C.Muted)
+        local padding = UI.New("UIPadding", control)
+        padding.PaddingLeft = UDim.new(0, 30)
+        padding.PaddingRight = UDim.new(0, 9)
+        function handle:Clear()
+            return self:SetValue("")
+        end
+    end
+    handle.Paint = function(value)
+        if control.Text ~= value then
+            control.Text = value
+        end
+    end
+    local event = if search then control:GetPropertyChangedSignal("Text") else control.FocusLost
+    handle.Scope:Connect(event, function()
         if handle.Disabled then
             handle.Paint(handle:GetValue())
             return
@@ -13203,8 +13626,16 @@ function Controls.Input(section, options)
             handle.Paint(handle:GetValue())
         end
     end)
-    handle.Root = row(section, options, { control }, handle.Scope, handle)
+    handle.Root = row(section, options, { widget }, handle.Scope, handle)
     return handle
+end
+
+function Controls.Input(section, options)
+    return textInput(section, options, false)
+end
+
+function Controls.SearchField(section, options)
+    return textInput(section, options, true)
 end
 
 function Controls.Keybind(section, options)
@@ -13371,6 +13802,8 @@ end
 factories["Runtime/DataControls"] = function()
 local UI = requireModule("Runtime/UI")
 local Scope = requireModule("Runtime/Scope")
+local CodeText = requireModule("Runtime/CodeText")
+local Viewport = requireModule("Runtime/Viewport")
 local C = UI.Color
 
 local function scalar(value)
@@ -13553,6 +13986,7 @@ return function(Controls, row, make)
             "Expected one to four columns"
         )
         local columns, ids = {}, {}
+        local totalWeight = 0
         for _, column in ipairs(options.Columns) do
             assert(
                 type(column) == "table"
@@ -13563,11 +13997,19 @@ return function(Controls, row, make)
                 "Invalid column"
             )
             ids[column.Id] = true
-            table.insert(columns, table.clone(column))
+            local weight = column.Weight or 1
+            assert(type(weight) == "number" and weight >= 0.5 and weight <= 4, "Expected column weight from 0.5 to 4")
+            totalWeight += weight
+            table.insert(columns, { Id = column.Id, Title = column.Title, Weight = weight })
         end
+        local count = options.VisibleRows or 5
+        assert(
+            type(count) == "number" and count % 1 == 0 and count >= 1 and count <= 12,
+            "Expected 1–12 visible rows"
+        )
         local scope = Scope.new()
         local handle = {}
-        local width, count = 250, 5
+        local width = 250
         local panel = UI.Frame(nil, 0, 0, width, 210)
         local search = UI.Entry(panel, "", 0, 0, width, 36)
         search.PlaceholderText = "Filter rows..."
@@ -13576,31 +14018,33 @@ return function(Controls, row, make)
         UI.New("UIPadding", search, { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) })
         local heading = UI.Frame(panel, 0, 42, width, 44, C.Control, 6)
         local source, filtered = {}, {}
-        local columnWidth = width / #columns
+        local position = 0
+        for _, column in ipairs(columns) do
+            column.X = position
+            column.Width = width * column.Weight / totalWeight
+            position += column.Width
+        end
         local sortKey, descending
         local headers, cells = {}, {}
         local refresh
+        local appliedQuery
+        local kinds = { ["nil"] = 1, boolean = 2, number = 3, string = 4 }
         local function filter()
             table.clear(filtered)
             local query = string.lower(search.Text)
+            appliedQuery = query
             for _, record in ipairs(source) do
-                local pieces = {}
-                for _, column in ipairs(columns) do
-                    local value = record[column.Id]
-                    table.insert(pieces, if value == nil then "" else tostring(value))
-                end
-                if string.find(string.lower(table.concat(pieces, " ")), query, 1, true) then
+                if string.find(record.Search, query, 1, true) then
                     table.insert(filtered, record)
                 end
             end
             if sortKey then
                 table.sort(filtered, function(a, b)
-                    local x, y = a[sortKey], b[sortKey]
+                    local x, y = a.Cells[sortKey], b.Cells[sortKey]
                     if x == y then
-                        return a._order < b._order
+                        return a.Order < b.Order
                     end
                     local less
-                    local kinds = { ["nil"] = 1, boolean = 2, number = 3, string = 4 }
                     if type(x) ~= type(y) then
                         less = kinds[type(x)] < kinds[type(y)]
                     elseif type(x) == "number" then
@@ -13614,24 +14058,17 @@ return function(Controls, row, make)
             for index, column in ipairs(columns) do
                 headers[index].Text = column.Title
                     .. (if sortKey == column.Id then (if descending then " ↓" else " ↑") else "")
-                local numeric = false
-                for _, record in ipairs(source) do
-                    local value = record[column.Id]
-                    if value ~= nil then
-                        if type(value) ~= "number" then
-                            numeric = false
-                            break
-                        end
-                        numeric = true
-                    end
-                end
-                local alignment = if numeric then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
+            end
+            refresh(true)
+        end
+        local function alignColumns()
+            for index, column in ipairs(columns) do
+                local alignment = if column.Numeric then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
                 headers[index].TextXAlignment = alignment
                 for _, slot in ipairs(cells) do
                     slot.Labels[index].TextXAlignment = alignment
                 end
             end
-            refresh(true)
         end
         for index, column in ipairs(columns) do
             local button = UI.Button(scope, heading, column.Title, function()
@@ -13642,8 +14079,8 @@ return function(Controls, row, make)
                     descending = false
                 end
                 filter()
-            end, columnWidth, 44)
-            button.Position = UDim2.fromOffset((index - 1) * columnWidth, 0)
+            end, column.Width, 44)
+            button.Position = UDim2.fromOffset(column.X, 0)
             button.BackgroundTransparency = 1
             button.FontFace = UI.Medium
             button.TextSize = 14
@@ -13662,8 +14099,9 @@ return function(Controls, row, make)
             local labels = {}
             local background = UI.Frame(panel, 0, 90 + (index - 1) * 34, width, 33, C.Surface, 3)
             background.BackgroundTransparency = if index % 2 == 0 then 0.4 else 0.1
-            for col = 1, #columns do
-                local label = UI.Label(background, "", (col - 1) * columnWidth + 8, 0, columnWidth - 16, 33, 14)
+            for col, column in ipairs(columns) do
+                local padding = math.min(8, column.Width / 6)
+                local label = UI.Label(background, "", column.X + padding, 0, column.Width - padding * 2, 33, 14)
                 label.TextTruncate = Enum.TextTruncate.AtEnd
                 labels[col] = label
             end
@@ -13677,7 +14115,7 @@ return function(Controls, row, make)
                 slot.Root.Visible = record ~= nil
                 if record then
                     for col, column in ipairs(columns) do
-                        local value = record[column.Id]
+                        local value = record.Cells[column.Id]
                         slot.Labels[col].Text = if value == nil then "" else tostring(value)
                     end
                 end
@@ -13688,21 +14126,34 @@ return function(Controls, row, make)
                 return false, "Expected at most 5000 rows"
             end
             local nextRows = {}
+            local columnTypes = {}
             for index, record in ipairs(rows) do
                 if type(record) ~= "table" then
                     return false, "Invalid row"
                 end
-                local copy = { _order = index }
-                for _, column in ipairs(columns) do
+                local copy = {}
+                local pieces = {}
+                for columnIndex, column in ipairs(columns) do
                     local value = record[column.Id]
                     if value ~= nil and not scalar(value) then
                         return false, "Invalid cell"
                     end
                     copy[column.Id] = value
+                    pieces[columnIndex] = if value == nil then "" else tostring(value)
+                    if value ~= nil and columnTypes[columnIndex] ~= false then
+                        columnTypes[columnIndex] = type(value) == "number"
+                    end
                 end
-                table.insert(nextRows, copy)
+                table.insert(
+                    nextRows,
+                    { Cells = copy, Order = index, Search = string.lower(table.concat(pieces, " ")) }
+                )
             end
             source = nextRows
+            for index, column in ipairs(columns) do
+                column.Numeric = columnTypes[index] == true
+            end
+            alignColumns()
             filter()
             return true
         end
@@ -13711,7 +14162,9 @@ return function(Controls, row, make)
                 return false
             end
             search.Text = query
-            filter()
+            if appliedQuery ~= string.lower(query) then
+                filter()
+            end
             return true
         end
         function handle:GetVisibleCount()
@@ -13725,7 +14178,11 @@ return function(Controls, row, make)
             filter()
             return true
         end
-        scope:Connect(search:GetPropertyChangedSignal("Text"), filter)
+        scope:Connect(search:GetPropertyChangedSignal("Text"), function()
+            if appliedQuery ~= string.lower(search.Text) then
+                filter()
+            end
+        end)
         assert(handle:SetRows(options.Rows or {}))
         return own(section, row, fullWidth(options, panel, width), panel, scope, handle)
     end
@@ -13841,6 +14298,11 @@ return function(Controls, row, make)
     function Controls.CodeViewer(section, options)
         local settings = table.clone(options)
         settings.Persist = options.Persist == true
+        local language = options.Language or "text"
+        assert(language == "text" or language == "luau", "CodeViewer language must be text or luau")
+        assert(options.OnCopy == nil or type(options.OnCopy) == "function", "OnCopy must be a function")
+        local wrap = options.Wrap ~= false
+        local numbers = options.LineNumbers == true
         local handle = make(section, settings, "", function(value)
             return if type(value) == "string" and #value <= 20000 then value else nil
         end)
@@ -13849,21 +14311,108 @@ return function(Controls, row, make)
             BorderSizePixel = 0,
             BackgroundColor3 = C.Window,
             CanvasSize = UDim2.new(),
-            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            AutomaticCanvasSize = if wrap then Enum.AutomaticSize.Y else Enum.AutomaticSize.XY,
+            ScrollingDirection = if wrap then Enum.ScrollingDirection.Y else Enum.ScrollingDirection.XY,
             ScrollBarThickness = 3,
         })
         UI.Round(panel, 7)
-        local label = UI.Label(panel, "", 8, 4, 224, 20, 12, C.Text)
+        local label = UI.Label(panel, "", 8, 4, if wrap then 224 else 0, 20, 12, C.Text)
+        label.Name = "CodeText"
         label.Font = Enum.Font.Code
-        label.TextWrapped = true
+        label.TextWrapped = wrap
         label.TextYAlignment = Enum.TextYAlignment.Top
-        label.AutomaticSize = Enum.AutomaticSize.Y
+        label.AutomaticSize = if wrap then Enum.AutomaticSize.Y else Enum.AutomaticSize.XY
+        label.RichText = language == "luau" or numbers
         handle.Paint = function(value)
-            label.Text = value
+            label.Text = if label.RichText then CodeText.Render(value, language, numbers) else value
+            panel.CanvasPosition = Vector2.zero
+        end
+        function handle:Copy()
+            if self.Scope.closed or not options.OnCopy then
+                return false, "No copy handler is available"
+            end
+            local ok, result = pcall(options.OnCopy, self:GetValue())
+            if not ok or result == false then
+                return false, if ok then "The copy handler rejected the value" else tostring(result)
+            end
+            return true
         end
         row(section, fullWidth(options, panel, 240), { panel }, handle.Scope, handle)
         handle.Paint(handle:GetValue())
         return handle
+    end
+
+    function Controls.Console(section, options)
+        local capacity = options.Capacity or 100
+        assert(
+            type(capacity) == "number" and capacity % 1 == 0 and capacity >= 1 and capacity <= 200,
+            "Expected 1–200 log entries"
+        )
+        local settings = table.clone(options)
+        settings.Default = ""
+        settings.Persist = false
+        settings.Callback = nil
+        settings.Language = "text"
+        settings.LineNumbers = false
+        local handle = Controls.CodeViewer(section, settings)
+        local entries = {}
+        local levels = { Debug = true, Info = true, Warning = true, Error = true }
+        local query = ""
+        local levelFilter
+        local function paint()
+            local selected = {}
+            local size = 0
+            for index = 1, #entries do
+                local item = entries[index]
+                if (not levelFilter or item.Level == levelFilter) and item.Search:find(query, 1, true) then
+                    local line = "[" .. item.Level .. "] " .. item.Message
+                    size += #line + 1
+                    table.insert(selected, line)
+                end
+            end
+            local first = 1
+            while size > 20000 do
+                size -= #selected[first] + 1
+                first += 1
+            end
+            return handle:SetValue(table.concat(selected, "\n", first), true)
+        end
+        function handle:Append(level, message)
+            if self.Scope.closed or not levels[level] or type(message) ~= "string" or #message > 512 then
+                return false, "Expected a supported severity and a message of up to 512 bytes"
+            end
+            if #entries >= capacity then
+                table.remove(entries, 1)
+            end
+            table.insert(entries, { Level = level, Message = message, Search = string.lower(message) })
+            return paint()
+        end
+        function handle:SetFilter(text, level)
+            if self.Scope.closed or type(text) ~= "string" or (level ~= nil and not levels[level]) then
+                return false, "Expected a query and an optional severity"
+            end
+            query, levelFilter = string.lower(text), level
+            return paint()
+        end
+        function handle:Clear()
+            if self.Scope.closed then
+                return false, "Component is destroyed"
+            end
+            table.clear(entries)
+            return paint()
+        end
+        handle.Scope:Give(function()
+            table.clear(entries)
+        end)
+        return handle
+    end
+
+    function Controls.Viewport(section, options)
+        local scope = Scope.new()
+        local panel, handle = Viewport.Create(scope, options)
+        local props = table.clone(options)
+        props.FullWidth = true
+        return own(section, row, props, panel, scope, handle)
     end
 
     function Controls.ImageGallery(section, options)
@@ -13928,9 +14477,21 @@ return function(Controls, row, make)
             segments[index] = dot
         end
         local timer, phase = nil, 0
+        local ancestors = {}
+        local function shouldAnimate()
+            if handle.Scope.closed or not handle:GetValue() or section.Window.ReducedMotion then
+                return false
+            end
+            for _, ancestor in ipairs(ancestors) do
+                if not ancestor.Visible then
+                    return false
+                end
+            end
+            return true
+        end
         local function tick()
             timer = nil
-            if handle.Scope.closed or not handle:GetValue() then
+            if not shouldAnimate() then
                 return
             end
             phase = (phase + 1) % 8
@@ -13945,23 +14506,31 @@ return function(Controls, row, make)
                 timer = nil
             end
         end
-        handle.Paint = function(active)
-            stop()
-            panel.Visible = active
-            if active and not section.Window.ReducedMotion then
+        local function syncAnimation()
+            if not shouldAnimate() then
+                stop()
+            elseif not timer then
                 tick()
             end
         end
+        handle.Paint = function(active)
+            panel.Visible = active
+            syncAnimation()
+        end
         handle.Scope:Give(stop)
-        section.Window:BindMotion(handle.Scope, function()
-            handle.Paint(handle:GetValue())
-        end)
+        section.Window:BindMotion(handle.Scope, syncAnimation)
         section.Window.Theme:Bind(handle.Scope, function(accent)
             for _, dot in ipairs(segments) do
                 dot.BackgroundColor3 = accent
             end
         end)
         row(section, options, { panel }, handle.Scope, handle)
+        local ancestor = panel.Parent
+        while ancestor and ancestor:IsA("GuiObject") do
+            table.insert(ancestors, ancestor)
+            handle.Scope:Connect(ancestor:GetPropertyChangedSignal("Visible"), syncAnimation)
+            ancestor = ancestor.Parent
+        end
         handle.Paint(handle:GetValue())
         return handle
     end
@@ -14887,6 +15456,7 @@ local Material = {}
 export type Options = {
     Opacity: number?,
     SidebarOpacity: number?,
+    GroupOpacity: number?,
     PopupOpacity: number?,
     Opaque: boolean?,
     Lighting: boolean?,
@@ -14903,6 +15473,7 @@ type Targets = typeof(setmetatable({} :: TargetEntries, { __mode = "k" }))
 export type Settings = {
     Opacity: number,
     SidebarOpacity: number?,
+    GroupOpacity: number?,
     PopupOpacity: number?,
     Lighting: boolean,
     Shadows: boolean,
@@ -14980,6 +15551,7 @@ function Material.new(options: Options?, colors: { [string]: Color3 }?): Setting
     return table.freeze({
         Opacity = if supplied.Opaque then 1 else math.clamp(opacity, 0.80, 1),
         SidebarOpacity = surfaceOpacity(supplied.SidebarOpacity, 0.55),
+        GroupOpacity = surfaceOpacity(supplied.GroupOpacity, 0.55),
         PopupOpacity = surfaceOpacity(supplied.PopupOpacity, 0.90),
         Lighting = supplied.Lighting ~= false,
         Shadows = supplied.Shadows ~= false,
@@ -15005,6 +15577,7 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
     local transmission = (1 - settings.Opacity) * profile.Transmission
     local override = if role == "Sidebar"
         then settings.SidebarOpacity
+        elseif role == "Group" then settings.GroupOpacity
         elseif role == "Popup" then settings.PopupOpacity
         else nil
     if override then
@@ -16040,7 +16613,11 @@ function Palette:Open()
             local width = if compact then math.clamp(size.X - 24, 320, 540) else 540
             panel.Size = UDim2.fromOffset(width, panelHeight)
             if size.X > 24 and size.Y > 24 then
-                scale.Scale = math.clamp(math.min((size.X - 24) / width, (size.Y - 24) / panelHeight), 0.1, 1)
+                local factor = math.min(1, (size.X - 24) / width, (size.Y - 24) / panelHeight)
+                scale.Scale = factor
+                local half = panelHeight * factor / 2
+                local center = math.clamp(size.Y * 0.44, half + 12, math.max(half + 12, size.Y - half - 12))
+                panel.Position = UDim2.fromScale(0.5, center / size.Y)
             end
             footer.Text = if compact or (Input.TouchEnabled and not Input.KeyboardEnabled)
                 then "Tap a result to open"
@@ -17398,6 +17975,7 @@ end
 end
 
 factories["Runtime/Theme"] = function()
+local HttpService = game:GetService("HttpService")
 local Theme = {}
 Theme.__index = Theme
 
@@ -17407,6 +17985,11 @@ local allowed = {
     Sidebar = true,
     Group = true,
     Popup = true,
+    Text = true,
+    Muted = true,
+    Input = true,
+    Placeholder = true,
+    Focus = true,
 }
 
 local presets = {
@@ -17417,25 +18000,29 @@ local presets = {
     HighContrastDark = { Accent = "A9DAFF", Window = "080808", Sidebar = "181818", Group = "101010", Popup = "181818" },
 }
 
-function Theme.Presets()
+function Theme.Presets(custom)
     local names = {}
     for name in pairs(presets) do
+        table.insert(names, name)
+    end
+    for name in pairs(custom or {}) do
         table.insert(names, name)
     end
     table.sort(names)
     return names
 end
 
-function Theme.Resolve(name, overrides)
+function Theme.Resolve(name, overrides, custom)
     local preset = presets[name]
-    if not preset then
+    local registered = custom and custom[name]
+    if not preset and not registered then
         return nil, "Unknown theme preset"
     end
     if overrides ~= nil and type(overrides) ~= "table" then
         return nil, "Theme overrides must be a table"
     end
-    local result = {}
-    for role, hex in pairs(preset) do
+    local result = if registered then table.clone(registered) else {}
+    for role, hex in pairs(preset or {}) do
         result[role] = Color3.fromHex(hex)
     end
     for role, color in pairs(overrides or {}) do
@@ -17466,11 +18053,56 @@ function Theme.new(colors, defaultAccent)
         Colors = values,
         DefaultAccent = defaultAccent,
         Bindings = {},
+        Custom = {},
     }, Theme)
 end
 
 function Theme:Get()
     return table.clone(self.Colors)
+end
+
+function Theme:Register(name, colors)
+    if type(name) ~= "string" or #name > 64 or not string.find(name, "%S") or presets[name] then
+        return false, "Expected a custom theme name of 1–64 bytes"
+    end
+    local valid, reason = validate(colors)
+    if not valid then
+        return false, reason
+    end
+    self.Custom[name] = table.freeze(table.clone(colors))
+    return true
+end
+
+function Theme.Export(colors)
+    local encoded = {}
+    for role, color in pairs(colors) do
+        encoded[role] = { color.R, color.G, color.B }
+    end
+    return HttpService:JSONEncode({ Version = 1, Colors = encoded })
+end
+
+function Theme.Import(json)
+    if type(json) ~= "string" or #json > 16384 then
+        return nil, "Expected a theme JSON string up to 16 KiB"
+    end
+    local ok, data = pcall(HttpService.JSONDecode, HttpService, json)
+    if not ok or type(data) ~= "table" or data.Version ~= 1 or type(data.Colors) ~= "table" then
+        return nil, "Invalid theme document"
+    end
+    local colors = {}
+    for role, channels in pairs(data.Colors) do
+        if not allowed[role] or type(channels) ~= "table" or #channels ~= 3 then
+            return nil, "Invalid theme color: " .. tostring(role)
+        end
+        for index = 1, 3 do
+            local value = channels[index]
+            if type(value) ~= "number" or not (value >= 0 and value <= 1) then
+                return nil, "Invalid theme color: " .. role
+            end
+        end
+        colors[role] = Color3.new(channels[1], channels[2], channels[3])
+    end
+    return colors
 end
 
 function Theme:Update(colors, reset)
@@ -17496,31 +18128,204 @@ function Theme:Update(colors, reset)
 end
 
 function Theme:Bind(scope, paint)
+    self:BindColors(scope, { Accent = true }, function(colors)
+        paint(colors.Accent)
+    end)
+end
+
+function Theme:BindColors(scope, roles, paint)
     if scope.closed then
         return
     end
     local key = {}
-    self.Bindings[key] = paint
+    self.Bindings[key] = { Roles = roles, Paint = paint }
     scope:Give(function()
         self.Bindings[key] = nil
     end)
 end
 
 function Theme:Refresh(changed)
-    if not changed.Accent then
+    if next(changed) == nil then
         return
     end
-    for key, paint in pairs(table.clone(self.Bindings)) do
-        if self.Bindings[key] == paint then
-            local ok, reason = pcall(paint, self.Colors.Accent)
-            if not ok then
-                warn("[Monolith] Theme update: " .. tostring(reason))
+    for key, binding in pairs(table.clone(self.Bindings)) do
+        if self.Bindings[key] == binding then
+            for role in pairs(changed) do
+                if binding.Roles[role] then
+                    local ok, reason = pcall(binding.Paint, self.Colors)
+                    if not ok then
+                        warn("[Monolith] Theme update: " .. tostring(reason))
+                    end
+                    break
+                end
             end
         end
     end
 end
 
 return Theme
+end
+
+factories["Runtime/Tooltip"] = function()
+local Scope = requireModule("Runtime/Scope")
+local UI = requireModule("Runtime/UI")
+local Material = requireModule("Runtime/Material")
+
+local Tooltip = {}
+
+function Tooltip.Attach(window, anchor, options)
+    if window.Scope.closed or window.Destroying then
+        return nil, "Window is destroyed"
+    end
+    if typeof(anchor) ~= "Instance" or not anchor:IsA("GuiObject") or not anchor:IsDescendantOf(window.Root) then
+        return nil, "Expected a GUI anchor inside the window"
+    end
+    if type(options) == "string" then
+        options = { Text = options }
+    end
+    if type(options) ~= "table" or type(options.Text) ~= "string" or #options.Text == 0 or #options.Text > 240 then
+        return nil, "Expected tooltip text of 1–240 bytes"
+    end
+    local delay = options.Delay or 0.4
+    if type(delay) ~= "number" or not (delay >= 0 and delay <= 5) then
+        return nil, "Expected a tooltip delay from 0 to 5 seconds"
+    end
+
+    local scope = Scope.new()
+    window.Scope:Own(scope)
+    local handle = {}
+    local text = options.Text
+    local visible, timer
+    local hovered, selected = false, false
+    local function hide()
+        if timer then
+            task.cancel(timer)
+            timer = nil
+        end
+        if visible then
+            visible:Destroy()
+            visible = nil
+        end
+        if window.Tooltip == hide then
+            window.Tooltip = nil
+        end
+    end
+    local function canShow()
+        if scope.closed or window.Modal or window.Popup or not window:IsFocused() then
+            return false
+        end
+        local item = anchor
+        while item and item:IsA("GuiObject") do
+            if not item.Visible then
+                return false
+            end
+            item = item.Parent
+        end
+        return anchor:IsDescendantOf(window.Root)
+    end
+    function handle:Show()
+        if not canShow() then
+            return false
+        end
+        if window.Tooltip then
+            window.Tooltip()
+        end
+        local owner = Scope.new()
+        visible = owner
+        window.Tooltip = hide
+        local box = UI.Frame(window.Overlay, 0, 0, 220, 0, UI.Color.Surface, 6)
+        box.Name = "MonolithTooltip"
+        box.ZIndex = 8
+        box.AutomaticSize = Enum.AutomaticSize.Y
+        Material.apply(box, "Popup", window.Material)
+        local label = UI.Label(box, text, 9, 0, 1, 28, 13)
+        label.Size = UDim2.new(1, -18, 0, 28)
+        label.TextWrapped = true
+        label.AutomaticSize = Enum.AutomaticSize.Y
+        owner:Give(function()
+            box:Destroy()
+        end)
+        local function position()
+            if not canShow() then
+                self:Hide()
+                return
+            end
+            local viewport = window.Overlay.AbsoluteSize
+            box.Visible = viewport.X > 20 and viewport.Y > 20
+            if not box.Visible then
+                return
+            end
+            local point, size = anchor.AbsolutePosition - window.Overlay.AbsolutePosition, anchor.AbsoluteSize
+            box.Size = UDim2.fromOffset(math.min(220, viewport.X - 16), 0)
+            local maxX = math.max(8, viewport.X - box.AbsoluteSize.X - 8)
+            local maxY = math.max(8, viewport.Y - box.AbsoluteSize.Y - 8)
+            local below = point.Y + size.Y + 6
+            local y = if below <= maxY then below else point.Y - box.AbsoluteSize.Y - 6
+            box.Position = UDim2.fromOffset(math.clamp(point.X, 8, maxX), math.clamp(y, 8, maxY))
+        end
+        owner:Connect(anchor:GetPropertyChangedSignal("AbsolutePosition"), position)
+        owner:Connect(anchor:GetPropertyChangedSignal("AbsoluteSize"), position)
+        owner:Connect(window.Overlay:GetPropertyChangedSignal("AbsoluteSize"), position)
+        owner:Connect(box:GetPropertyChangedSignal("AbsoluteSize"), position)
+        position()
+        return true
+    end
+    function handle:Hide()
+        hide()
+    end
+    function handle:Destroy()
+        scope:Destroy()
+    end
+    local function refresh()
+        if not hovered and not selected then
+            hide()
+        elseif not visible and not timer then
+            timer = task.delay(delay, function()
+                timer = nil
+                handle:Show()
+            end)
+        end
+    end
+    scope:Connect(anchor.MouseEnter, function()
+        hovered = true
+        refresh()
+    end)
+    scope:Connect(anchor.MouseLeave, function()
+        hovered = false
+        refresh()
+    end)
+    scope:Connect(anchor.SelectionGained, function()
+        selected = true
+        refresh()
+    end)
+    scope:Connect(anchor.SelectionLost, function()
+        selected = false
+        refresh()
+    end)
+    local item = anchor
+    while item and item:IsA("GuiObject") do
+        local ancestor = item
+        scope:Connect(ancestor:GetPropertyChangedSignal("Visible"), function()
+            if not ancestor.Visible then
+                hovered, selected = false, false
+                hide()
+            end
+        end)
+        item = item.Parent
+    end
+    scope:Connect(anchor.Destroying, function()
+        handle:Destroy()
+    end)
+    scope:Connect(anchor.AncestryChanged, function()
+        if not anchor:IsDescendantOf(window.Root) then
+            handle:Destroy()
+        end
+    end)
+    scope:Give(hide)
+    return handle
+end
+
+return Tooltip
 end
 
 factories["Runtime/UI"] = function()
@@ -17634,9 +18439,87 @@ function UI.Gradient(parent, colors, rotation, transparency)
     })
 end
 
-function UI.Drag(scope, target, update)
+local activePointers = {}
+local pointerEvents
+
+local function release(gesture)
+    activePointers[gesture] = nil
+    if pointerEvents and next(activePointers) == nil then
+        pointerEvents:Destroy()
+        pointerEvents = nil
+    end
+end
+
+local function dispatchPointer(input, ending)
+    for gesture in pairs(activePointers) do
+        local matches = not input
+            or input == gesture.Held
+            or (
+                gesture.Held.UserInputType == Enum.UserInputType.MouseButton1
+                and input.UserInputType
+                    == (if ending then Enum.UserInputType.MouseButton1 else Enum.UserInputType.MouseMovement)
+            )
+        if matches then
+            if ending then
+                release(gesture)
+                gesture.End(input)
+            else
+                gesture.Update(input)
+            end
+        end
+    end
+end
+
+local function bindPointer(scope, target, begin)
     target.Active = true
-    local held
+    local current
+    scope:Connect(target.InputBegan, function(input)
+        if
+            current
+            or (
+                input.UserInputType ~= Enum.UserInputType.MouseButton1
+                and input.UserInputType ~= Enum.UserInputType.Touch
+            )
+        then
+            return
+        end
+        local update, finish = begin(input)
+        if not update or scope.closed then
+            return
+        end
+        current = {
+            Held = input,
+            Update = update,
+            End = function(finalInput)
+                current = nil
+                if finish then
+                    finish(finalInput)
+                end
+            end,
+        }
+        activePointers[current] = true
+        if not pointerEvents then
+            pointerEvents = Scope.new()
+            pointerEvents:Connect(Input.InputChanged, function(changed)
+                dispatchPointer(changed, false)
+            end)
+            pointerEvents:Connect(Input.InputEnded, function(ended)
+                dispatchPointer(ended, true)
+            end)
+            pointerEvents:Connect(Input.WindowFocusReleased, function()
+                dispatchPointer(nil, true)
+            end)
+        end
+    end)
+    scope:Give(function()
+        if current then
+            release(current)
+            current = nil
+        end
+    end)
+end
+
+function UI.Drag(scope, target, update)
     local function report(input)
         local size, origin = target.AbsoluteSize, target.AbsolutePosition
         if size.X > 0 and size.Y > 0 then
@@ -17646,108 +18529,29 @@ function UI.Drag(scope, target, update)
             )
         end
     end
-    scope:Connect(target.InputBegan, function(input)
-        if
-            not held
-            and (
-                input.UserInputType == Enum.UserInputType.MouseButton1
-                or input.UserInputType == Enum.UserInputType.Touch
-            )
-        then
-            held = input
-            report(input)
-        end
-    end)
-    scope:Connect(Input.InputChanged, function(input)
-        if
-            held
-            and (
-                input == held
-                or (
-                    held.UserInputType == Enum.UserInputType.MouseButton1
-                    and input.UserInputType == Enum.UserInputType.MouseMovement
-                )
-            )
-        then
-            report(input)
-        end
-    end)
-    scope:Connect(Input.InputEnded, function(input)
-        if
-            held
-            and (
-                input == held
-                or (held.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == held.UserInputType)
-            )
-        then
-            report(input)
-            held = nil
-        end
-    end)
-    scope:Connect(Input.WindowFocusReleased, function()
-        held = nil
+    bindPointer(scope, target, function(input)
+        report(input)
+        return report,
+            function(finalInput)
+                if finalInput then
+                    report(finalInput)
+                end
+            end
     end)
 end
 
 function UI.PointerGesture(scope, target, begin)
-    target.Active = true
-    local held, origin, update, finish
-    scope:Connect(target.InputBegan, function(input)
-        if
-            held
-            or (
-                input.UserInputType ~= Enum.UserInputType.MouseButton1
-                and input.UserInputType ~= Enum.UserInputType.Touch
-            )
-        then
-            return
+    bindPointer(scope, target, function(input)
+        local origin = Vector2.new(input.Position.X, input.Position.Y)
+        local update, finish = begin(origin)
+        if not update then
+            return nil
         end
-        local position = Vector2.new(input.Position.X, input.Position.Y)
-        update, finish = begin(position)
-        if update then
-            held = input
-            origin = position
-        end
+        return function(changed)
+            update(Vector2.new(changed.Position.X, changed.Position.Y) - origin)
+        end,
+            finish
     end)
-    scope:Connect(Input.InputChanged, function(input)
-        if
-            held
-            and (
-                input == held
-                or (
-                    held.UserInputType == Enum.UserInputType.MouseButton1
-                    and input.UserInputType == Enum.UserInputType.MouseMovement
-                )
-            )
-        then
-            update(Vector2.new(input.Position.X, input.Position.Y) - origin)
-        end
-    end)
-    local function stop()
-        if not held then
-            return
-        end
-        held = nil
-        if finish then
-            finish()
-        end
-        update, finish = nil, nil
-    end
-    scope:Connect(Input.InputEnded, function(input)
-        if
-            held
-            and (
-                input == held
-                or (
-                    held.UserInputType == Enum.UserInputType.MouseButton1
-                    and input.UserInputType == Enum.UserInputType.MouseButton1
-                )
-            )
-        then
-            stop()
-        end
-    end)
-    scope:Connect(Input.WindowFocusReleased, stop)
 end
 
 function UI.Popup(host, anchor, width, height, close, material)
@@ -17959,6 +18763,171 @@ end
 return Value
 end
 
+factories["Runtime/Viewport"] = function()
+local UI = requireModule("Runtime/UI")
+
+local Viewport = {}
+
+function Viewport.Create(scope, options)
+    local height = options.Height or 180
+    assert(type(height) == "number" and height >= 96 and height <= 360, "Viewport height must be 96–360 pixels")
+    local panel = UI.Frame(nil, 0, 0, 0, height + 44)
+    panel.Size = UDim2.new(1, 0, 0, height + 44)
+    local canvas = UI.Round(
+        UI.New("ViewportFrame", panel, {
+            Name = "ModelViewport",
+            Size = UDim2.new(1, 0, 0, height),
+            Ambient = Color3.fromRGB(155, 155, 155),
+            LightColor = Color3.fromRGB(245, 240, 230),
+            BackgroundColor3 = UI.Color.Surface,
+            BorderSizePixel = 0,
+        }),
+        8
+    )
+    local camera = UI.New("Camera", canvas, { FieldOfView = 42 })
+    canvas.CurrentCamera = camera
+    local center, radius = Vector3.zero, 1
+    local yaw, pitch, zoom = math.rad(35), math.rad(22), 1
+    local current
+    local handle = { Disabled = false }
+
+    local function update()
+        local viewport = canvas.AbsoluteSize
+        local aspect = if viewport.X > 0 and viewport.Y > 0 then math.min(viewport.X / viewport.Y, 1) else 1
+        local distance = radius * zoom / math.max(0.12, math.sin(math.rad(camera.FieldOfView / 2)) * aspect)
+        local direction = Vector3.new(math.sin(yaw) * math.cos(pitch), math.sin(pitch), math.cos(yaw) * math.cos(pitch))
+        camera.CFrame = CFrame.lookAt(center + direction * distance, center)
+    end
+
+    function handle:ResetView()
+        if scope.closed then
+            return false
+        end
+        yaw, pitch, zoom = math.rad(35), math.rad(22), 1
+        update()
+        return true
+    end
+
+    function handle:SetObject(object)
+        if scope.closed then
+            return false, "Component is destroyed"
+        end
+        local preview
+        if object ~= nil then
+            if typeof(object) ~= "Instance" or not (object:IsA("Model") or object:IsA("BasePart")) then
+                return false, "Expected a Model or BasePart"
+            end
+            local ok, candidate = pcall(object.Clone, object)
+            if not ok or not candidate then
+                return false, "Could not clone the viewport object"
+            end
+            for _, child in ipairs(candidate:GetDescendants()) do
+                if child:IsA("LuaSourceContainer") then
+                    child:Destroy()
+                end
+            end
+            local bounds, size
+            if candidate:IsA("Model") then
+                bounds, size = candidate:GetBoundingBox()
+            else
+                bounds, size = candidate.CFrame, candidate.Size
+            end
+            if size.Magnitude <= 0 then
+                candidate:Destroy()
+                return false, "Viewport objects must contain visible geometry"
+            end
+            center, radius = bounds.Position, math.max(0.05, size.Magnitude / 2)
+            preview = candidate
+            preview.Parent = canvas
+        end
+        if current then
+            current:Destroy()
+        end
+        current = preview
+        self:ResetView()
+        return true
+    end
+
+    local function rotate(amount)
+        yaw += amount
+        update()
+    end
+    local function magnify(factor)
+        zoom = math.clamp(zoom * factor, 0.6, 3)
+        update()
+    end
+    local buttons = {
+        {
+            Title = "‹",
+            Name = "OrbitLeft",
+            Action = function()
+                rotate(-math.pi / 8)
+            end,
+        },
+        {
+            Title = "›",
+            Name = "OrbitRight",
+            Action = function()
+                rotate(math.pi / 8)
+            end,
+        },
+        {
+            Title = "−",
+            Name = "ZoomOut",
+            Action = function()
+                magnify(1.25)
+            end,
+        },
+        {
+            Title = "+",
+            Name = "ZoomIn",
+            Action = function()
+                magnify(0.8)
+            end,
+        },
+        {
+            Title = "Reset",
+            Name = "ResetView",
+            Action = function()
+                handle:ResetView()
+            end,
+        },
+    }
+    for index, item in ipairs(buttons) do
+        local button = UI.Button(scope, panel, item.Title, item.Action, 44, 36)
+        button.Name = item.Name
+        button.Size = UDim2.new(0.2, -4, 0, 36)
+        button.Position = UDim2.new((index - 1) * 0.2, 2, 0, height + 8)
+    end
+    UI.PointerGesture(scope, canvas, function()
+        if handle.Disabled or not current then
+            return nil
+        end
+        local startYaw, startPitch = yaw, pitch
+        return function(delta)
+            if not handle.Disabled then
+                yaw = startYaw - delta.X * 0.012
+                pitch = math.clamp(startPitch + delta.Y * 0.012, math.rad(-75), math.rad(75))
+                update()
+            end
+        end
+    end)
+    scope:Connect(canvas:GetPropertyChangedSignal("AbsoluteSize"), update)
+    scope:Give(function()
+        current = nil
+    end)
+    local ok, reason = handle:SetObject(options.Object)
+    if not ok then
+        scope:Destroy()
+        panel:Destroy()
+        error(reason, 0)
+    end
+    return panel, handle
+end
+
+return Viewport
+end
+
 factories["Runtime/Window"] = function()
 local Components = requireModule("Components")
 local Icons = requireModule("Icons")
@@ -17972,6 +18941,8 @@ local Palette = requireModule("Runtime/Palette")
 local Mobile = requireModule("Runtime/Mobile")
 local Branding = requireModule("Runtime/Branding")
 local Theme = requireModule("Runtime/Theme")
+local Tooltip = requireModule("Runtime/Tooltip")
+local ContextMenu = requireModule("Runtime/ContextMenu")
 local Keybinds = requireModule("Runtime/Keybinds")
 local Localization = requireModule("Runtime/Localization")
 local Dialog = requireModule("Runtime/Dialog")
@@ -18445,11 +19416,30 @@ function Window:SetTheme(colors, reset)
 end
 
 function Window:GetThemePresets()
-    return Theme.Presets()
+    return Theme.Presets(self.Theme.Custom)
+end
+
+function Window:RegisterTheme(name, colors)
+    if self.Scope.closed or self.Destroying then
+        return false, "Window is destroyed"
+    end
+    return self.Theme:Register(name, colors)
+end
+
+function Window:ExportTheme()
+    return Theme.Export(self:GetTheme())
+end
+
+function Window:ImportTheme(json)
+    local colors, reason = Theme.Import(json)
+    if not colors then
+        return false, reason
+    end
+    return self:SetTheme(colors, true)
 end
 
 function Window:UseTheme(name, overrides)
-    local colors, reason = Theme.Resolve(name, overrides)
+    local colors, reason = Theme.Resolve(name, overrides, self.Theme.Custom)
     if not colors then
         return false, reason
     end
@@ -18516,7 +19506,18 @@ function Window:RestoreWindow()
 end
 
 function Window:Dialog(options)
+    if self.Tooltip then
+        self.Tooltip()
+    end
     return Dialog.Open(self, options)
+end
+
+function Window:AttachTooltip(anchor, options)
+    return Tooltip.Attach(self, anchor, options)
+end
+
+function Window:OpenContextMenu(anchor, options)
+    return ContextMenu.Open(self, anchor, options)
 end
 
 function Window:Notify(options)
@@ -18536,6 +19537,9 @@ function Window:Focus()
         end
         table.remove(group, index)
         table.insert(group, self)
+        if previous.Tooltip then
+            previous.Tooltip()
+        end
         previous:_closePopup()
         if previous.Keybinds then
             previous.Keybinds:Cancel()
@@ -18629,6 +19633,9 @@ function Window:TrackPopup(close)
         close()
         return false
     end
+    if self.Tooltip then
+        self.Tooltip()
+    end
     local previous = self.Popup
     self.Popup = close
     if previous and previous ~= close then
@@ -18680,8 +19687,13 @@ function Window:SetVisible(visible)
     return true
 end
 
-function Window.PageVisible(section)
-    if not section.Tab.Page.Visible or section.Window.Modal or not section.Window:IsFocused() then
+function Window.PageVisible(section, allowUnfocused)
+    if
+        not section.Tab.Page.Visible
+        or section.Window.Modal
+        or not section.Window.Root.Visible
+        or (not allowUnfocused and not section.Window:IsFocused())
+    then
         return false
     end
     while section do
@@ -19020,6 +20032,12 @@ local function addSection(owner, parent, tab, options, order)
         table.insert(props.Actions, button)
     end
     local composition = Components.Section(parent, props, tab.Window.Material)
+    local theme = tab.Window.Theme
+    local function paintHeader(colors)
+        composition.Label.SetTextColors(colors.Text, colors.Muted)
+    end
+    theme:BindColors(scope, { Text = true, Muted = true }, paintHeader)
+    paintHeader(theme.Colors)
     local section = setmetatable({
         Window = tab.Window,
         Tab = tab,

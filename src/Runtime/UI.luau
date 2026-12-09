@@ -108,9 +108,87 @@ function UI.Gradient(parent, colors, rotation, transparency)
     })
 end
 
-function UI.Drag(scope, target, update)
+local activePointers = {}
+local pointerEvents
+
+local function release(gesture)
+    activePointers[gesture] = nil
+    if pointerEvents and next(activePointers) == nil then
+        pointerEvents:Destroy()
+        pointerEvents = nil
+    end
+end
+
+local function dispatchPointer(input, ending)
+    for gesture in pairs(activePointers) do
+        local matches = not input
+            or input == gesture.Held
+            or (
+                gesture.Held.UserInputType == Enum.UserInputType.MouseButton1
+                and input.UserInputType
+                    == (if ending then Enum.UserInputType.MouseButton1 else Enum.UserInputType.MouseMovement)
+            )
+        if matches then
+            if ending then
+                release(gesture)
+                gesture.End(input)
+            else
+                gesture.Update(input)
+            end
+        end
+    end
+end
+
+local function bindPointer(scope, target, begin)
     target.Active = true
-    local held
+    local current
+    scope:Connect(target.InputBegan, function(input)
+        if
+            current
+            or (
+                input.UserInputType ~= Enum.UserInputType.MouseButton1
+                and input.UserInputType ~= Enum.UserInputType.Touch
+            )
+        then
+            return
+        end
+        local update, finish = begin(input)
+        if not update or scope.closed then
+            return
+        end
+        current = {
+            Held = input,
+            Update = update,
+            End = function(finalInput)
+                current = nil
+                if finish then
+                    finish(finalInput)
+                end
+            end,
+        }
+        activePointers[current] = true
+        if not pointerEvents then
+            pointerEvents = Scope.new()
+            pointerEvents:Connect(Input.InputChanged, function(changed)
+                dispatchPointer(changed, false)
+            end)
+            pointerEvents:Connect(Input.InputEnded, function(ended)
+                dispatchPointer(ended, true)
+            end)
+            pointerEvents:Connect(Input.WindowFocusReleased, function()
+                dispatchPointer(nil, true)
+            end)
+        end
+    end)
+    scope:Give(function()
+        if current then
+            release(current)
+            current = nil
+        end
+    end)
+end
+
+function UI.Drag(scope, target, update)
     local function report(input)
         local size, origin = target.AbsoluteSize, target.AbsolutePosition
         if size.X > 0 and size.Y > 0 then
@@ -120,108 +198,29 @@ function UI.Drag(scope, target, update)
             )
         end
     end
-    scope:Connect(target.InputBegan, function(input)
-        if
-            not held
-            and (
-                input.UserInputType == Enum.UserInputType.MouseButton1
-                or input.UserInputType == Enum.UserInputType.Touch
-            )
-        then
-            held = input
-            report(input)
-        end
-    end)
-    scope:Connect(Input.InputChanged, function(input)
-        if
-            held
-            and (
-                input == held
-                or (
-                    held.UserInputType == Enum.UserInputType.MouseButton1
-                    and input.UserInputType == Enum.UserInputType.MouseMovement
-                )
-            )
-        then
-            report(input)
-        end
-    end)
-    scope:Connect(Input.InputEnded, function(input)
-        if
-            held
-            and (
-                input == held
-                or (held.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == held.UserInputType)
-            )
-        then
-            report(input)
-            held = nil
-        end
-    end)
-    scope:Connect(Input.WindowFocusReleased, function()
-        held = nil
+    bindPointer(scope, target, function(input)
+        report(input)
+        return report,
+            function(finalInput)
+                if finalInput then
+                    report(finalInput)
+                end
+            end
     end)
 end
 
 function UI.PointerGesture(scope, target, begin)
-    target.Active = true
-    local held, origin, update, finish
-    scope:Connect(target.InputBegan, function(input)
-        if
-            held
-            or (
-                input.UserInputType ~= Enum.UserInputType.MouseButton1
-                and input.UserInputType ~= Enum.UserInputType.Touch
-            )
-        then
-            return
+    bindPointer(scope, target, function(input)
+        local origin = Vector2.new(input.Position.X, input.Position.Y)
+        local update, finish = begin(origin)
+        if not update then
+            return nil
         end
-        local position = Vector2.new(input.Position.X, input.Position.Y)
-        update, finish = begin(position)
-        if update then
-            held = input
-            origin = position
-        end
+        return function(changed)
+            update(Vector2.new(changed.Position.X, changed.Position.Y) - origin)
+        end,
+            finish
     end)
-    scope:Connect(Input.InputChanged, function(input)
-        if
-            held
-            and (
-                input == held
-                or (
-                    held.UserInputType == Enum.UserInputType.MouseButton1
-                    and input.UserInputType == Enum.UserInputType.MouseMovement
-                )
-            )
-        then
-            update(Vector2.new(input.Position.X, input.Position.Y) - origin)
-        end
-    end)
-    local function stop()
-        if not held then
-            return
-        end
-        held = nil
-        if finish then
-            finish()
-        end
-        update, finish = nil, nil
-    end
-    scope:Connect(Input.InputEnded, function(input)
-        if
-            held
-            and (
-                input == held
-                or (
-                    held.UserInputType == Enum.UserInputType.MouseButton1
-                    and input.UserInputType == Enum.UserInputType.MouseButton1
-                )
-            )
-        then
-            stop()
-        end
-    end)
-    scope:Connect(Input.WindowFocusReleased, stop)
 end
 
 function UI.Popup(host, anchor, width, height, close, material)

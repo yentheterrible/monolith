@@ -5,6 +5,7 @@ local Material = {}
 export type Options = {
     Opacity: number?,
     SidebarOpacity: number?,
+    GroupOpacity: number?,
     PopupOpacity: number?,
     Opaque: boolean?,
     Lighting: boolean?,
@@ -21,6 +22,7 @@ type Targets = typeof(setmetatable({} :: TargetEntries, { __mode = "k" }))
 export type Settings = {
     Opacity: number,
     SidebarOpacity: number?,
+    GroupOpacity: number?,
     PopupOpacity: number?,
     Lighting: boolean,
     Shadows: boolean,
@@ -98,6 +100,7 @@ function Material.new(options: Options?, colors: { [string]: Color3 }?): Setting
     return table.freeze({
         Opacity = if supplied.Opaque then 1 else math.clamp(opacity, 0.80, 1),
         SidebarOpacity = surfaceOpacity(supplied.SidebarOpacity, 0.55),
+        GroupOpacity = surfaceOpacity(supplied.GroupOpacity, 0.55),
         PopupOpacity = surfaceOpacity(supplied.PopupOpacity, 0.90),
         Lighting = supplied.Lighting ~= false,
         Shadows = supplied.Shadows ~= false,
@@ -123,6 +126,7 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
     local transmission = (1 - settings.Opacity) * profile.Transmission
     local override = if role == "Sidebar"
         then settings.SidebarOpacity
+        elseif role == "Group" then settings.GroupOpacity
         elseif role == "Popup" then settings.PopupOpacity
         else nil
     if override then

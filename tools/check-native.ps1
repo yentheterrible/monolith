@@ -1,4 +1,4 @@
-param([switch]$StrictTypes)
+param([switch]$StrictTypes, [switch]$SceneOnly)
 
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path $PSScriptRoot -Parent)
@@ -33,7 +33,7 @@ try {
     }
 
     foreach ($fixture in @(
-        @{ File = 'standard-components'; Marker = 'StandardComponentsPassed'; Seconds = 2 },
+        @{ File = 'standard-components'; Marker = 'StandardComponentsPassed'; Seconds = 3 },
         @{ File = 'performance'; Marker = 'PerformancePassed'; Seconds = 5 }
     )) {
         $fixtureResult = & "$cache/ree/ree.exe" run --offline --seconds $fixture.Seconds --rojo tests/runtime.project.json --harness "tests/$($fixture.File).harness.luau"
@@ -45,8 +45,9 @@ try {
     }
 
     Write-Host 'Roblox UI renderer captures'
-    foreach ($capture in @(
+    $captures = @(
         @{ Story = 'NativeFoundation'; Size = '1120x760' },
+        @{ Story = 'NativeFoundation'; Size = '1024x768' },
         @{ Story = 'NativeShowcase'; Size = '1440x900' },
         @{ Story = 'NativeColorEditor'; Size = '1440x900' },
         @{ Story = 'NativeColorEditor'; Size = '480x720' },
@@ -55,23 +56,82 @@ try {
         @{ Story = 'Notifications'; Size = '1120x760' },
         @{ Story = 'Notifications'; Size = '480x720' },
         @{ Story = 'MobileLauncher'; Size = '480x720' },
+        @{ Story = 'MobileLauncher'; Size = '390x844' },
         @{ Story = 'WindowManagement'; Size = '1120x760' },
         @{ Story = 'AdvancedControls'; Size = '1120x760' },
         @{ Story = 'DataControls'; Size = '1120x760' },
         @{ Story = 'DataControls'; Size = '480x720' },
+        @{ Story = 'StandardComponents'; Size = '1120x760' },
+        @{ Story = 'StandardComponents'; Size = '390x844' },
+        @{ Story = 'ContentControls'; Size = '1120x760' },
+        @{ Story = 'ContentControls'; Size = '390x844' },
+        @{ Story = 'Configuration'; Size = '1120x760' },
+        @{ Story = 'Configuration'; Size = '390x844' },
+        @{ Story = 'Viewport'; Size = '1120x760'; Name = 'Viewport-Default'; Camera = 'Save' },
+        @{ Story = 'Viewport'; Size = '1120x760'; Name = 'Viewport-Orbit'; Camera = 'Changed'; Actions = 'tests/viewport.actions.json' },
         @{ Story = 'AdvancedControls'; Size = '480x720' },
         @{ Story = 'WindowManagement'; Size = '480x720' },
         @{ Story = 'ChartDetails'; Size = '1120x760' },
         @{ Story = 'ChartDetails'; Size = '480x720' },
         @{ Story = 'DropdownOpen'; Size = '480x720' },
+        @{ Story = 'LargeDropdown'; Size = '1440x900' },
+        @{ Story = 'LargeDropdown'; Size = '390x844' },
+        @{ Story = 'LargeDropdown'; Size = '1120x760'; Actions = 'tests/large-dropdown.actions.json'; Selected = 'Project 0987' },
+        @{ Story = 'Tooltip'; Size = '1120x760' },
+        @{ Story = 'Tooltip'; Size = '320x568' },
+        @{ Story = 'ContextMenu'; Size = '1120x760' },
+        @{ Story = 'ContextMenu'; Size = '390x844'; Actions = 'tests/context-menu.actions.json'; Selected = 'Duplicate selected' },
+        @{ Story = 'SliderInteraction'; Size = '1120x760'; Actions = 'tests/slider.actions.json'; Selected = 'Text size 80' },
+        @{ Story = 'SliderInteraction'; Size = '390x844'; Device = 'touch'; Actions = 'tests/slider.actions.json'; Selected = 'Text size 80' },
         @{ Story = 'MobileOverlays'; Size = '480x720' },
         @{ Story = 'NativeColorEditor'; Size = '320x568' },
-        @{ Story = 'CommandPalette'; Size = '844x390' },
+        @{ Story = 'CommandPalette'; Size = '844x390'; Contained = 'CommandPalette' },
         @{ Story = 'DataControls'; Size = '320x568' }
-    )) {
-        $destination = Join-Path $output "$($capture.Story)-$($capture.Size)"
-        & tools/roblox-ui-renderer/rur-native.exe render --offline --rojo showcase.project.json --story "examples/$($capture.Story).story.luau" --dir $destination --viewport $capture.Size --scale 1
-        if ($LASTEXITCODE -or !(Test-Path (Join-Path $destination 'render.png'))) { throw "Render failed for $destination" }
+    )
+    foreach ($preset in @('Graphite', 'Midnight', 'Slate', 'OLED', 'HighContrastDark')) {
+        $captures += @{ Story = 'ThemePresets'; Size = '1120x760'; Name = "Theme-$preset"; Preset = $preset }
+    }
+    foreach ($capture in $captures) {
+        $name = if ($capture.Name) { $capture.Name } else { "$($capture.Story)-$($capture.Size)" }
+        $destination = Join-Path $output $name
+        $renderArgs = @('render', '--offline', '--rojo', 'showcase.project.json', '--story', "examples/$($capture.Story).story.luau", '--dir', $destination, '--viewport', $capture.Size, '--scale', '1')
+        if ($SceneOnly) { $renderArgs += '--no-png' }
+        if ($capture.Actions) { $renderArgs += @('--actions', $capture.Actions) }
+        if ($capture.Device) { $renderArgs += @('--device', $capture.Device) }
+        if ($capture.Preset) {
+            $controls = Join-Path $output "$name.json"
+            [IO.File]::WriteAllText((Join-Path $PWD $controls), (@{ Preset = $capture.Preset } | ConvertTo-Json))
+            $renderArgs += @('--controls', $controls)
+        }
+        $report = & tools/roblox-ui-renderer/rur-native.exe @renderArgs
+        $renderStatus = $LASTEXITCODE
+        $artifact = if ($SceneOnly) { 'scene.json' } else { 'render.png' }
+        if ($renderStatus -or !(Test-Path (Join-Path $destination $artifact))) { throw "Render failed for $destination" }
+        $report | Set-Content -Encoding UTF8 (Join-Path $destination 'check-output.json')
+        if ($capture.Selected -or $capture.Contained -or $capture.Preset -or $capture.Camera) {
+            $scene = Get-Content -Raw (Join-Path $destination 'scene.json') | ConvertFrom-Json
+        }
+        if ($capture.Selected) {
+            $open = $scene.nodes | Where-Object { $_.name -eq 'PopupShield' -and $_.visible }
+            $selected = $scene.nodes | Where-Object { $_.class -eq 'TextLabel' -and $_.props.text -eq $capture.Selected -and $_.visible }
+            if ($open -or !$selected) { throw "Native input replay failed for $destination" }
+        }
+        if ($capture.Contained) {
+            $panel = $scene.nodes | Where-Object { $_.name -eq $capture.Contained -and $_.visible } | Select-Object -First 1
+            if (!$panel -or $panel.rect[1] -lt 11.5 -or ($panel.rect[1] + $panel.rect[3]) -gt ($scene.viewport.height - 11.5)) {
+                throw "Overlay extends beyond the viewport margins in $destination"
+            }
+        }
+        if ($capture.Preset -and !($scene.nodes | Where-Object { $_.props.text -eq $capture.Preset -and $_.visible })) {
+            throw "Incorrect theme rendered for $destination"
+        }
+        if ($capture.Camera) {
+            $viewport = $scene.nodes | Where-Object { $_.name -eq 'ModelViewport' -and $_.visible } | Select-Object -First 1
+            $camera = $viewport.viewport.camera.components -join ','
+            if (!$camera) { throw "Viewport camera is missing from $destination" }
+            if ($capture.Camera -eq 'Save') { $defaultCamera = $camera }
+            elseif ($camera -eq $defaultCamera) { throw 'Native viewport orbit and zoom left the camera unchanged' }
+        }
     }
 
     Write-Host 'Luau LSP Roblox-aware type analysis'

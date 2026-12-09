@@ -1,4 +1,5 @@
 local Gui = game:GetService("GuiService")
+local Input = game:GetService("UserInputService")
 local Components = require(script.Parent.Parent.Components)
 local Editor = require(script.Parent.ColorEditor)
 local registerStandard = require(script.Parent.StandardControls)
@@ -28,6 +29,12 @@ local function row(section, options, widgets, scope, handle)
         end
         error(composition, 0)
     end
+    local theme = section.Window.Theme
+    local function paintText(colors)
+        composition.Label.SetTextColors(colors.Text, colors.Muted)
+    end
+    theme:BindColors(scope, { Text = true, Muted = true }, paintText)
+    paintText(theme.Colors)
     if handle then
         handle.Root = composition.Root
         local original = {}
@@ -257,6 +264,7 @@ function Controls.Slider(section, options)
     local control = UI.Frame(nil, 0, 0, 198, 28)
     control.Name = "Slider"
     local target = UI.Frame(control, 0, 0, 147, 28)
+    target.Name = "SliderTrack"
     local track = UI.Frame(target, 0, 12, 147, 4, C.Rule, 2)
     local fill = UI.Frame(track, 0, 0, 0, 4, section.Window.Theme.Colors.Accent:Lerp(C.Rule, 0.2), 2)
     section.Window.Theme:Bind(handle.Scope, function(accent)
@@ -300,79 +308,173 @@ function Controls.Slider(section, options)
     return handle
 end
 
-function Controls.Dropdown(section, options)
-    local choices = table.clone(options.Options)
-    assert(#choices > 0, "Dropdown requires at least one option")
-    for _, item in ipairs(choices) do
-        assert(type(item) == "string" and item ~= "", "Invalid dropdown option")
+local function dropdownChoices(options)
+    if type(options) ~= "table" or #options == 0 then
+        return nil, "Dropdown requires at least one option"
     end
-    local handle = make(section, options, choices[1], function(value)
-        if table.find(choices, value) then
-            return value
+    local choices, indices = {}, {}
+    for index = 1, #options do
+        local choice = options[index]
+        if type(choice) ~= "string" or choice == "" then
+            return nil, "Invalid dropdown option"
         end
-        return nil
+        choices[index] = choice
+        indices[choice] = indices[choice] or index
+    end
+    return choices, indices
+end
+
+function Controls.Dropdown(section, options)
+    local choices, indices = dropdownChoices(options.Options)
+    assert(choices, indices)
+    local handle = make(section, options, choices[1], function(value)
+        return if indices[value] then value else nil
     end)
+    local window = section.Window
     local control, edge, chevron, close
     local focused = false
-    local icons = section.Window.Icons
+    local icons = window.Icons
+    local focusColor = window.Theme.Colors.Focus or C.Focus
+    local repaintPopup
     local function open()
-        if handle.Scope.closed or handle.Disabled or not handle.Root.Visible then
-            return
+        if
+            handle.Scope.closed
+            or handle.Disabled
+            or not handle.Root.Visible
+            or not window.PageVisible(section, true)
+        then
+            return false
         end
         if close then
             close()
-            return
+            return false
         end
-        local panel, scope = UI.Popup(section.Window.Overlay, control, 170, math.min(#choices, 6) * 34 + 12, function()
-            close()
-        end, section.Window.Material)
-        edge.Color = C.Focus
-        edge.Transparency = 0.32
-        chevron.Rotation = 180
-        close = function()
+        local rowHeight = if window.Compact or Input.TouchEnabled then 44 else 34
+        local visibleRows = math.min(#choices, 6)
+        local panel, scope = UI.Popup(window.Overlay, control, 170, visibleRows * rowHeight + 12, function()
+            if close then
+                close()
+            end
+        end, window.Material)
+        local function dismiss()
             if scope.closed then
                 return
             end
-            section.Window:UntrackPopup(close)
-            scope:Destroy()
+            local selected = Gui.SelectedObject
+            local restoreFocus = selected and selected:IsDescendantOf(panel)
+            window:UntrackPopup(dismiss)
             close = nil
-            edge.Color = if focused then C.Focus else C.Rule
+            repaintPopup = nil
+            scope:Destroy()
+            if restoreFocus and window.PageVisible(section) and handle.Root.Visible and not handle.Disabled then
+                Gui.SelectedObject = control
+            end
+            edge.Color = if focused then focusColor else C.Rule
             edge.Transparency = if focused then 0.32 else 0.15
             chevron.Rotation = 0
         end
-        section.Window:TrackPopup(close)
+        close = dismiss
+        if not window:TrackPopup(dismiss) then
+            dismiss()
+            return false
+        end
+        edge.Color = focusColor
+        edge.Transparency = 0.32
+        chevron.Rotation = 180
+
         local scroll = UI.New("ScrollingFrame", panel, {
+            Name = "DropdownOptions",
             Position = UDim2.fromOffset(5, 5),
-            Size = UDim2.new(1, -10, 1, -10),
+            Size = UDim2.new(1, -10, 0, visibleRows * rowHeight),
             BorderSizePixel = 0,
             BackgroundTransparency = 1,
-            CanvasSize = UDim2.fromOffset(0, #choices * 34),
-            ScrollBarThickness = 1,
+            CanvasSize = UDim2.fromOffset(0, #choices * rowHeight),
+            ScrollBarThickness = 2,
+            ScrollingDirection = Enum.ScrollingDirection.Y,
         })
-        for index, choice in ipairs(choices) do
-            local entry = UI.Button(scope, scroll, choice, function()
-                close()
-                handle:SetValue(choice)
-            end, 158, 34)
-            entry.Position = UDim2.fromOffset(0, (index - 1) * 34)
-            entry.TextTransparency = 1
-            local selected = choice == handle:GetValue()
-            local restingAlpha = if selected then 0.45 else 1
-            entry.BackgroundTransparency = restingAlpha
-            local label = UI.Label(entry, choice, 10, 0, 115, 34, 16)
+        local entries = {}
+        local activeIndex = indices[handle:GetValue()]
+        for slot = 1, math.min(#choices, visibleRows + 1) do
+            local entry = { Index = 0, Hovered = false }
+            local button = UI.Button(scope, scroll, "", function()
+                local choice = choices[entry.Index]
+                if choice then
+                    dismiss()
+                    handle:SetValue(choice)
+                end
+            end, 158, rowHeight)
+            button.TextTransparency = 1
+            button.Selectable = false
+            local label = UI.Label(button, "", 10, 0, 115, rowHeight, 16)
             label.TextTruncate = Enum.TextTruncate.AtEnd
-            if selected then
-                label.FontFace = UI.Medium
-                local mark = UI.Frame(entry, 132, 0, 20, 34)
-                icons:CreateInterface(mark, "lucide:check", C.Text)
+            local mark = UI.Frame(button, 132, 0, 20, rowHeight)
+            icons:CreateInterface(mark, "lucide:check", C.Text)
+            local function paint()
+                button.BackgroundTransparency = if entry.Hovered or entry.Index == activeIndex
+                    then 0
+                    elseif mark.Visible then 0.45
+                    else 1
             end
-            scope:Connect(entry.MouseEnter, function()
-                entry.BackgroundTransparency = 0
+            scope:Connect(button.MouseEnter, function()
+                entry.Hovered = true
+                paint()
             end)
-            scope:Connect(entry.MouseLeave, function()
-                entry.BackgroundTransparency = restingAlpha
+            scope:Connect(button.MouseLeave, function()
+                entry.Hovered = false
+                paint()
             end)
+            entry.Button, entry.Label, entry.Mark, entry.Paint = button, label, mark, paint
+            entries[slot] = entry
         end
+        local function repaint()
+            local first = math.floor(scroll.CanvasPosition.Y / rowHeight) + 1
+            local selected = handle:GetValue()
+            for slot, entry in ipairs(entries) do
+                local index = first + slot - 1
+                local choice = choices[index]
+                if entry.Index ~= index then
+                    entry.Index, entry.Hovered = index, false
+                end
+                entry.Button.Visible = choice ~= nil
+                if choice then
+                    entry.Button.Position = UDim2.fromOffset(0, (index - 1) * rowHeight)
+                    entry.Button.Text = choice
+                    entry.Label.Text = choice
+                    entry.Label.FontFace = if choice == selected then UI.Medium else UI.Font
+                    entry.Mark.Visible = choice == selected
+                    entry.Paint()
+                end
+            end
+        end
+        local function reveal(index)
+            local top = (index - 1) * rowHeight
+            local offset = scroll.CanvasPosition.Y
+            local bottom = offset + visibleRows * rowHeight
+            if top < offset then
+                scroll.CanvasPosition = Vector2.new(0, top)
+            elseif top + rowHeight > bottom then
+                scroll.CanvasPosition = Vector2.new(0, top + rowHeight - visibleRows * rowHeight)
+            end
+            repaint()
+        end
+        repaintPopup = repaint
+        scope:Connect(scroll:GetPropertyChangedSignal("CanvasPosition"), repaint)
+        scope:Connect(Input.InputBegan, function(input)
+            if input.UserInputType ~= Enum.UserInputType.Keyboard or Input:GetFocusedTextBox() then
+                return
+            end
+            local key = input.KeyCode
+            if key == Enum.KeyCode.Up or key == Enum.KeyCode.Down then
+                activeIndex = math.clamp(activeIndex + (if key == Enum.KeyCode.Up then -1 else 1), 1, #choices)
+                reveal(activeIndex)
+            elseif key == Enum.KeyCode.Return or key == Enum.KeyCode.KeypadEnter then
+                local choice = choices[activeIndex]
+                dismiss()
+                handle:SetValue(choice)
+            end
+        end)
+        reveal(activeIndex)
+        return true
     end
     control = UI.Button(handle.Scope, nil, "", open, 170, 32)
     control.BackgroundTransparency = 0.4
@@ -391,8 +493,14 @@ function Controls.Dropdown(section, options)
     valueLabel.TextTransparency = if options.Disabled then 0.45 else 0
     handle.Scope:Connect(control.SelectionGained, function()
         focused = true
-        edge.Color = C.Focus
+        edge.Color = focusColor
         edge.Transparency = 0.32
+    end)
+    window.Theme:BindColors(handle.Scope, { Focus = true }, function(colors)
+        focusColor = colors.Focus or C.Focus
+        if focused or close then
+            edge.Color = focusColor
+        end
     end)
     handle.Scope:Connect(control.SelectionLost, function()
         focused = false
@@ -404,11 +512,34 @@ function Controls.Dropdown(section, options)
     handle.Paint = function(value)
         control.Text = value
         valueLabel.Text = value
+        if repaintPopup then
+            repaintPopup()
+        end
     end
+    handle.Open = open
     handle.Close = function()
         if close then
             close()
         end
+    end
+    function handle:SetOptions(replacement, silent)
+        if self.Scope.closed then
+            return false, "Component is destroyed"
+        end
+        local nextChoices, nextIndices = dropdownChoices(replacement)
+        if not nextChoices then
+            return false, nextIndices
+        end
+        self:Close()
+        local previousChoices, previousIndices, previousDefault = choices, indices, self.Default
+        choices, indices = nextChoices, nextIndices
+        self.Default = if indices[self.Default] then self.Default else choices[1]
+        local current = self:GetValue()
+        local ok, reason = self:SetValue(if indices[current] then current else self.Default, silent)
+        if not ok then
+            choices, indices, self.Default = previousChoices, previousIndices, previousDefault
+        end
+        return ok, reason
     end
     handle.Paint(handle:GetValue())
     handle.Scope:Give(function()
@@ -419,7 +550,7 @@ function Controls.Dropdown(section, options)
     return handle
 end
 
-function Controls.Input(section, options)
+local function textInput(section, options, search)
     local handle = make(section, options, "", function(value)
         if type(value) == "string" and #value <= (options.MaxLength or 256) then
             return value
@@ -431,11 +562,11 @@ function Controls.Input(section, options)
         handle:GetValue(),
         0,
         0,
-        options.Width or 146,
-        if options.Multiline then (options.Height or 78) else nil
+        options.Width or (if search then 188 else 146),
+        if search then 36 elseif options.Multiline then (options.Height or 78) else nil
     )
-    control.MultiLine = options.Multiline == true
-    if options.Multiline then
+    control.MultiLine = not search and options.Multiline == true
+    if control.MultiLine then
         control.TextWrapped = true
         control.TextXAlignment = Enum.TextXAlignment.Left
         control.TextYAlignment = Enum.TextYAlignment.Top
@@ -446,11 +577,40 @@ function Controls.Input(section, options)
             PaddingBottom = UDim.new(0, 6),
         })
     end
-    control.PlaceholderText = options.Placeholder or ""
-    handle.Paint = function(value)
-        control.Text = value
+    control.PlaceholderText = options.Placeholder or (if search then "Search" else "")
+    local theme = section.Window.Theme
+    local placeholder = control.PlaceholderColor3
+    local function paintInput(colors)
+        control.TextColor3 = colors.Text or C.Text
+        control.BackgroundColor3 = colors.Input or C.Control
+        control.PlaceholderColor3 = colors.Placeholder or placeholder
     end
-    handle.Scope:Connect(control.FocusLost, function()
+    theme:BindColors(handle.Scope, { Text = true, Input = true, Placeholder = true }, paintInput)
+    paintInput(theme.Colors)
+    local widget = control
+    if search then
+        widget = UI.Frame(nil, 0, 0, control.Size.X.Offset, control.Size.Y.Offset)
+        control.Parent = widget
+        control.Size = UDim2.fromScale(1, 1)
+        control.TextSize = 14
+        control.TextXAlignment = Enum.TextXAlignment.Left
+        local iconSlot = UI.Frame(widget, 8, 0, 16, widget.Size.Y.Offset)
+        iconSlot.ZIndex = control.ZIndex + 1
+        section.Window.Icons:CreateInterface(iconSlot, "lucide:search", C.Muted)
+        local padding = UI.New("UIPadding", control)
+        padding.PaddingLeft = UDim.new(0, 30)
+        padding.PaddingRight = UDim.new(0, 9)
+        function handle:Clear()
+            return self:SetValue("")
+        end
+    end
+    handle.Paint = function(value)
+        if control.Text ~= value then
+            control.Text = value
+        end
+    end
+    local event = if search then control:GetPropertyChangedSignal("Text") else control.FocusLost
+    handle.Scope:Connect(event, function()
         if handle.Disabled then
             handle.Paint(handle:GetValue())
             return
@@ -459,8 +619,16 @@ function Controls.Input(section, options)
             handle.Paint(handle:GetValue())
         end
     end)
-    handle.Root = row(section, options, { control }, handle.Scope, handle)
+    handle.Root = row(section, options, { widget }, handle.Scope, handle)
     return handle
+end
+
+function Controls.Input(section, options)
+    return textInput(section, options, false)
+end
+
+function Controls.SearchField(section, options)
+    return textInput(section, options, true)
 end
 
 function Controls.Keybind(section, options)

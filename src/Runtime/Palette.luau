@@ -281,7 +281,11 @@ function Palette:Open()
             local width = if compact then math.clamp(size.X - 24, 320, 540) else 540
             panel.Size = UDim2.fromOffset(width, panelHeight)
             if size.X > 24 and size.Y > 24 then
-                scale.Scale = math.clamp(math.min((size.X - 24) / width, (size.Y - 24) / panelHeight), 0.1, 1)
+                local factor = math.min(1, (size.X - 24) / width, (size.Y - 24) / panelHeight)
+                scale.Scale = factor
+                local half = panelHeight * factor / 2
+                local center = math.clamp(size.Y * 0.44, half + 12, math.max(half + 12, size.Y - half - 12))
+                panel.Position = UDim2.fromScale(0.5, center / size.Y)
             end
             footer.Text = if compact or (Input.TouchEnabled and not Input.KeyboardEnabled)
                 then "Tap a result to open"

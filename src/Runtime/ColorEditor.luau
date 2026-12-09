@@ -29,17 +29,23 @@ function Editor.Equal(a, b)
 end
 
 local function checker(root, width, height, cell)
-    for y = 0, math.ceil(height / cell) - 1 do
-        for x = 0, math.ceil(width / cell) - 1 do
-            local shade = if (x + y) % 2 == 0 then 0.68 else 0.36
-            UI.Frame(
-                root,
-                x * cell,
-                y * cell,
-                math.min(cell, width - x * cell),
-                math.min(cell, height - y * cell),
-                Color3.new(shade, shade, shade)
-            )
+    local colors = { Color3.new(0.68, 0.68, 0.68), Color3.new(0.36, 0.36, 0.36) }
+    local stripWidth = cell * 8
+    for y = 0, height - 1, cell do
+        for x = 0, width - 1, stripWidth do
+            local span = math.min(stripWidth, width - x)
+            local strip = UI.Frame(root, x, y, span, math.min(cell, height - y), white)
+            strip.Name = "CheckerStrip"
+            local phase = (y / cell) % 2
+            local stops = { ColorSequenceKeypoint.new(0, colors[phase + 1]) }
+            -- Limit each strip to eight cells to fit the native ColorSequence keypoint budget.
+            for offset = cell, span - 1, cell do
+                table.insert(stops, ColorSequenceKeypoint.new((offset - 0.01) / span, colors[phase + 1]))
+                phase = 1 - phase
+                table.insert(stops, ColorSequenceKeypoint.new(offset / span, colors[phase + 1]))
+            end
+            table.insert(stops, ColorSequenceKeypoint.new(1, colors[phase + 1]))
+            UI.Gradient(strip, ColorSequence.new(stops))
         end
     end
 end

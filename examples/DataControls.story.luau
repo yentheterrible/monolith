@@ -7,7 +7,7 @@ return function(target)
     section:DataTable({
         Title = "Statistics",
         Columns = { { Id = "name", Title = "Name" }, { Id = "count", Title = "Count" } },
-        Rows = { { name = "Profiles", count = 12 }, { name = "Themes", count = 5 }, { name = "Controls", count = 24 } },
+        Rows = { { name = "Profiles", count = 12 }, { name = "Themes", count = 5 }, { name = "Controls", count = 39 } },
     })
     section
         :TreeView({

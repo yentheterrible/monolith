@@ -10,6 +10,8 @@ local Palette = require(script.Parent.Palette)
 local Mobile = require(script.Parent.Mobile)
 local Branding = require(script.Parent.Branding)
 local Theme = require(script.Parent.Theme)
+local Tooltip = require(script.Parent.Tooltip)
+local ContextMenu = require(script.Parent.ContextMenu)
 local Keybinds = require(script.Parent.Keybinds)
 local Localization = require(script.Parent.Localization)
 local Dialog = require(script.Parent.Dialog)
@@ -483,11 +485,30 @@ function Window:SetTheme(colors, reset)
 end
 
 function Window:GetThemePresets()
-    return Theme.Presets()
+    return Theme.Presets(self.Theme.Custom)
+end
+
+function Window:RegisterTheme(name, colors)
+    if self.Scope.closed or self.Destroying then
+        return false, "Window is destroyed"
+    end
+    return self.Theme:Register(name, colors)
+end
+
+function Window:ExportTheme()
+    return Theme.Export(self:GetTheme())
+end
+
+function Window:ImportTheme(json)
+    local colors, reason = Theme.Import(json)
+    if not colors then
+        return false, reason
+    end
+    return self:SetTheme(colors, true)
 end
 
 function Window:UseTheme(name, overrides)
-    local colors, reason = Theme.Resolve(name, overrides)
+    local colors, reason = Theme.Resolve(name, overrides, self.Theme.Custom)
     if not colors then
         return false, reason
     end
@@ -554,7 +575,18 @@ function Window:RestoreWindow()
 end
 
 function Window:Dialog(options)
+    if self.Tooltip then
+        self.Tooltip()
+    end
     return Dialog.Open(self, options)
+end
+
+function Window:AttachTooltip(anchor, options)
+    return Tooltip.Attach(self, anchor, options)
+end
+
+function Window:OpenContextMenu(anchor, options)
+    return ContextMenu.Open(self, anchor, options)
 end
 
 function Window:Notify(options)
@@ -574,6 +606,9 @@ function Window:Focus()
         end
         table.remove(group, index)
         table.insert(group, self)
+        if previous.Tooltip then
+            previous.Tooltip()
+        end
         previous:_closePopup()
         if previous.Keybinds then
             previous.Keybinds:Cancel()
@@ -667,6 +702,9 @@ function Window:TrackPopup(close)
         close()
         return false
     end
+    if self.Tooltip then
+        self.Tooltip()
+    end
     local previous = self.Popup
     self.Popup = close
     if previous and previous ~= close then
@@ -718,8 +756,13 @@ function Window:SetVisible(visible)
     return true
 end
 
-function Window.PageVisible(section)
-    if not section.Tab.Page.Visible or section.Window.Modal or not section.Window:IsFocused() then
+function Window.PageVisible(section, allowUnfocused)
+    if
+        not section.Tab.Page.Visible
+        or section.Window.Modal
+        or not section.Window.Root.Visible
+        or (not allowUnfocused and not section.Window:IsFocused())
+    then
         return false
     end
     while section do
@@ -1058,6 +1101,12 @@ local function addSection(owner, parent, tab, options, order)
         table.insert(props.Actions, button)
     end
     local composition = Components.Section(parent, props, tab.Window.Material)
+    local theme = tab.Window.Theme
+    local function paintHeader(colors)
+        composition.Label.SetTextColors(colors.Text, colors.Muted)
+    end
+    theme:BindColors(scope, { Text = true, Muted = true }, paintHeader)
+    paintHeader(theme.Colors)
     local section = setmetatable({
         Window = tab.Window,
         Tab = tab,

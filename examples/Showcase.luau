@@ -85,15 +85,42 @@ function UI.Mount(Monolith, parent, showEditor)
         Description = "This showcase uses in-memory storage for this window.",
     })
     local name = settings:Input({ Title = "Profile name", Default = "My profile", MaxLength = 64 })
+    local saved = settings:Dropdown({
+        Title = "Saved profiles",
+        Options = { "No saved profiles" },
+        Disabled = true,
+        Callback = function(selected)
+            name:SetValue(selected)
+        end,
+    })
     local status
-    local function announce(ok, reason)
-        status.Value.Text = if ok then "Done" else tostring(reason)
+    local function announce(ok, reason, message)
+        status.Value.Text = if ok then (message or "Done") else tostring(reason)
+    end
+    local function refreshProfiles()
+        local names, reason = window.Profiles:List()
+        if not names then
+            announce(false, reason)
+            return
+        end
+        local empty = #names == 0
+        saved:SetOptions(if empty then { "No saved profiles" } else names, true)
+        saved:SetDisabled(empty)
+        if table.find(names, name:GetValue()) then
+            saved:SetValue(name:GetValue(), true)
+        end
+    end
+    local function updateProfiles(ok, reason)
+        announce(ok, reason)
+        if ok then
+            refreshProfiles()
+        end
     end
     settings:Button({
         Title = "Save current settings",
         Text = "Save",
         Callback = function()
-            announce(window.Profiles:Save(name:GetValue()))
+            updateProfiles(window.Profiles:Save(name:GetValue()))
         end,
     })
     settings:Button({
@@ -107,7 +134,48 @@ function UI.Mount(Monolith, parent, showEditor)
         Title = "Delete saved profile",
         Text = "Delete",
         Callback = function()
-            announce(window.Profiles:Delete(name:GetValue()))
+            updateProfiles(window.Profiles:Delete(name:GetValue()))
+        end,
+    })
+    local manage = profiles:Section({ Title = "Manage saved profiles" })
+    local destination = manage:Input({ Title = "Destination name", Placeholder = "New profile name", MaxLength = 64 })
+    manage:Button({
+        Title = "Duplicate saved profile",
+        Text = "Duplicate",
+        Callback = function()
+            updateProfiles(window.Profiles:Duplicate(name:GetValue(), destination:GetValue()))
+        end,
+    })
+    manage:Button({
+        Title = "Rename saved profile",
+        Text = "Rename",
+        Callback = function()
+            local ok, reason = window.Profiles:Rename(name:GetValue(), destination:GetValue())
+            if ok then
+                name:SetValue(destination:GetValue())
+            end
+            updateProfiles(ok, reason)
+        end,
+    })
+    manage:Button({
+        Title = "Preview changes",
+        Text = "Preview",
+        Callback = function()
+            local changes, reason = window.Profiles:Preview(name:GetValue())
+            if not changes then
+                announce(false, reason)
+                return
+            end
+            local names = {}
+            for index, change in ipairs(changes) do
+                if index > 4 then
+                    table.insert(names, "…")
+                    break
+                end
+                table.insert(names, change.Id)
+            end
+            local content = if #changes == 0 then "No settings would change" else table.concat(names, ", ")
+            window:Dialog({ Title = "Saved profile changes", Description = content })
         end,
     })
     local io = profiles:Section({
@@ -130,6 +198,7 @@ function UI.Mount(Monolith, parent, showEditor)
         end,
     })
     status = profiles:Section({ Title = "Status" }):Statistic({ Title = "Operation result", Value = "Ready" })
+    refreshProfiles()
 
     local catalog = icons:Section({
         Title = "Icon catalog",

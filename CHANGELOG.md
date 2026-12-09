@@ -2,6 +2,13 @@
 
 ## 0.1.0-dev (unreleased)
 
+- Standard dropdowns pool their visible options, keep valid selections when options change, and support keyboard navigation and dismissal.
+- Added a live SearchField, scoped tooltips and anchored context menus with disabled actions and keyboard navigation.
+- Windows can register named themes and import or export versioned theme JSON. Row text, section text, standard inputs and dropdown focus expose semantic color overrides.
+- Shared pointer listeners run only during active gestures. Chart primitives are reused, searchable controls cache filter text, hidden spinners stop, and the color editor uses fewer checkerboard objects.
+- Data tables support weighted columns and configurable page sizes while caching searchable row text.
+- Added a bounded console and interactive model viewport. Code viewers support Luau highlighting, line numbers, horizontal scrolling and host-provided copy handlers.
+- Added native regression coverage, keyboard and pointer replay, and an offline WindUI benchmark fixture.
 - Native window management, responsive navigation and mobile launcher.
 - Profiles, icon catalog and customizable branding.
 - Live accent/material colors and dark theme presets.

@@ -3,11 +3,12 @@
 ## Implemented in the development branch
 
 - Close, hide, minimize, restore and maximize; responsive navigation and configurable mobile launcher.
-- Branding, live accent and material colors, five dark-oriented presets.
+- Branding, live accent, material, row text and standard input colors, five dark presets, custom window themes, and theme JSON import and export.
 - Centralized keybind dispatch (Press, Hold, Toggle), conflict reporting, and opt-in localization for control titles/descriptions, tab titles and existing section labels.
 - Command palette, notification manager and modal dialogs.
 - Progress, badges, searchable single selection, multi-selection, a two-to-six-stop gradient editor, line and bar charts, paged list boxes, sortable/filterable tables, expandable trees, code viewer, image gallery, image, icon button, spinner, empty/error states.
 - Reduced-motion support for the loading indicator, standard component handles and configuration persistence where applicable.
+- Pooled dropdowns, live search fields, tooltips, and keyboard-aware context menus.
 
 ## Build and test
 
@@ -22,13 +23,15 @@ The check script covers formatting, lint, Luau compilation, source/bundle runtim
 
 Native desktop and touch interactions must be verified: window controls, launcher modes and dragging, keyboard focus/capture and hold release, translated labels, popup/modal cleanup, theme contrast, and icon delivery. Offline rendering and emulation are not proof of real-device behavior.
 
+The local Studio playtest rendered the Components and Configuration screens and showed navigation between them. This smoke check preceded the final viewport and profile example changes. The latest full branch is covered by the offline runtime and native capture suite.
+
 ## Outstanding
 
 - Full light theme and comprehensive foreground/control-color/typography coverage; full accessibility including gamepad verification and text scaling.
-- 3D viewport, password input (no native secure masking contract established), tooltip/context-menu APIs, and expanded icon browsing/diagnostics.
+- Broader viewport asset delivery and input-device coverage, password input, and expanded icon browsing and diagnostics.
 - Rich option icons and dynamic option replacement, additional gradient/color favorites and palettes, persistent command favorites, more extensive public type declarations and documentation website.
 - Choose a project license explicitly before the public release. Existing third-party notices remain intact.
-- Execute native fixtures, formatting, compilation, lint, type checking, visual comparisons and actual client tests.
+- Validate production asset delivery, complete component state coverage, and performance on desktop and mobile devices. See the [offline comparison](benchmarks.md).
 
 Version 0.1.0-dev is a development identifier, not a published release or a claim that runtime tests pass. Do not tag v1.0 while these requirements remain unverified or unresolved.
 

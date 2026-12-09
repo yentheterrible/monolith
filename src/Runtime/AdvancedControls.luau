@@ -158,11 +158,14 @@ return function(Controls, row, make)
 
     local function picker(section, options, multiple)
         local records, lookup = parseOptions(options.Options)
+        local searchText = {}
         local first
         for _, item in ipairs(records) do
-            if not item.Disabled then
+            searchText[item.Id] = string.lower(
+                item.Title .. " " .. item.Id .. " " .. (item.Group or "") .. " " .. (item.Description or "")
+            )
+            if not first and not item.Disabled then
                 first = item.Id
-                break
             end
         end
         assert(multiple or first, "No selectable options")
@@ -289,10 +292,7 @@ return function(Controls, row, make)
                 local query = string.lower(search.Text)
                 table.clear(filtered)
                 for _, item in ipairs(records) do
-                    local haystack = string.lower(
-                        item.Title .. " " .. item.Id .. " " .. (item.Group or "") .. " " .. (item.Description or "")
-                    )
-                    if string.find(haystack, query, 1, true) then
+                    if string.find(searchText[item.Id], query, 1, true) then
                         table.insert(filtered, item)
                     end
                 end
@@ -552,11 +552,31 @@ return function(Controls, row, make)
         local plot = UI.Frame(nil, 0, 0, width, height + 22, C.Surface, 7)
         plot.Size = UDim2.new(1, 0, 0, height + 22)
         local drawing = UI.Frame(plot, 8, 5, width - 16, height)
+        drawing.Name = "ChartDrawing"
         drawing.Size = UDim2.new(1, -16, 0, height)
+        if options.Gridlines == true then
+            for index = 0, 4 do
+                local line = UI.Frame(drawing, 0, 4 + (height - 8) * index / 4, 0, 1, C.Rule)
+                line.Size = UDim2.new(1, 0, 0, 1)
+                line.BackgroundTransparency = 0.4
+            end
+        end
         local footer = UI.Label(plot, "", 8, height + 4, width - 16, 16, 11, C.Muted)
         footer.Size = UDim2.new(1, -16, 0, 16)
+        local units = if type(options.Unit) == "string" and options.Unit ~= "" then " " .. options.Unit else ""
+        footer.TextTruncate = Enum.TextTruncate.AtEnd
+        local segments, markers = {}, {}
+        local function primitive(pool, index, radius, accent)
+            local item = pool[index]
+            if not item then
+                item = UI.Frame(drawing, 0, 0, 0, 0, accent, radius)
+                pool[index] = item
+            end
+            item.BackgroundColor3 = accent
+            item.Visible = true
+            return item
+        end
         local function paint(value)
-            drawing:ClearAllChildren()
             local low, high = math.huge, -math.huge
             for _, number in ipairs(value) do
                 low, high = math.min(low, number), math.max(high, number)
@@ -579,32 +599,38 @@ return function(Controls, row, make)
                     local cell = w / #value
                     local base = y(0)
                     local top = y(number)
-                    UI.Frame(
-                        drawing,
-                        (i - 1) * cell + 1,
-                        math.min(base, top),
-                        math.max(1, cell - 2),
-                        math.max(1, math.abs(base - top)),
-                        accent,
-                        2
-                    )
+                    local bar = primitive(segments, i, 2, accent)
+                    bar.Position = UDim2.fromOffset((i - 1) * cell + 1, math.min(base, top))
+                    bar.Size = UDim2.fromOffset(math.max(1, cell - 2), math.max(1, math.abs(base - top)))
                 else
                     local point = Vector2.new(3 + (i - 1) / math.max(1, #value - 1) * (w - 6), y(number))
                     if previous then
                         local delta = point - previous
                         local middle = (point + previous) / 2
-                        local line = UI.Frame(drawing, middle.X, middle.Y, math.max(1, delta.Magnitude), 2, accent, 1)
+                        local line = primitive(segments, i - 1, 1, accent)
+                        line.Position = UDim2.fromOffset(middle.X, middle.Y)
+                        line.Size = UDim2.fromOffset(math.max(1, delta.Magnitude), 2)
                         line.AnchorPoint = Vector2.new(0.5, 0.5)
                         line.Rotation = math.deg(math.atan2(delta.Y, delta.X))
                     end
                     if #value <= 16 then
-                        local dot = UI.Frame(drawing, point.X, point.Y, 5, 5, accent, 3)
+                        local dot = primitive(markers, i, 3, accent)
+                        dot.Position = UDim2.fromOffset(point.X, point.Y)
+                        dot.Size = UDim2.fromOffset(5, 5)
                         dot.AnchorPoint = Vector2.new(0.5, 0.5)
                     end
                     previous = point
                 end
             end
-            footer.Text = string.format("%.4g – %.4g", low, high)
+            local used = if bars then #value else #value - 1
+            for index = used + 1, #segments do
+                segments[index].Visible = false
+            end
+            local markerCount = if not bars and #value <= 16 then #value else 0
+            for index = markerCount + 1, #markers do
+                markers[index].Visible = false
+            end
+            footer.Text = string.format("%.4g – %.4g%s", low, high, units)
         end
         handle.Paint = paint
         local props = table.clone(options)

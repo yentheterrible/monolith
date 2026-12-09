@@ -1,0 +1,8 @@
+[
+  { "t": 0.25, "type": "key", "key": "Down" },
+  { "t": 0.26, "type": "key", "key": "Down", "down": false },
+  { "t": 0.35, "type": "key", "key": "Down" },
+  { "t": 0.36, "type": "key", "key": "Down", "down": false },
+  { "t": 0.45, "type": "key", "key": "Return" },
+  { "t": 0.46, "type": "key", "key": "Return", "down": false }
+]

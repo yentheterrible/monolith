@@ -16,9 +16,9 @@ Build anything from a compact settings panel to a complete multi-window applicat
 
 <br>
 
-<img src="https://monolith.yentheterrible.workers.dev/assets/foundation.webp" alt="Monolith window with graphite materials and a blue accent" width="900">
+<img src="docs/previews/desktop-dropdown.png" alt="Monolith in Graphite with a large selection menu open" width="900">
 
-<sub>Interface preview · Graphite appearance · Development build cb01e33</sub>
+<sub>Graphite appearance · <a href="docs/previews/mobile-dropdown.png">Mobile preview</a></sub>
 
 </div>
 
@@ -137,19 +137,19 @@ A window owns its navigation, controls and runtime resources. Sections organize 
 
 ## Component library
 
-Monolith includes **24 standard, advanced and data-display constructors**, alongside layout primitives.
+Monolith includes **39 standard, advanced and data-display constructors**, alongside layout primitives and the `TextInput` alias.
 
-**Standard · 7 components**
+**Standard · 20 components**
 
-`Button` · `Toggle` · `Slider` · `Dropdown` · `Input` · `Keybind` · `ColorPicker`
+`Button` · `Toggle` · `Slider` · `Dropdown` · `Input` · `SearchField` · `Keybind` · `ColorPicker` · `Checkbox` · `TriStateCheckbox` · `RadioGroup` · `SegmentedControl` · `NumberInput` · `Stepper` · `RangeSlider` · `MultilineInput` · `Label` · `Heading` · `Paragraph` · `RichText`
 
 **Advanced · 7 components**
 
 `Progress` · `Badge` · `SearchableDropdown` · `MultiSelect` · `GradientEditor` · `LineChart` · `BarChart`
 
-**Data & content · 10 components**
+**Data & content · 12 components**
 
-`ListBox` · `DataTable` · `TreeView` · `CodeViewer` · `ImageGallery` · `Spinner` · `EmptyState` · `ErrorState` · `Image` · `IconButton`
+`ListBox` · `DataTable` · `TreeView` · `CodeViewer` · `ImageGallery` · `Spinner` · `EmptyState` · `ErrorState` · `Image` · `IconButton` · `Console` · `Viewport`
 
 [Browse the complete component reference ↗](https://monolith.yentheterrible.workers.dev/docs/controls/)
 
@@ -159,10 +159,20 @@ Monolith includes **24 standard, advanced and data-display constructors**, along
 <br>
 
 ```lua
-Section:Dropdown({
+local Quality = Section:Dropdown({
     Title = "Quality",
     Options = { "Draft", "Standard", "High" },
     Default = "Standard",
+})
+
+Quality:SetOptions({ "Standard", "High", "Ultra" })
+
+Section:SearchField({
+    Title = "Filter projects",
+    Placeholder = "Search projects",
+    Callback = function(Query)
+        print("Filter:", Query)
+    end,
 })
 
 Section:Input({
@@ -183,6 +193,8 @@ Section:Keybind({
 ```
 
 </details>
+
+See [selection and overlay APIs](docs/controls-and-overlays.md) for option replacement, tooltips, context menus and native examples.
 
 <details>
 <summary><b>Advanced controls</b> · View examples</summary>
@@ -335,7 +347,7 @@ Window:SetTheme({
 })
 ```
 
-Use `GetTheme()`, `GetThemePresets()` and `ResetTheme()` to inspect or restore appearance. At creation, the `Material` option also supports opacity, independent sidebar and popup opacity, tint, lighting, shadows and borders.
+Use `GetTheme()`, `GetThemePresets()` and `ResetTheme()` to inspect or restore appearance. `RegisterTheme(name, colors)` adds a preset for one window. `ExportTheme()` returns versioned JSON, and `ImportTheme(json)` validates and applies it. Store the JSON through your application's storage adapter to restore it across sessions. `Text` and `Muted` style row and section text, `Input` and `Placeholder` style standard inputs and search fields, and `Focus` styles the standard dropdown outline. The `Material` constructor option supports independent window, sidebar, group, and popup opacity, plus tint, lighting, shadows, and borders.
 
 <details>
 <summary><b>Live color customization</b></summary>
@@ -523,9 +535,9 @@ Monolith is designed to avoid unnecessary work while an interface is idle.
 - Reduced-motion option for the loading indicator.
 - Reproducible bundling and automated source/bundle runtime checks.
 
-The current development build has undergone offline runtime and visual verification. Actual client FPS, memory consumption, startup latency, touch behavior and asset delivery still require further testing. No comparative performance claims are made.
+The development build passed offline runtime and native visual verification. The benchmark reports GUI instance counts and whole-process emulator timings. Client FPS, memory, startup latency, touch behavior, and asset delivery still require further testing.
 
-[Performance harness](tests/performance.harness.luau) · [Runtime tests](tests/runtime.story.luau) · [Verification notes](docs/release-verification.md)
+[Benchmark methodology and results](docs/benchmarks.md) · [Runtime tests](tests/runtime.harness.luau) · [Verification notes](docs/release-verification.md)
 
 ## Examples
 
@@ -545,6 +557,9 @@ The current development build has undergone offline runtime and visual verificat
 | [Data controls](examples/DataControls.story.luau) | Tables, trees and content |
 | [Chart details](examples/ChartDetails.story.luau) | Line and bar charts |
 | [Dropdown](examples/DropdownOpen.story.luau) | Searchable selections |
+| [Large dropdown](examples/LargeDropdown.story.luau) | A 1,000-option menu with pooled rows |
+| [Context menu](examples/ContextMenu.story.luau) | Anchored actions and disabled states |
+| [3D viewport](examples/Viewport.story.luau) | Model preview, orbit and zoom |
 | [Command palette](examples/CommandPalette.story.luau) | Commands and searchable settings |
 | [Notifications](examples/Notifications.story.luau) | Progress and notification actions |
 | [Mobile launcher](examples/MobileLauncher.story.luau) | Compact navigation and restoration |
