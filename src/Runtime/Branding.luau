@@ -1,6 +1,33 @@
 local UI = require(script.Parent.UI)
 local Branding = {}
 
+function Branding.Validate(options)
+    options = options or {}
+    assert(type(options) == "table", "Branding must be a table")
+    assert(options.Enabled == nil or type(options.Enabled) == "boolean", "Branding.Enabled must be a boolean")
+    local size = options.Size or 38
+    assert(type(size) == "number" and size >= 20 and size <= 54, "Branding.Size must be 20–54")
+    local iconSize = options.IconSize or math.min(26, size - 8)
+    assert(type(iconSize) == "number" and iconSize >= 8 and iconSize <= size, "Invalid branding icon size")
+    assert(
+        options.Icon == nil or type(options.Icon) == "string" or type(options.Icon) == "number",
+        "Invalid branding icon"
+    )
+    assert(options.IconColor == nil or typeof(options.IconColor) == "Color3", "Invalid branding icon color")
+    assert(options.BackgroundColor == nil or typeof(options.BackgroundColor) == "Color3", "Invalid branding background")
+    local alpha = options.BackgroundTransparency or 0
+    assert(type(alpha) == "number" and alpha >= 0 and alpha <= 1, "Invalid branding transparency")
+    return {
+        Enabled = options.Enabled ~= false,
+        Size = size,
+        IconSize = iconSize,
+        Icon = options.Icon,
+        IconColor = options.IconColor,
+        BackgroundColor = options.BackgroundColor or Color3.fromHex("27323F"),
+        BackgroundTransparency = alpha,
+    }
+end
+
 function Branding.Stone(parent, size)
     local stone = UI.Frame(parent, 0, 0, math.round(size * 16 / 38), math.round(size * 26 / 38), Color3.new(1, 1, 1), 2)
     stone.AnchorPoint = Vector2.new(0.5, 0.5)

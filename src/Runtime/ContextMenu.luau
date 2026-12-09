@@ -5,7 +5,7 @@ local UI = require(script.Parent.UI)
 local ContextMenu = {}
 
 function ContextMenu.Open(window, anchor, options)
-    if window.Scope.closed or window.Destroying or not window.Root.Visible then
+    if window.Scope.closed or window.Destroying or not window:IsVisible() then
         return nil, "Expected a visible window"
     end
     if typeof(anchor) ~= "Instance" or not anchor:IsA("GuiObject") or not anchor:IsDescendantOf(window.Root) then
@@ -45,7 +45,7 @@ function ContextMenu.Open(window, anchor, options)
         end
     end
     local height = if window.Compact or Input.TouchEnabled then 44 else 36
-    panel, scope = UI.Popup(window.Overlay, anchor, 224, #actions * height + 12, close, window.Material)
+    panel, scope = UI.Popup(window.Overlay, anchor, 224, #actions * height + 12, close, window.Material, "ContextMenu")
     panel.Name = "MonolithContextMenu"
     if not window:TrackPopup(close) then
         close()

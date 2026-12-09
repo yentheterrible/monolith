@@ -14,7 +14,8 @@ export type Options = {
     Tint: Color3?,
 }
 
-export type Role = "Window" | "Sidebar" | "Group" | "Popup"
+type BaseRole = "Window" | "Sidebar" | "Group" | "Popup"
+export type Role = BaseRole | "Dialog" | "Dropdown" | "Tooltip" | "Notification" | "ContextMenu"
 
 type TargetEntries = { [GuiObject]: { Role: Role, CustomColor: Color3? } }
 type Targets = typeof(setmetatable({} :: TargetEntries, { __mode = "k" }))
@@ -45,7 +46,7 @@ type Profile = {
 
 -- Transmission is relative to the window. Child fills transmit the window
 -- tint as well as the surroundings, while popups have less bleed-through.
-local profiles: { [Role]: Profile } = {
+local profiles: { [string]: Profile } = {
     Window = {
         Base = Color3.fromHex("181819"),
         Highlight = Color3.fromHex("242426"),
@@ -81,6 +82,17 @@ local profiles: { [Role]: Profile } = {
         Shadow = { 24, 10, 0.35 },
     },
 }
+local baseRoles: { [Role]: BaseRole } = {
+    Window = "Window",
+    Sidebar = "Sidebar",
+    Group = "Group",
+    Popup = "Popup",
+    Dialog = "Popup",
+    Dropdown = "Popup",
+    Tooltip = "Popup",
+    Notification = "Popup",
+    ContextMenu = "Popup",
+}
 
 function Material.new(options: Options?, colors: { [string]: Color3 }?): Settings
     local supplied: Options = options or {}
@@ -114,20 +126,21 @@ end
 Material.Default = Material.new()
 
 function Material.apply(target: GuiObject, role: Role, settings: Settings, customColor: Color3?)
-    local profile = profiles[role]
+    local baseRole = baseRoles[role]
+    local profile = profiles[baseRole]
     if settings.Targets then
         settings.Targets[target] = { Role = role, CustomColor = customColor }
     end
-    local chosen = customColor or (settings.Colors and settings.Colors[role])
+    local chosen = customColor or (settings.Colors and (settings.Colors[role] or settings.Colors[baseRole]))
     if customColor == nil and chosen == profile.Base then
         chosen = nil
     end
     local base = chosen or profile.Base
     local transmission = (1 - settings.Opacity) * profile.Transmission
-    local override = if role == "Sidebar"
+    local override = if baseRole == "Sidebar"
         then settings.SidebarOpacity
-        elseif role == "Group" then settings.GroupOpacity
-        elseif role == "Popup" then settings.PopupOpacity
+        elseif baseRole == "Group" then settings.GroupOpacity
+        elseif baseRole == "Popup" then settings.PopupOpacity
         else nil
     if override then
         transmission = 1 - override
@@ -163,7 +176,7 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
     if profile.Rim and settings.Borders then
         local rim = Instance.new("UIStroke")
         rim.Name = "MaterialRim"
-        rim.Color = Color3.fromHex("B9C2D7")
+        rim.Color = (settings.Colors and settings.Colors.Border) or Color3.fromHex("B9C2D7")
         rim.Thickness = 1
         rim.Transparency = profile.Rim
         if settings.Lighting then
@@ -183,7 +196,7 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
         if supported then
             shadow.BlurRadius = UDim.new(0, shadowProfile[1])
             shadow.Name = "MaterialShadow"
-            shadow.Color = Color3.new()
+            shadow.Color = (settings.Colors and settings.Colors.Shadow) or Color3.new()
             shadow.Offset = UDim2.fromOffset(0, shadowProfile[2])
             shadow.Transparency = shadowProfile[3]
             shadow.ShowBehindParent = true
@@ -208,7 +221,10 @@ function Material.refresh(settings: Settings, changed: { [string]: boolean })
     for target, binding in pairs(table.clone(targets)) do
         if target.Parent == nil then
             targets[target] = nil
-        elseif changed[binding.Role] and binding.CustomColor == nil then
+        elseif
+            (changed[binding.Role] or changed[baseRoles[binding.Role]] or changed.Border or changed.Shadow)
+            and binding.CustomColor == nil
+        then
             for _, child in ipairs(target:GetChildren()) do
                 if child.Name == "MaterialLight" or child.Name == "MaterialRim" or child.Name == "MaterialShadow" then
                     child:Destroy()

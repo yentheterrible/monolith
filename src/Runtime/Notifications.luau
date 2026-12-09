@@ -48,7 +48,8 @@ function Notifications:_layout()
             height += item.Height + 8
         end
     end
-    local launcher = self.Window.MobileLauncher and self.Window.MobileLauncher.Button
+    local floating = self.Window.Launcher and self.Window.Launcher.Floating
+    local launcher = floating and floating.Button
     local top = false
     local available = bounds.Y - 32
     if launcher and launcher.Visible then
@@ -84,7 +85,7 @@ function Notifications:_mount(item)
         item.Panel = nil
         item.Scale = nil
     end)
-    Material.apply(panel, "Popup", window.Material)
+    Material.apply(panel, "Notification", window.Material)
     item.Scale = UI.New("UIScale", panel, {})
     local color = if item.Kind == "Info" then window.Theme.Colors.Accent else colors[item.Kind]
     local indicator = UI.Frame(panel, 12, 14, 5, 24, color, 3)

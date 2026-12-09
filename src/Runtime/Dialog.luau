@@ -76,7 +76,7 @@ function Dialog.Open(window, options)
         panel.Position = UDim2.fromScale(0.5, 0.5)
         panel.Active = true
         result.Root = panel
-        Material.apply(panel, "Popup", window.Material)
+        Material.apply(panel, "Dialog", window.Material)
         local scale = UI.New("UIScale", panel, {})
         local function fit()
             local size = cover.AbsoluteSize

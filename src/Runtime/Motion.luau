@@ -1,0 +1,124 @@
+local TweenService = game:GetService("TweenService")
+local GuiService = game:GetService("GuiService")
+
+local Motion = {}
+Motion.__index = Motion
+
+local durations = { Window = 0.20, Navigation = 0.16, Controls = 0.12, Overlay = 0.14, Launcher = 0.12 }
+
+function Motion.Validate(options)
+    options = options or {}
+    assert(type(options) == "table", "Motion must be a table")
+    assert(options.Enabled == nil or type(options.Enabled) == "boolean", "Motion.Enabled must be a boolean")
+    assert(
+        options.ReducedMotion == nil or type(options.ReducedMotion) == "boolean",
+        "Motion.ReducedMotion must be a boolean"
+    )
+    local speed = options.Speed or 1
+    assert(type(speed) == "number" and speed >= 0.1 and speed <= 8, "Motion.Speed must be 0.1–8")
+    local settings = { Enabled = options.Enabled ~= false, ReducedMotion = options.ReducedMotion == true }
+    for name, default in pairs(durations) do
+        local spec = options[name]
+        assert(spec == nil or spec == false or type(spec) == "table", "Invalid motion category " .. name)
+        local config = if type(spec) == "table" then spec else {}
+        local duration = if spec == false then 0 else config.Duration or default
+        local style = config.EasingStyle or Enum.EasingStyle.Quad
+        local direction = config.EasingDirection or Enum.EasingDirection.Out
+        assert(type(duration) == "number" and duration >= 0 and duration <= 2, "Invalid motion duration for " .. name)
+        assert(typeof(style) == "EnumItem" and style.EnumType == Enum.EasingStyle, "Invalid motion easing style")
+        assert(
+            typeof(direction) == "EnumItem" and direction.EnumType == Enum.EasingDirection,
+            "Invalid motion easing direction"
+        )
+        settings[name] = TweenInfo.new(duration / speed, style :: Enum.EasingStyle, direction :: Enum.EasingDirection)
+    end
+    return settings
+end
+
+function Motion.new(scope, settings)
+    local self = setmetatable({ Settings = settings, Jobs = {} }, Motion)
+    scope:Give(function()
+        for key in pairs(self.Jobs) do
+            self:Cancel(key)
+        end
+    end)
+    return self
+end
+
+function Motion:Cancel(key)
+    local job = self.Jobs[key]
+    if job then
+        self.Jobs[key] = nil
+        job.Detach()
+        job.Connection:Disconnect()
+        job.Tween:Cancel()
+        job.Tween:Destroy()
+    end
+end
+
+function Motion:FinishAll()
+    for key, job in pairs(table.clone(self.Jobs)) do
+        if self.Jobs[key] == job then
+            self:Cancel(key)
+            job.Apply()
+        end
+    end
+end
+
+function Motion:Enabled(category)
+    return self.Settings.Enabled
+        and not self.Reduced
+        and not self.Settings.ReducedMotion
+        and self.Settings[category].Time > 0
+end
+
+function Motion:Play(scope, category, target, goals, done, key)
+    key = key or target
+    self:Cancel(key)
+    if scope.closed then
+        return
+    end
+    local function apply()
+        for property, value in pairs(goals) do
+            target[property] = value
+        end
+        if done then
+            done()
+        end
+    end
+    local changed = false
+    for property, value in pairs(goals) do
+        if target[property] ~= value then
+            changed = true
+            break
+        end
+    end
+    if not changed or not self:Enabled(category) then
+        apply()
+        return
+    end
+    local tween = TweenService:Create(target, self.Settings[category], goals)
+    local job = { Tween = tween, Apply = apply }
+    job.Detach = scope:Give(function()
+        self:Cancel(key)
+    end)
+    job.Connection = tween.Completed:Connect(function(state)
+        if self.Jobs[key] == job then
+            self:Cancel(key)
+            if state == Enum.PlaybackState.Completed and done and not scope.closed then
+                done()
+            end
+        end
+    end)
+    self.Jobs[key] = job
+    tween:Play()
+end
+
+function Motion.SystemReduced()
+    local available, reduced = pcall(function()
+        return GuiService.ReducedMotionEnabled
+    end)
+    return available and reduced == true
+end
+
+return Motion

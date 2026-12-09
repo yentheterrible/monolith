@@ -68,7 +68,7 @@ function Tooltip.Attach(window, anchor, options)
         box.Name = "MonolithTooltip"
         box.ZIndex = 8
         box.AutomaticSize = Enum.AutomaticSize.Y
-        Material.apply(box, "Popup", window.Material)
+        Material.apply(box, "Tooltip", window.Material)
         local label = UI.Label(box, text, 9, 0, 1, 28, 13)
         label.Size = UDim2.new(1, -18, 0, 28)
         label.TextWrapped = true

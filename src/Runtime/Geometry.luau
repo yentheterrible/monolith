@@ -69,6 +69,8 @@ end
 function Geometry.new(scope, root, surface, scale, initial, layout)
     local self = setmetatable(initial, Geometry)
     self.Root = root
+    self.FramePosition = root.Position
+    self.FrameSize = root.Size
     self.Surface = surface
     self.Scale = scale
     self.OnLayout = layout
@@ -85,10 +87,10 @@ function Geometry:Layout()
         return
     end
     local available = viewport - Vector2.new(2 * MARGIN, 2 * MARGIN)
-    local compact = self.Responsive and viewport.X < 640
+    local compact = self.Responsive and (if self.CompactFor then self.CompactFor(viewport) else viewport.X < 640)
     local wanted = if self.Maximized or compact then available else self.Size
-    local width = math.clamp(wanted.X, if compact then 420 else self.Min.X, self.Max.X)
-    local height = math.clamp(wanted.Y, if compact then 320 else self.Min.Y, self.Max.Y)
+    local width = math.clamp(wanted.X, if compact then 286 else self.Min.X, self.Max.X)
+    local height = math.clamp(wanted.Y, if compact then 286 else self.Min.Y, self.Max.Y)
     local scaling = math.min(1, available.X / width, available.Y / height)
     if not self.Maximized and not compact then
         self.Size = Vector2.new(width, height)
@@ -106,6 +108,7 @@ function Geometry:Layout()
         then UDim2.fromScale(0.5, 0.5)
         else UDim2.fromOffset(x, y)
     self.Compact = compact
+    self.FramePosition, self.FrameSize = self.Root.Position, self.Root.Size
     self.OnLayout(compact)
 end
 

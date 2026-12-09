@@ -160,7 +160,7 @@ local function check(Monolith, target)
 end
 
 local function checkManagers(Monolith, target)
-    local window = Monolith.CreateWindow(target, { Title = "Manager fixture" })
+    local window = Monolith.CreateWindow(target, { Title = "Manager fixture", CommandPalette = true })
     local tab = window:CreateTab({ Title = "Appearance" })
     local section = tab:Section({ Title = "Display" })
     local toggle = section:Toggle({ Title = "Keyboard hints", Id = "hints", SearchKeywords = "shortcuts" })
@@ -223,6 +223,8 @@ end
 local function checkWindowOptions(Monolith, target)
     local window = Monolith.CreateWindow(target, {
         CloseBehavior = "Hide",
+        CommandPalette = true,
+        ReducedMotion = true,
         Logo = "lucide:settings",
         Theme = { Accent = Color3.fromHex("9D82DC"), Window = Color3.fromHex("191629") },
         MobileLauncher = { Mode = "On", ShowWhenOpen = true, Size = 52 },
@@ -235,10 +237,10 @@ local function checkWindowOptions(Monolith, target)
     assert(window.CommandPalette:Open())
     assert(window:Minimize() and not window.Root.Visible and not window.Overlay.Visible)
     assert(not window.Modal and not window.CommandPalette.OpenScope)
-    assert(window.MobileLauncher.Button.Visible and not window.Restore.Visible)
-    assert(window:SetMobileLauncherMode("Off") and window.Restore.Visible)
-    assert(not window.MobileLauncher.Button.Visible)
-    assert(window:RestoreWindow() and window.Root.Visible and window.Overlay.Visible and not window.Restore.Visible)
+    assert(window.MobileLauncher.Button.Visible and not window.Surface:FindFirstChild("RestoreWindow"))
+    assert(window:SetMobileLauncherMode("Off") and window.VisibilityKey == "K")
+    assert(not window.MobileLauncher.Button or not window.MobileLauncher.Button.Visible)
+    assert(window:RestoreWindow() and window.Root.Visible and window.Overlay.Visible)
     assert(window:SetMaximized(true) and window:GetGeometry().Maximized)
     assert(window:SetMaximized(false) and not window:GetGeometry().Maximized)
     assert(window:SetTheme({ Accent = Color3.fromHex("60CDA0"), Sidebar = Color3.fromHex("252437") }))
@@ -258,7 +260,7 @@ local function checkWindowOptions(Monolith, target)
     window:Destroy()
     window:Destroy()
     assert(not window:SetMaximized(true))
-    assert(not window.MobileLauncher.Button.Parent)
+    assert(not window.MobileLauncher.Button or not window.MobileLauncher.Button.Parent)
     assert(next(window.Theme.Bindings) == nil and next(window.Material.Targets) == nil)
     local denied = Monolith.CreateWindow(target, {
         CloseBehavior = "Destroy",
@@ -269,7 +271,7 @@ local function checkWindowOptions(Monolith, target)
     })
     assert(not denied:RequestClose() and denied.Root.Visible)
     denied:Destroy()
-    local destroyed = Monolith.CreateWindow(target, { MobileLauncher = { Mode = "Off" } })
+    local destroyed = Monolith.CreateWindow(target, { MobileLauncher = { Mode = "Off" }, ReducedMotion = true })
     assert(destroyed:RequestClose() and destroyed.Scope.closed)
 end
 

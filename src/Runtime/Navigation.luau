@@ -97,11 +97,14 @@ function Navigation:Refresh()
             local visible = not unavailable and (if query == "" then not folded else match or childMatch)
             local button = item.Button
             button.LayoutOrder = index
+            button.Size = if self.Window.HorizontalNavigation
+                then UDim2.fromOffset(math.clamp(#item.Title * 8 + 48, 92, 180), 40)
+                else UDim2.new(1, 0, 0, if item.IsCategory then 32 else 38)
             button.Visible = visible
             button.Interactable = not inactive
             button.Selectable = visible and not inactive
             if item.UpdateIndent then
-                item.UpdateIndent(math.min(depth, 4) * 9)
+                item.UpdateIndent(if self.Window.HorizontalNavigation then 0 else math.min(depth, 4) * 9)
             end
             if item.Paint then
                 item.Paint()
