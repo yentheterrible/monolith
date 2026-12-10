@@ -271,7 +271,7 @@ function Theme:Refresh(changed)
     for key, binding in pairs(table.clone(self.Bindings)) do
         if self.Bindings[key] == binding then
             for role in pairs(changed) do
-                if binding.Roles[role] then
+                if not binding.Roles or binding.Roles[role] then
                     local ok, reason = pcall(binding.Paint, self.Colors)
                     if not ok then
                         warn("[Monolith] Theme update: " .. tostring(reason))

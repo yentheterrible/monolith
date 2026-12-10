@@ -35,6 +35,7 @@ try {
     foreach ($fixture in @(
         @{ File = 'standard-components'; Marker = 'StandardComponentsPassed'; Seconds = 3 },
         @{ File = 'core-experience'; Marker = 'CoreExperiencePassed'; Seconds = 3 },
+        @{ File = 'navigation-groups'; Marker = 'NavigationGroupsPassed'; Seconds = 2 },
         @{ File = 'performance'; Marker = 'PerformancePassed'; Seconds = 5 }
     )) {
         $fixtureResult = & "$cache/ree/ree.exe" run --offline --seconds $fixture.Seconds --rojo tests/runtime.project.json --harness "tests/$($fixture.File).harness.luau"
@@ -112,6 +113,21 @@ try {
         @{ Story = 'CoreExperience'; Size = '844x390'; Device = 'touch'; Tabs = 'Fit'; ActiveTab = 'About'; Name = 'Tabs-Fit-844x390'; Actions = 'tests/mobile-tabs-fit.actions.json' },
         @{ Story = 'CoreExperience'; Size = '844x390'; Device = 'touch'; Tabs = 'Scroll'; ActiveTab = 'Advanced'; Name = 'Tabs-Overflow-844x390'; Actions = 'tests/mobile-tabs-scroll.actions.json' }
     )
+    $captures += @(
+        @{ Story = 'Applications'; Size = '1440x900'; Name = 'Relay-Desktop'; Controls = @{ Application = 'Relay' }; AppNode = 'BroadcastSummary'; Grouped = $true },
+        @{ Story = 'Applications'; Size = '844x390'; Name = 'Relay-Landscape'; Controls = @{ Application = 'Relay'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'BroadcastSummary'; Grouped = $true },
+        @{ Story = 'Applications'; Size = '390x844'; Name = 'Relay-Portrait'; Controls = @{ Application = 'Relay'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'BroadcastSummary'; Actions = 'tests/showcase-drawer.actions.json'; Grouped = $true },
+        @{ Story = 'Applications'; Size = '844x390'; Name = 'Relay-Landscape-Scroll'; Controls = @{ Application = 'Relay'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Settings'; PageSelected = $true; Actions = 'tests/showcase-landscape-scroll.actions.json' },
+        @{ Story = 'Applications'; Size = '390x844'; Name = 'Relay-Portrait-Scroll'; Controls = @{ Application = 'Relay'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Settings'; PageSelected = $true; Actions = 'tests/showcase-portrait-scroll.actions.json' },
+        @{ Story = 'Applications'; Size = '1120x760'; Name = 'Relay-Dialog'; Controls = @{ Application = 'Relay'; Overlay = 'Dialog' }; AppNode = 'Dialog' },
+        @{ Story = 'Applications'; Size = '1120x760'; Name = 'Relay-Notification'; Controls = @{ Application = 'Relay'; Overlay = 'Notification' }; AppNode = 'MonolithNotification' },
+        @{ Story = 'Applications'; Size = '1440x900'; Name = 'Relay-Save-Profile'; Controls = @{ Application = 'Relay' }; AppNode = 'MonolithNotification'; Actions = 'tests/showcase-profile.actions.json' },
+        @{ Story = 'Applications'; Size = '1440x900'; Name = 'Northline'; Controls = @{ Application = 'Northline' }; AppNode = 'PatrolDate' },
+        @{ Story = 'Applications'; Size = '1120x760'; Name = 'Quick-Note'; Controls = @{ Application = 'Notes' }; AppNode = 'Draft' }
+    )
+    foreach ($pack in @('Lucide', 'Solar', 'Gravity', 'Craft', 'Aliases')) {
+        $captures += @{ Story = 'IconProviders'; Size = '1040x720'; Name = "Icons-$pack"; Controls = @{ Pack = $pack }; AppNode = 'Interface symbols'; Pack = $pack }
+    }
     $resizeBaselines = @{}
     foreach ($preset in @('Graphite', 'Midnight', 'Slate', 'OLED', 'HighContrastDark')) {
         $captures += @{ Story = 'ThemePresets'; Size = '1120x760'; Name = "Theme-$preset"; Preset = $preset }
@@ -136,6 +152,12 @@ try {
             } | ConvertTo-Json))
             $renderArgs += @('--mode', 'play', '--topbar-inset', '58', '--all-layers', '1', '--controls', $controls)
         }
+        if ($capture.Play) { $renderArgs += @('--mode', 'play', '--topbar-inset', '58', '--all-layers', '1') }
+        if ($capture.Controls) {
+            $controls = Join-Path $output "$name.json"
+            [IO.File]::WriteAllText((Join-Path $PWD $controls), ($capture.Controls | ConvertTo-Json))
+            $renderArgs += @('--controls', $controls)
+        }
         if ($capture.Preset) {
             $controls = Join-Path $output "$name.json"
             [IO.File]::WriteAllText((Join-Path $PWD $controls), (@{ Preset = $capture.Preset } | ConvertTo-Json))
@@ -146,7 +168,7 @@ try {
         $artifact = if ($SceneOnly) { 'scene.json' } else { 'render.png' }
         if ($renderStatus -or !(Test-Path (Join-Path $destination $artifact))) { throw "Render failed for $destination" }
         $report | Set-Content -Encoding UTF8 (Join-Path $destination 'check-output.json')
-        if ($capture.Selected -or $capture.Contained -or $capture.Preset -or $capture.Camera -or $capture.Launcher -or $capture.Tabs) {
+        if ($capture.Selected -or $capture.Contained -or $capture.Preset -or $capture.Camera -or $capture.Launcher -or $capture.Tabs -or $capture.AppNode) {
             $scene = Get-Content -Raw (Join-Path $destination 'scene.json') | ConvertFrom-Json
         }
         if ($capture.Launcher) {
@@ -202,6 +224,20 @@ try {
             foreach ($tab in $required) {
                 if ($tab.rect[1] -lt $nav.rect[1] - 1 -or ($tab.rect[1] + $tab.rect[3]) -gt ($nav.rect[1] + $nav.rect[3] + 1)) {
                     throw "Sidebar tab $($tab.name) is clipped in $destination"
+                }
+            }
+        }
+        if ($capture.AppNode) {
+            if (!($scene.nodes | Where-Object { $_.name -eq $capture.AppNode -and $_.visible -and (!$capture.PageSelected -or $_.class -eq 'ScrollingFrame') })) {
+                throw "Missing showcase content $($capture.AppNode) in $destination"
+            }
+            if ($capture.Grouped -and !($scene.nodes | Where-Object { $_.name -eq 'Production Group' -and $_.visible })) {
+                throw "Expected grouped navigation in $destination"
+            }
+            if ($capture.Pack) {
+                $assetNodes = @($scene.nodes | Where-Object { $_.class -eq 'ImageLabel' -and $_.path -like '*Interface symbols*' -and $_.image.uri -like 'rbxassetid://*' })
+                if ($assetNodes.Count -lt 3 -or ($capture.Pack -eq 'Craft' -and !($assetNodes | Where-Object { $_.image.rectSize[0] -gt 0 }))) {
+                    throw "Expected catalog mappings and atlas metadata in $destination"
                 }
             }
         }

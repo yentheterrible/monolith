@@ -5,7 +5,8 @@
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
       "Monolith": { "$path": "src" },
-      "MonolithShowcase": { "$path": "examples/Showcase.luau" }
+      "MonolithShowcase": { "$path": "examples/Showcase.luau" },
+      "MonolithApplications": { "$path": "examples/Applications.luau" }
     },
     "StarterPlayer": {
       "$className": "StarterPlayer",

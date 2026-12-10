@@ -144,6 +144,53 @@ function UI.StyleButton(button, rest, hover, pressed, motion)
     end
 end
 
+function UI.TintIcon(icon, color, transparency)
+    if not icon then
+        return
+    end
+    local alpha = transparency or 0
+    for _, item in ipairs(icon:GetDescendants()) do
+        if item:IsA("ImageLabel") then
+            item.ImageColor3, item.ImageTransparency = color, alpha
+        elseif item:IsA("Frame") and item.BackgroundTransparency < 1 then
+            item.BackgroundColor3, item.BackgroundTransparency = color, alpha
+        end
+    end
+end
+
+function UI.ButtonIcon(icons, button, identifier, color)
+    if identifier == nil then
+        return nil
+    end
+    local icon = icons:CreateInterface(button, identifier, color, 16)
+    if not icon then
+        return nil
+    end
+    local label
+    if button.Text ~= "" then
+        icon.Position = UDim2.new(0, 16, 0.5, 0)
+        label = UI.Label(button, button.Text, 28, 0, 0, 0, button.TextSize, button.TextColor3)
+        label.Name = "ButtonLabel"
+        label.Size = UDim2.new(1, -34, 1, 0)
+        label.TextTruncate = Enum.TextTruncate.AtEnd
+        button.TextTransparency = 1
+    end
+    local function paint()
+        local alpha = if button.Interactable then 0 else 0.42
+        UI.TintIcon(icon, button.TextColor3, alpha)
+        if label then
+            label.Text, label.TextColor3 = button.Text, button.TextColor3
+            label.FontFace, label.TextSize = button.FontFace, button.TextSize
+            label.TextTransparency = alpha
+        end
+    end
+    for _, property in ipairs({ "Text", "TextColor3", "FontFace", "TextSize", "Interactable" }) do
+        button:GetPropertyChangedSignal(property):Connect(paint)
+    end
+    paint()
+    return icon
+end
+
 function UI.Entry(parent, initial, x, y, w, h)
     return UI.Round(
         UI.New("TextBox", parent, {

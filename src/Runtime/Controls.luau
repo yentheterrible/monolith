@@ -85,6 +85,7 @@ local function row(section, options, widgets, scope, handle)
     local rowsColors = {
         Text = true,
         Muted = true,
+        Icon = true,
         Secondary = true,
         Window = true,
         Group = true,
@@ -108,6 +109,7 @@ local function row(section, options, widgets, scope, handle)
             return overrides.Colors[role] or theme:Color(role, fallback)
         end
         composition.Label.SetTextColors(color("Text"), color("Secondary") or color("Muted"))
+        composition.Label.SetIconColor(color("Icon"))
         composition.Label.SetTypography(style.Typography)
         if style.Geometry.ControlHeight and (family == "Button" or family == "Input") then
             local item = widgets[1]
@@ -316,16 +318,28 @@ end
 function Controls.Button(section, options)
     assert(not section.Scope.closed, "Section is destroyed")
     local scope = Scope.new()
-    local button = UI.Button(scope, nil, options.Text or "Run", function()
-        if options.Callback then
-            local ok, reason = pcall(options.Callback)
-            if not ok then
-                warn("[Monolith] Button: " .. tostring(reason))
+    local button = UI.Button(
+        scope,
+        nil,
+        options.Text or "Run",
+        function()
+            if options.Callback then
+                local ok, reason = pcall(options.Callback)
+                if not ok then
+                    warn("[Monolith] Button: " .. tostring(reason))
+                end
             end
-        end
-    end, options.Width)
+        end,
+        options.Width
+            or (
+                if options.ButtonIcon and options.Text ~= ""
+                    then math.max(110, math.min(190, #(options.Text or "Run") * 8 + 38))
+                    else nil
+            )
+    )
     local handle = {}
     local root = row(section, options, { button }, scope, handle)
+    UI.ButtonIcon(section.Window.Icons, button, options.ButtonIcon, button.TextColor3)
     scope:Give(function()
         root:Destroy()
     end)
@@ -663,6 +677,12 @@ function Controls.Dropdown(section, options)
         edge.Color = focusColor
         edge.Transparency = 0.32
     end)
+    local function paintDropdown(colors)
+        valueLabel.TextColor3 = colors.Text or C.Text
+        UI.TintIcon(chevron, colors.MutedIcon or colors.Muted or C.Muted, if handle.Disabled then 0.42 else 0)
+    end
+    window.Theme:BindColors(handle.Scope, { Text = true, Muted = true, MutedIcon = true }, paintDropdown)
+    paintDropdown(window.Theme.Colors)
     window.Theme:BindColors(handle.Scope, { Focus = true }, function(colors)
         focusColor = colors.Focus or C.Focus
         if focused or close then

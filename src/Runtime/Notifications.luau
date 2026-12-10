@@ -2,6 +2,7 @@ local Scope = require(script.Parent.Scope)
 local UI = require(script.Parent.UI)
 local Material = require(script.Parent.Material)
 local C = UI.Color
+local drawSymbol = require(script.Parent.Symbols)
 
 local Notifications = {}
 Notifications.__index = Notifications
@@ -95,8 +96,13 @@ function Notifications:_mount(item)
     Material.apply(panel, "Notification", window.Material)
     item.Scale = UI.New("UIScale", panel, {})
     local color = if item.Kind == "Info" then window.Theme.Colors.Accent else colors[item.Kind]
-    local indicator = UI.Frame(panel, 12, 14, 5, 24, color, 3)
-    local title = UI.Label(panel, item.Title, 26, 10, 234, 22, 15)
+    local iconSlot = if item.Icon then UI.Frame(panel, 9, 10, 24, 24) else nil
+    local icon = iconSlot and window.Icons:CreateInterface(iconSlot, item.Icon, color, 16)
+    if iconSlot and not icon then
+        iconSlot:Destroy()
+    end
+    local indicator = if not icon then UI.Frame(panel, 12, 14, 5, 24, color, 3) else nil
+    local title = UI.Label(panel, item.Title, if icon then 38 else 26, 10, if icon then 222 else 234, 22, 15)
     title.FontFace = UI.Medium
     title.TextTruncate = Enum.TextTruncate.AtEnd
     local description = UI.Label(panel, item.Description, 26, 34, 238, 32, 13, C.Muted)
@@ -105,6 +111,8 @@ function Notifications:_mount(item)
     local close = UI.Button(scope, panel, "×", function()
         item:Dismiss()
     end, 44, 44)
+    close.Name = "Dismiss notification"
+    local closeIcon = drawSymbol(close, "Close", C.Muted)
     close.Position = UDim2.fromOffset(270, 0)
     close.BackgroundTransparency = 1
     local track = UI.Frame(panel, 26, item.Height - 13, 272, 4, C.Control, 2)
@@ -112,12 +120,25 @@ function Notifications:_mount(item)
     local function paint()
         local tint =
             window.Theme:Color(item.Kind, if item.Kind == "Info" then window.Theme.Colors.Accent else colors[item.Kind])
-        indicator.BackgroundColor3 = tint
+        if indicator then
+            indicator.BackgroundColor3 = tint
+        end
+        UI.TintIcon(icon, tint)
+        UI.TintIcon(closeIcon, window.Theme:Color("MutedIcon", window.Theme:Color("Muted", C.Muted)))
         progress.BackgroundColor3 = tint
         title.TextColor3 = window.Theme:Color("Text", C.Text)
         description.TextColor3 = window.Theme:Color("Muted", C.Muted)
     end
-    window.Theme:Bind(scope, paint)
+    window.Theme:BindColors(scope, {
+        Accent = true,
+        Info = true,
+        Success = true,
+        Warning = true,
+        Error = true,
+        Text = true,
+        Muted = true,
+        MutedIcon = true,
+    }, paint)
     paint()
     item.PaintProgress = function()
         track.Visible = item.Progress ~= nil
@@ -216,6 +237,7 @@ function Notifications:Push(options)
         Title = options.Title,
         Description = options.Description or "",
         Kind = kind,
+        Icon = options.Icon,
         Duration = duration,
         Progress = options.Progress,
         Action = if options.Action then table.clone(options.Action) else nil,

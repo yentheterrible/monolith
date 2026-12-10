@@ -13,6 +13,21 @@ local lucide = {
     },
     check = { { 20, 6, 9, 17, 4, 12 } },
     ["chevron-down"] = { { 6, 9, 12, 15, 18, 9 } },
+    radio = {
+        { 7, 5, 4, 8, 3, 12, 4, 16, 7, 19 },
+        { 17, 5, 20, 8, 21, 12, 20, 16, 17, 19 },
+        { 10, 8, 8, 10, 8, 14, 10, 16 },
+        { 14, 8, 16, 10, 16, 14, 14, 16 },
+        { 12, 11, 13, 12, 12, 13, 11, 12, 12, 11 },
+    },
+    search = { { 16, 16, 21, 21 }, { 18, 11, 17, 8, 14, 5, 10, 5, 6, 8, 5, 11, 6, 15, 9, 18, 13, 18, 16, 16, 18, 11 } },
+    house = { { 3, 11, 12, 3, 21, 11 }, { 5, 10, 5, 21, 19, 21, 19, 10 }, { 10, 21, 10, 15, 14, 15, 14, 21 } },
+    list = { { 9, 6, 21, 6 }, { 9, 12, 21, 12 }, { 9, 18, 21, 18 }, { 3, 6, 4, 6 }, { 3, 12, 4, 12 }, { 3, 18, 4, 18 } },
+    compass = {
+        { 21, 12, 19, 7, 15, 3, 9, 3, 5, 7, 3, 12, 5, 17, 9, 21, 15, 21, 19, 17, 21, 12 },
+        { 16, 8, 14, 14, 8, 16, 10, 10, 16, 8 },
+    },
+    bell = { { 5, 17, 7, 13, 7, 9, 9, 5, 12, 4, 15, 5, 17, 9, 17, 13, 19, 17, 5, 17 }, { 10, 20, 12, 21, 14, 20 } },
 }
 
 -- Native linework for the window chrome and fallback navigation marks.
@@ -155,19 +170,28 @@ for name, outlines in pairs(lucide) do
     paths["lucide:" .. name] = segments
 end
 
-return function(parent, name, color)
+return function(parent, name, color, size)
     local path = paths[name]
     if not path then
         return nil
     end
-    local symbol = UI.Frame(parent, 0, 0, 16, 16)
+    local side = size or 16
+    local factor = side / 16
+    local symbol = UI.Frame(parent, 0, 0, side, side)
     symbol.Name = "Symbol"
     symbol.AnchorPoint = Vector2.new(0.5, 0.5)
     symbol.Position = UDim2.fromScale(0.5, 0.5)
     for _, line in ipairs(path) do
         local x1, y1, x2, y2 = table.unpack(line)
         local dx, dy = x2 - x1, y2 - y1
-        local stroke = UI.Frame(symbol, (x1 + x2) / 2, (y1 + y2) / 2, math.sqrt(dx * dx + dy * dy) + 1, 2, color)
+        local stroke = UI.Frame(
+            symbol,
+            (x1 + x2) * factor / 2,
+            (y1 + y2) * factor / 2,
+            (math.sqrt(dx * dx + dy * dy) + 1) * factor,
+            math.max(1, factor * 1.7),
+            color
+        )
         stroke.AnchorPoint = Vector2.new(0.5, 0.5)
         stroke.Rotation = math.deg(math.atan2(dy, dx))
     end

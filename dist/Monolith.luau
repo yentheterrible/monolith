@@ -29,6 +29,7 @@ factories["Components"] = function()
 
 local Icons = requireModule("Icons")
 local Material = requireModule("Runtime/Material")
+local UI = requireModule("Runtime/UI")
 local Appearance = requireModule("Runtime/Appearance")
 local Default = requireModule("Components/Tokens")
 local defaultIcons: Icons.Handle = Icons.new()
@@ -120,6 +121,8 @@ export type Options = {
     Actions: { GuiObject }?,
     LabelFraction: number?,
     FullWidth: boolean?,
+    Header: boolean?,
+    Dividers: boolean?,
     LayoutOrder: number?,
     OnActivated: (() -> ())?,
     Value: (string | number)?,
@@ -190,6 +193,8 @@ local function copy(parent: Instance, options: Options, titleSize: number, width
     stack(slot, false, theme.Gap)
     local icon: GuiObject? = nil
     local iconSize = 0
+    local implicitTint = false
+    local currentIconColor = theme.Icon
     local words = frame(slot, "Copy", nil)
     words.LayoutOrder = 1
     stack(words, true, 3)
@@ -252,12 +257,14 @@ local function copy(parent: Instance, options: Options, titleSize: number, width
         if icon then
             icon:Destroy()
         end
-        icon = nextIcon
+        icon, implicitTint = nextIcon, style == nil
+        if implicitTint then
+            UI.TintIcon(icon, currentIconColor)
+        end
         words.Size = UDim2.new(1, if icon then -iconSize - theme.Gap else 0, 0, 0)
         return true
     end
-    local accepted, reason = setIcon(options.Icon, options.IconStyle)
-    assert(accepted, reason)
+    setIcon(options.Icon, options.IconStyle)
     setDescription(options.Description)
     return {
         Root = slot,
@@ -265,6 +272,12 @@ local function copy(parent: Instance, options: Options, titleSize: number, width
         SetDescription = setDescription,
         SetIcon = setIcon,
         SetTextColors = setTextColors,
+        SetIconColor = function(color: Color3?)
+            currentIconColor = color or theme.Icon
+            if implicitTint then
+                UI.TintIcon(icon, currentIconColor)
+            end
+        end,
         SetTypography = setTypography,
     }
 end
@@ -299,16 +312,21 @@ function Components.Section(parent: Instance, options: Options, material: Materi
     local section = frame(parent, options.Title, nil)
     section.LayoutOrder = options.LayoutOrder or 0
     stack(section, true, theme.Gap)
-    local header = frame(section, "Header", nil)
-    padding(header, theme.Padding, 0)
-    stack(header, false, theme.Gap)
-    local labelWidth = if options.Actions and #options.Actions > 0 then 0.62 else 1
-    local label = copy(header, options, theme.Heading, labelWidth, medium)
-    local actions = controls(header, options.Actions, 1 - labelWidth, theme.Gap)
+    local label, actions
+    if options.Header ~= false then
+        local header = frame(section, "Header", nil)
+        padding(header, theme.Padding, 0)
+        stack(header, false, theme.Gap)
+        local labelWidth = if options.Actions and #options.Actions > 0 then 0.62 else 1
+        label = copy(header, options, theme.Heading, labelWidth, medium)
+        actions = controls(header, options.Actions, 1 - labelWidth, theme.Gap)
+    end
     local body = frame(section, "Body", theme.Surface, theme.Radius)
     Material.apply(body, "Group", material or Material.Default, if options.Theme then theme.Surface else nil)
     body:SetAttribute("MonolithGroupedRows", true)
-    groupSeparators(body)
+    if options.Dividers ~= false then
+        groupSeparators(body)
+    end
     body.LayoutOrder = 1
     stack(body, true, 0)
     return { Root = section, Body = body, Actions = actions, Label = label }
@@ -737,19 +755,23 @@ function Registry.CreateInterface(
     self: Handle,
     parent: Instance,
     identifier: string | number,
-    color: Color3
+    color: Color3,
+    size: number?
 ): GuiObject?
+    if type(identifier) ~= "string" and type(identifier) ~= "number" then
+        return nil
+    end
     local descriptor = self:Resolve(identifier)
     if not descriptor then
         return nil
     end
     if catalogLoaders[descriptor.Pack] then
-        local native = drawSymbol(parent, descriptor.Id, color)
+        local native = drawSymbol(parent, descriptor.Id, color, size)
         if native then
             return native
         end
     end
-    local icon = View.new(parent, descriptor.Layers, { Size = 16, Color = color })
+    local icon = View.new(parent, descriptor.Layers, { Size = size or 16, Color = color })
     icon.Frame.AnchorPoint = Vector2.new(0.5, 0.5)
     icon.Frame.Position = UDim2.fromScale(0.5, 0.5)
     local fallback = drawSymbol(icon.Frame, "Placeholder", color)
@@ -12544,6 +12566,13 @@ local function parse(raw)
     return style
 end
 
+function Appearance.Combine(base, override)
+    if not base or not override then
+        return override or base
+    end
+    return merge(base, override)
+end
+
 function Appearance.SetDefaults(raw)
     local ok, settings = pcall(parse, raw or {})
     if not ok then
@@ -12641,6 +12670,10 @@ function Branding.Validate(options)
     )
     assert(options.IconColor == nil or typeof(options.IconColor) == "Color3", "Invalid branding icon color")
     assert(options.BackgroundColor == nil or typeof(options.BackgroundColor) == "Color3", "Invalid branding background")
+    for _, property in ipairs({ "Title", "Subtitle" }) do
+        local value = options[property]
+        assert(value == nil or value == false or type(value) == "string", "Invalid branding " .. property)
+    end
     local alpha = options.BackgroundTransparency or 0
     assert(type(alpha) == "number" and alpha >= 0 and alpha <= 1, "Invalid branding transparency")
     return {
@@ -12648,6 +12681,8 @@ function Branding.Validate(options)
         Size = size,
         IconSize = iconSize,
         Icon = options.Icon,
+        Title = options.Title,
+        Subtitle = options.Subtitle,
         IconColor = options.IconColor,
         BackgroundColor = options.BackgroundColor or Color3.fromHex("27323F"),
         BackgroundTransparency = alpha,
@@ -12680,18 +12715,10 @@ function Branding.Set(window, target, identifier, color)
     end
     local icon
     if identifier ~= nil then
-        local ok, value, reason = pcall(function()
-            return window.Icons:Create(target.Parent, identifier, {
-                Size = target.Size,
-                Color = color or Color3.new(1, 1, 1),
-            })
-        end)
-        if not ok or not value then
-            return false, tostring(if ok then reason else value)
+        icon = window.Icons:CreateInterface(target.Parent, identifier, color or Color3.new(1, 1, 1), target.Size)
+        if not icon then
+            return false, "Unknown branding icon"
         end
-        icon = value
-        icon.Frame.AnchorPoint = Vector2.new(0.5, 0.5)
-        icon.Frame.Position = UDim2.fromScale(0.5, 0.5)
     end
     if target.Icon then
         target.Icon:Destroy()
@@ -13347,6 +13374,7 @@ local function row(section, options, widgets, scope, handle)
     local rowsColors = {
         Text = true,
         Muted = true,
+        Icon = true,
         Secondary = true,
         Window = true,
         Group = true,
@@ -13370,6 +13398,7 @@ local function row(section, options, widgets, scope, handle)
             return overrides.Colors[role] or theme:Color(role, fallback)
         end
         composition.Label.SetTextColors(color("Text"), color("Secondary") or color("Muted"))
+        composition.Label.SetIconColor(color("Icon"))
         composition.Label.SetTypography(style.Typography)
         if style.Geometry.ControlHeight and (family == "Button" or family == "Input") then
             local item = widgets[1]
@@ -13578,16 +13607,28 @@ end
 function Controls.Button(section, options)
     assert(not section.Scope.closed, "Section is destroyed")
     local scope = Scope.new()
-    local button = UI.Button(scope, nil, options.Text or "Run", function()
-        if options.Callback then
-            local ok, reason = pcall(options.Callback)
-            if not ok then
-                warn("[Monolith] Button: " .. tostring(reason))
+    local button = UI.Button(
+        scope,
+        nil,
+        options.Text or "Run",
+        function()
+            if options.Callback then
+                local ok, reason = pcall(options.Callback)
+                if not ok then
+                    warn("[Monolith] Button: " .. tostring(reason))
+                end
             end
-        end
-    end, options.Width)
+        end,
+        options.Width
+            or (
+                if options.ButtonIcon and options.Text ~= ""
+                    then math.max(110, math.min(190, #(options.Text or "Run") * 8 + 38))
+                    else nil
+            )
+    )
     local handle = {}
     local root = row(section, options, { button }, scope, handle)
+    UI.ButtonIcon(section.Window.Icons, button, options.ButtonIcon, button.TextColor3)
     scope:Give(function()
         root:Destroy()
     end)
@@ -13925,6 +13966,12 @@ function Controls.Dropdown(section, options)
         edge.Color = focusColor
         edge.Transparency = 0.32
     end)
+    local function paintDropdown(colors)
+        valueLabel.TextColor3 = colors.Text or C.Text
+        UI.TintIcon(chevron, colors.MutedIcon or colors.Muted or C.Muted, if handle.Disabled then 0.42 else 0)
+    end
+    window.Theme:BindColors(handle.Scope, { Text = true, Muted = true, MutedIcon = true }, paintDropdown)
+    paintDropdown(window.Theme.Colors)
     window.Theme:BindColors(handle.Scope, { Focus = true }, function(colors)
         focusColor = colors.Focus or C.Focus
         if focused or close then
@@ -15144,15 +15191,24 @@ function Dialog.Open(window, options)
         end
         scope:Connect(cover:GetPropertyChangedSignal("AbsoluteSize"), fit)
         fit()
-        local title = UI.Label(panel, options.Title, 18, 12, 364, 36, 20)
+        local iconSlot, icon
+        if options.Icon ~= nil then
+            iconSlot = UI.Frame(panel, 18, 19, 24, 22)
+            icon = window.Icons:CreateInterface(iconSlot, options.Icon, UI.Color.Text, 20)
+            if not icon then
+                iconSlot:Destroy()
+            end
+        end
+        local title = UI.Label(panel, options.Title, if icon then 48 else 18, 12, if icon then 334 else 364, 36, 20)
         title.FontFace = UI.Medium
         title.TextTruncate = Enum.TextTruncate.AtEnd
         local description = UI.Label(panel, options.Description or "", 18, 54, 364, 98, 15, UI.Color.Muted)
         local function paint()
             title.TextColor3 = window.Theme:Color("Text", UI.Color.Text)
             description.TextColor3 = window.Theme:Color("Muted", UI.Color.Muted)
+            UI.TintIcon(icon, window.Theme:Color("Icon", title.TextColor3))
         end
-        window.Theme:Bind(scope, paint)
+        window.Theme:BindColors(scope, { Text = true, Muted = true, Icon = true }, paint)
         paint()
         description.TextWrapped = true
         description.TextYAlignment = Enum.TextYAlignment.Top
@@ -15165,6 +15221,7 @@ function Dialog.Open(window, options)
                     end
                 end
             end, 116, 32)
+            UI.ButtonIcon(window.Icons, button, action.Icon, button.TextColor3)
             button.Position = UDim2.fromOffset(382 - (#actions - i + 1) * 116 - (#actions - i) * 8, 164)
         end
         scope:Connect(Input.InputBegan, function(input)
@@ -16889,6 +16946,17 @@ Navigation.__index = Navigation
 local Category = {}
 Category.__index = Category
 
+export type GroupOptions = {
+    Title: string?,
+    Label: boolean?,
+    Divider: boolean?,
+    Spacing: number?,
+    Icon: (string | number)?,
+    Order: number?,
+    Hidden: boolean?,
+    Description: string?,
+}
+
 local compactRow, compactGap = 36, 2
 local railInset, bottomInset = 16, 8
 
@@ -16943,15 +17011,33 @@ local function ordered(items)
     return result
 end
 
-function Navigation.new(window)
-    return setmetatable({ Window = window, Entries = {}, Sequence = 0, Query = "" }, Navigation)
+function Navigation.new(window, options)
+    local iconLayout = options.IconLayout or "Aligned"
+    assert(
+        iconLayout == "Aligned" or iconLayout == "Individual" or iconLayout == "None",
+        "Invalid navigation IconLayout"
+    )
+    local groupSpacing = if options.GroupSpacing == nil then 9 else options.GroupSpacing
+    assert(
+        type(groupSpacing) == "number" and groupSpacing >= 0 and groupSpacing <= 48,
+        "Invalid navigation GroupSpacing"
+    )
+    return setmetatable({
+        Window = window,
+        Entries = {},
+        Sequence = 0,
+        Query = "",
+        IconLayout = iconLayout,
+        GroupSpacing = groupSpacing,
+    }, Navigation)
 end
 
-function Navigation:Validate(parent, options)
+function Navigation:Validate(parent, options, group)
     assert(not self.Window.Scope.closed, "Window is destroyed")
     assert(parent == nil or (parent.Window == self.Window and not parent.Scope.closed), "Invalid navigation parent")
     assert(
-        type(options) == "table" and type(options.Title) == "string" and options.Title ~= "",
+        type(options) == "table"
+            and ((group and options.Title == nil) or (type(options.Title) == "string" and options.Title ~= "")),
         "Expected navigation Title"
     )
     assert(
@@ -16959,6 +17045,10 @@ function Navigation:Validate(parent, options)
         "Invalid navigation order"
     )
     assert(options.Description == nil or type(options.Description) == "string", "Expected navigation Description")
+    assert(
+        options.Icon == nil or type(options.Icon) == "string" or type(options.Icon) == "number",
+        "Invalid navigation icon"
+    )
 end
 
 function Navigation:Add(item, parent, options)
@@ -17002,6 +17092,7 @@ end
 function Navigation:Refresh()
     local order, visibleCount = 0, 0
     local first, visibleFirst
+    local rows, hasIcons = {}, false
     local query = self.Query
     local function matches(item)
         return item.Title:lower():find(query, 1, true) ~= nil
@@ -17015,12 +17106,30 @@ function Navigation:Refresh()
             local unavailable = hidden or item.Hidden or item.Scope.closed
             local inactive = disabled or item.Disabled
             local match = query == "" or ancestorMatches or matches(item)
-            local childMatch = visit(item.Children, depth + 1, unavailable, inactive, folded or item.Collapsed, match)
+            local childMatch = visit(
+                item.Children,
+                depth + (if item.IsGroup then 0 else 1),
+                unavailable,
+                inactive,
+                folded or item.Collapsed,
+                match
+            )
             local visible = not unavailable and (if query == "" then not folded else match or childMatch)
+            local button = item.Button
+            if item.IsGroup then
+                item.Layout(
+                    index,
+                    visible and childMatch,
+                    self.Window.HorizontalNavigation,
+                    self.Window.CondensedSidebar
+                )
+                found = found or (visible and childMatch)
+                continue
+            end
             if visible then
                 visibleCount += 1
+                hasIcons = hasIcons or item.HasIcon == true
             end
-            local button = item.Button
             button.LayoutOrder = index
             button.Size = if self.Window.HorizontalNavigation
                 then UDim2.fromOffset(math.clamp(#item.Title * 8 + 48, 92, 180), 40)
@@ -17037,9 +17146,7 @@ function Navigation:Refresh()
             button.Visible = visible
             button.Interactable = not inactive
             button.Selectable = visible and not inactive
-            if item.UpdateIndent then
-                item.UpdateIndent(if self.Window.HorizontalNavigation then 0 else math.min(depth, 4) * 9)
-            end
+            table.insert(rows, { Item = item, Depth = depth })
             if item.Paint then
                 item.Paint()
             end
@@ -17056,6 +17163,10 @@ function Navigation:Refresh()
         return found
     end
     visit(self.Entries, 0, false, false, false, false)
+    local aligned = hasIcons and self.IconLayout == "Aligned"
+    for _, row in ipairs(rows) do
+        row.Item.UpdateIndent(if self.Window.HorizontalNavigation then 0 else math.min(row.Depth, 4) * 9, aligned)
+    end
     if self.VisibleCount ~= visibleCount then
         self.VisibleCount = visibleCount
         if self.Window.LandscapeSidebar and self.Window.Geometry then
@@ -17068,6 +17179,96 @@ function Navigation:Refresh()
     if not self.Window.Active and (visibleFirst or first) then
         self.Window:SelectTab(visibleFirst or first)
     end
+end
+
+function Navigation:CreateGroup(parent, supplied: GroupOptions?)
+    local options: GroupOptions = supplied or {}
+    self:Validate(parent, options, true)
+    local window, scope = self.Window, Scope.new()
+    local group =
+        setmetatable({ Window = window, Scope = scope, Title = options.Title or "", IsGroup = true }, Category)
+    local label, divider, icon, frame
+    local showLabel = options.Label ~= false and options.Title ~= nil
+    local spacing = if options.Spacing == nil then self.GroupSpacing else options.Spacing
+    assert(type(spacing) == "number" and spacing >= 0 and spacing <= 48, "Invalid group Spacing")
+    assert(options.Label == nil or type(options.Label) == "boolean", "Invalid group Label")
+    assert(options.Divider == nil or type(options.Divider) == "boolean", "Invalid group Divider")
+    if showLabel or options.Divider or spacing > 0 or (options.Icon and self.IconLayout ~= "None") then
+        frame = UI.Frame(window.Nav, 0, 0, 0, 0)
+        frame.Name = if showLabel then group.Title .. " Group" else "NavigationGroup"
+        if options.Divider then
+            divider = UI.Frame(frame, 0, 0, 0, 1, C.Rule)
+            divider.Name = "GroupDivider"
+        end
+        if showLabel then
+            label = UI.Label(frame, group.Title, 0, 0, 0, 18, 13, C.Muted)
+            label.FontFace = UI.Medium
+            label.TextTruncate = Enum.TextTruncate.AtEnd
+        end
+        if options.Icon and self.IconLayout ~= "None" then
+            icon = window.Icons:CreateInterface(frame, options.Icon, C.Muted, 14)
+        end
+        local function paint()
+            if label then
+                label.TextColor3 = window.Theme:Color("Muted", C.Muted)
+            end
+            if divider then
+                divider.BackgroundColor3 = window.Theme:Color("Separator", C.Rule)
+            end
+            UI.TintIcon(icon, window.Theme:Color("MutedIcon", window.Theme:Color("Muted", C.Muted)))
+        end
+        window.Theme:BindColors(scope, { Muted = true, MutedIcon = true, Separator = true }, paint)
+        paint()
+        scope:Give(function()
+            frame:Destroy()
+        end)
+    end
+    function group.Layout(order, shown, horizontal, condensed)
+        if not frame then
+            return
+        end
+        local gap = if condensed then math.min(spacing, 4) else spacing
+        local headerHeight = if label or icon then 18 else 0
+        local offset = 8 + gap
+        frame.LayoutOrder = order
+        frame.Visible = shown and (label ~= nil or divider ~= nil or icon ~= nil or gap > 0)
+        if horizontal then
+            local width = offset
+                + (if label then math.clamp(#group.Title * 7 + 12, 50, 128) else 0)
+                + (if icon then 20 else 0)
+            frame.Size = UDim2.fromOffset(width, 40)
+            if divider then
+                divider.Position = UDim2.fromOffset(gap, 8)
+                divider.Size = UDim2.fromOffset(1, 24)
+            end
+            if label then
+                label.Position = UDim2.fromOffset(offset + (if icon then 20 else 0), 11)
+                label.Size = UDim2.new(1, -offset - (if icon then 20 else 0), 0, 18)
+            end
+            if icon then
+                icon.Position = UDim2.fromOffset(offset + 7, 20)
+            end
+        else
+            local y = gap + (if divider then 6 else 0)
+            frame.Size = UDim2.new(1, 0, 0, y + headerHeight)
+            if divider then
+                divider.Position = UDim2.fromOffset(9, gap)
+                divider.Size = UDim2.new(1, -18, 0, 1)
+            end
+            if label then
+                local x = if icon then 29 else 11
+                label.Position = UDim2.fromOffset(x, y)
+                label.Size = UDim2.new(1, -x - 8, 0, 18)
+            end
+            if icon then
+                icon.Position = UDim2.fromOffset(17, y + 9)
+            end
+        end
+    end
+    local owner = if parent then parent.Scope else window.Scope
+    owner:Own(scope)
+    self:Add(group, parent, options)
+    return group
 end
 
 function Navigation:CreateCategory(parent, options)
@@ -17094,12 +17295,18 @@ function Navigation:CreateCategory(parent, options)
     arrow.Position = UDim2.new(1, -26, 0, 7)
     local glyph = window.Icons:CreateInterface(arrow, "lucide:chevron-down", C.Muted)
     local iconTile
-    if options.Icon then
+    local icon
+    if options.Icon and self.IconLayout ~= "None" then
         iconTile = UI.Frame(button, 12, 8, 16, 16)
-        window.Icons:CreateInterface(iconTile, options.Icon, C.Muted)
+        icon = window.Icons:CreateInterface(iconTile, options.Icon, C.Muted)
+        if not icon then
+            iconTile:Destroy()
+            iconTile = nil
+        end
     end
-    category.UpdateIndent = function(indent)
-        local left = indent + (if iconTile then 36 else 12)
+    category.HasIcon = icon ~= nil
+    category.UpdateIndent = function(indent, aligned)
+        local left = indent + (if iconTile or aligned then 42 else 12)
         if iconTile then
             iconTile.Position = UDim2.fromOffset(indent + 12, 8)
         end
@@ -17110,7 +17317,13 @@ function Navigation:CreateCategory(parent, options)
         if glyph then
             glyph.Rotation = if category.Collapsed then -90 else 0
         end
+        local color = window.Theme:Color("Muted", C.Muted)
+        label.TextColor3 = color
+        label.TextTransparency = if button.Interactable then 0 else 0.42
+        UI.TintIcon(icon, window.Theme:Color("MutedIcon", color), label.TextTransparency)
+        UI.TintIcon(glyph, color, label.TextTransparency)
     end
+    window.Theme:BindColors(category.Scope, { Muted = true, MutedIcon = true }, category.Paint)
     category.Scope:Give(function()
         button:Destroy()
     end)
@@ -17122,7 +17335,7 @@ end
 
 function Category:SetCollapsed(collapsed)
     assert(type(collapsed) == "boolean", "Expected collapsed state")
-    if not self.Scope.closed then
+    if not self.Scope.closed and not self.IsGroup then
         self.Collapsed = collapsed
         self.Window.Navigation:Refresh()
     end
@@ -17134,6 +17347,26 @@ end
 
 function Category:CreateTab(options)
     return self.Window:_createTab(options, self)
+end
+
+function Category:CreateGroup(options)
+    return self.Window.Navigation:CreateGroup(self, options)
+end
+
+function Category:SetVisible(visible)
+    assert(type(visible) == "boolean", "Expected visible state")
+    if not self.Scope.closed then
+        self.Hidden = not visible
+        self.Window.Navigation:Refresh()
+    end
+end
+
+function Category:SetOrder(order)
+    assert(type(order) == "number" and math.abs(order) < math.huge, "Invalid navigation order")
+    if not self.Scope.closed then
+        self.Order = order
+        self.Window.Navigation:Refresh()
+    end
 end
 
 function Category:Destroy()
@@ -17148,6 +17381,7 @@ local Scope = requireModule("Runtime/Scope")
 local UI = requireModule("Runtime/UI")
 local Material = requireModule("Runtime/Material")
 local C = UI.Color
+local drawSymbol = requireModule("Runtime/Symbols")
 
 local Notifications = {}
 Notifications.__index = Notifications
@@ -17241,8 +17475,13 @@ function Notifications:_mount(item)
     Material.apply(panel, "Notification", window.Material)
     item.Scale = UI.New("UIScale", panel, {})
     local color = if item.Kind == "Info" then window.Theme.Colors.Accent else colors[item.Kind]
-    local indicator = UI.Frame(panel, 12, 14, 5, 24, color, 3)
-    local title = UI.Label(panel, item.Title, 26, 10, 234, 22, 15)
+    local iconSlot = if item.Icon then UI.Frame(panel, 9, 10, 24, 24) else nil
+    local icon = iconSlot and window.Icons:CreateInterface(iconSlot, item.Icon, color, 16)
+    if iconSlot and not icon then
+        iconSlot:Destroy()
+    end
+    local indicator = if not icon then UI.Frame(panel, 12, 14, 5, 24, color, 3) else nil
+    local title = UI.Label(panel, item.Title, if icon then 38 else 26, 10, if icon then 222 else 234, 22, 15)
     title.FontFace = UI.Medium
     title.TextTruncate = Enum.TextTruncate.AtEnd
     local description = UI.Label(panel, item.Description, 26, 34, 238, 32, 13, C.Muted)
@@ -17251,6 +17490,8 @@ function Notifications:_mount(item)
     local close = UI.Button(scope, panel, "×", function()
         item:Dismiss()
     end, 44, 44)
+    close.Name = "Dismiss notification"
+    local closeIcon = drawSymbol(close, "Close", C.Muted)
     close.Position = UDim2.fromOffset(270, 0)
     close.BackgroundTransparency = 1
     local track = UI.Frame(panel, 26, item.Height - 13, 272, 4, C.Control, 2)
@@ -17258,12 +17499,25 @@ function Notifications:_mount(item)
     local function paint()
         local tint =
             window.Theme:Color(item.Kind, if item.Kind == "Info" then window.Theme.Colors.Accent else colors[item.Kind])
-        indicator.BackgroundColor3 = tint
+        if indicator then
+            indicator.BackgroundColor3 = tint
+        end
+        UI.TintIcon(icon, tint)
+        UI.TintIcon(closeIcon, window.Theme:Color("MutedIcon", window.Theme:Color("Muted", C.Muted)))
         progress.BackgroundColor3 = tint
         title.TextColor3 = window.Theme:Color("Text", C.Text)
         description.TextColor3 = window.Theme:Color("Muted", C.Muted)
     end
-    window.Theme:Bind(scope, paint)
+    window.Theme:BindColors(scope, {
+        Accent = true,
+        Info = true,
+        Success = true,
+        Warning = true,
+        Error = true,
+        Text = true,
+        Muted = true,
+        MutedIcon = true,
+    }, paint)
     paint()
     item.PaintProgress = function()
         track.Visible = item.Progress ~= nil
@@ -17362,6 +17616,7 @@ function Notifications:Push(options)
         Title = options.Title,
         Description = options.Description or "",
         Kind = kind,
+        Icon = options.Icon,
         Duration = duration,
         Progress = options.Progress,
         Action = if options.Action then table.clone(options.Action) else nil,
@@ -18943,6 +19198,21 @@ local lucide = {
     },
     check = { { 20, 6, 9, 17, 4, 12 } },
     ["chevron-down"] = { { 6, 9, 12, 15, 18, 9 } },
+    radio = {
+        { 7, 5, 4, 8, 3, 12, 4, 16, 7, 19 },
+        { 17, 5, 20, 8, 21, 12, 20, 16, 17, 19 },
+        { 10, 8, 8, 10, 8, 14, 10, 16 },
+        { 14, 8, 16, 10, 16, 14, 14, 16 },
+        { 12, 11, 13, 12, 12, 13, 11, 12, 12, 11 },
+    },
+    search = { { 16, 16, 21, 21 }, { 18, 11, 17, 8, 14, 5, 10, 5, 6, 8, 5, 11, 6, 15, 9, 18, 13, 18, 16, 16, 18, 11 } },
+    house = { { 3, 11, 12, 3, 21, 11 }, { 5, 10, 5, 21, 19, 21, 19, 10 }, { 10, 21, 10, 15, 14, 15, 14, 21 } },
+    list = { { 9, 6, 21, 6 }, { 9, 12, 21, 12 }, { 9, 18, 21, 18 }, { 3, 6, 4, 6 }, { 3, 12, 4, 12 }, { 3, 18, 4, 18 } },
+    compass = {
+        { 21, 12, 19, 7, 15, 3, 9, 3, 5, 7, 3, 12, 5, 17, 9, 21, 15, 21, 19, 17, 21, 12 },
+        { 16, 8, 14, 14, 8, 16, 10, 10, 16, 8 },
+    },
+    bell = { { 5, 17, 7, 13, 7, 9, 9, 5, 12, 4, 15, 5, 17, 9, 17, 13, 19, 17, 5, 17 }, { 10, 20, 12, 21, 14, 20 } },
 }
 
 -- Native linework for the window chrome and fallback navigation marks.
@@ -19085,19 +19355,28 @@ for name, outlines in pairs(lucide) do
     paths["lucide:" .. name] = segments
 end
 
-return function(parent, name, color)
+return function(parent, name, color, size)
     local path = paths[name]
     if not path then
         return nil
     end
-    local symbol = UI.Frame(parent, 0, 0, 16, 16)
+    local side = size or 16
+    local factor = side / 16
+    local symbol = UI.Frame(parent, 0, 0, side, side)
     symbol.Name = "Symbol"
     symbol.AnchorPoint = Vector2.new(0.5, 0.5)
     symbol.Position = UDim2.fromScale(0.5, 0.5)
     for _, line in ipairs(path) do
         local x1, y1, x2, y2 = table.unpack(line)
         local dx, dy = x2 - x1, y2 - y1
-        local stroke = UI.Frame(symbol, (x1 + x2) / 2, (y1 + y2) / 2, math.sqrt(dx * dx + dy * dy) + 1, 2, color)
+        local stroke = UI.Frame(
+            symbol,
+            (x1 + x2) * factor / 2,
+            (y1 + y2) * factor / 2,
+            (math.sqrt(dx * dx + dy * dy) + 1) * factor,
+            math.max(1, factor * 1.7),
+            color
+        )
         stroke.AnchorPoint = Vector2.new(0.5, 0.5)
         stroke.Rotation = math.deg(math.atan2(dy, dx))
     end
@@ -19379,7 +19658,7 @@ function Theme:Refresh(changed)
     for key, binding in pairs(table.clone(self.Bindings)) do
         if self.Bindings[key] == binding then
             for role in pairs(changed) do
-                if binding.Roles[role] then
+                if not binding.Roles or binding.Roles[role] then
                     local ok, reason = pcall(binding.Paint, self.Colors)
                     if not ok then
                         warn("[Monolith] Theme update: " .. tostring(reason))
@@ -20029,6 +20308,53 @@ function UI.StyleButton(button, rest, hover, pressed, motion)
     end
 end
 
+function UI.TintIcon(icon, color, transparency)
+    if not icon then
+        return
+    end
+    local alpha = transparency or 0
+    for _, item in ipairs(icon:GetDescendants()) do
+        if item:IsA("ImageLabel") then
+            item.ImageColor3, item.ImageTransparency = color, alpha
+        elseif item:IsA("Frame") and item.BackgroundTransparency < 1 then
+            item.BackgroundColor3, item.BackgroundTransparency = color, alpha
+        end
+    end
+end
+
+function UI.ButtonIcon(icons, button, identifier, color)
+    if identifier == nil then
+        return nil
+    end
+    local icon = icons:CreateInterface(button, identifier, color, 16)
+    if not icon then
+        return nil
+    end
+    local label
+    if button.Text ~= "" then
+        icon.Position = UDim2.new(0, 16, 0.5, 0)
+        label = UI.Label(button, button.Text, 28, 0, 0, 0, button.TextSize, button.TextColor3)
+        label.Name = "ButtonLabel"
+        label.Size = UDim2.new(1, -34, 1, 0)
+        label.TextTruncate = Enum.TextTruncate.AtEnd
+        button.TextTransparency = 1
+    end
+    local function paint()
+        local alpha = if button.Interactable then 0 else 0.42
+        UI.TintIcon(icon, button.TextColor3, alpha)
+        if label then
+            label.Text, label.TextColor3 = button.Text, button.TextColor3
+            label.FontFace, label.TextSize = button.FontFace, button.TextSize
+            label.TextTransparency = alpha
+        end
+    end
+    for _, property in ipairs({ "Text", "TextColor3", "FontFace", "TextSize", "Interactable" }) do
+        button:GetPropertyChangedSignal(property):Connect(paint)
+    end
+    paint()
+    return icon
+end
+
 function UI.Entry(parent, initial, x, y, w, h)
     return UI.Round(
         UI.New("TextBox", parent, {
@@ -20598,7 +20924,8 @@ for name, constructor in pairs(Controls) do
     Section[name] = function(section, options)
         local props = table.clone(options)
         props.AppearanceFamily = name
-        props.ItemAppearance = options.Appearance and Appearance.Style(options.Appearance)
+        props.ItemAppearance =
+            Appearance.Combine(section.Style, options.Appearance and Appearance.Style(options.Appearance))
         if props.ItemAppearance then
             assert(Theme.Validate(props.ItemAppearance.Colors))
         end
@@ -20632,10 +20959,11 @@ function Window.new(parent, options)
     assert(type(nav) == "table", "Navigation must be a table")
     local navigationMode = nav.Mode or "Auto"
     assert(
-        table.find({ "Auto", "Horizontal", "Compact", "Sidebar", "Custom" }, navigationMode),
+        table.find({ "Auto", "Horizontal", "Compact", "Sidebar", "Custom", "None" }, navigationMode),
         "Invalid navigation mode"
     )
     assert(navigationMode ~= "Custom" or type(nav.Render) == "function", "Custom navigation requires Render")
+    assert(nav.History == nil or type(nav.History) == "boolean", "Invalid navigation History")
     local railWidth = nav.SidebarWidth or appearance.Settings.Geometry.SidebarWidth or RAIL
     assert(type(railWidth) == "number" and railWidth >= 148 and railWidth <= 300, "Invalid sidebar width")
     local brandSettings = Branding.Validate(options.Branding)
@@ -20696,6 +21024,7 @@ function Window.new(parent, options)
     local rail = UI.Frame(root, 8, 8, RAIL, HEIGHT - 16, Color3.new(1, 1, 1), 16)
     rail.Name = "WindowSidebar"
     rail.Size = UDim2.new(0, RAIL, 1, -16)
+    rail.Visible = navigationMode ~= "None" and navigationMode ~= "Horizontal" and navigationMode ~= "Custom"
     Material.apply(rail, "Sidebar", material)
     local railTransparency = rail.BackgroundTransparency
     local window = setmetatable({
@@ -20726,6 +21055,7 @@ function Window.new(parent, options)
         Sections = {},
         History = {},
         Cursor = 0,
+        HideRail = not rail.Visible,
         ContentX = CONTENT_X,
     }, Window)
     window.Motion.Reduced = window.ReducedMotion
@@ -20786,6 +21116,7 @@ function Window.new(parent, options)
     local subtitle = UI.Label(rail, options.Subtitle or "Local interface", 61, 86, RAIL - 73, 16, 14, C.Muted)
     subtitle.TextTruncate = Enum.TextTruncate.AtEnd
     window.Brand.Title, window.Brand.Subtitle = identity, subtitle
+    window.Brand.DefaultTitle, window.Brand.DefaultSubtitle = identity.Text, subtitle.Text
     local logoOk, logoReason = window:_applyBranding(brandSettings)
     if not logoOk then
         window:_applyBranding(Branding.Validate())
@@ -20813,7 +21144,7 @@ function Window.new(parent, options)
         customNav.Name = "CustomNavigation"
         customNav.Size = UDim2.new(1, -24, 0, 44)
     end
-    window.Navigation = Navigation.new(window)
+    window.Navigation = Navigation.new(window, nav)
     if options.SidebarSearch then
         search = UI.Entry(rail, "", 9, 114, railWidth - 18, 28)
         search.Name = "SidebarSearch"
@@ -20826,6 +21157,12 @@ function Window.new(parent, options)
     end
     local history = UI.Frame(root, WIDTH - 82, 15, 62, 28, C.Surface, 14)
     history.Position = UDim2.new(1, -82, 0, 15)
+    history.Visible = if nav.History == nil then navigationMode ~= "None" else nav.History
+    local function paintHistory()
+        history.BackgroundColor3 = theme:Color("Control", C.Surface)
+    end
+    theme:BindColors(scope, { Control = true }, paintHistory)
+    paintHistory()
     local historyDivider = UI.Frame(history, 30, 7, 1, 14, C.Edge)
     historyDivider.BackgroundTransparency = 0.68
     window.Back = chrome(history, "Back", 0, -1, function()
@@ -20876,7 +21213,7 @@ function Window.new(parent, options)
         titlebarActions = actions
         actions.Position = UDim2.new(1, -92 - actionsWidth, 0, 13)
         for index, action in ipairs(actionsOptions) do
-            local button = UI.Button(scope, actions, action.Icon and "" or action.Title, function()
+            local button = UI.Button(scope, actions, action.Title, function()
                 local ok, reason = pcall(action.Callback, window)
                 if not ok then
                     warn("[Monolith] Titlebar action: " .. tostring(reason))
@@ -20884,9 +21221,17 @@ function Window.new(parent, options)
             end, 30, 30)
             button.Name = action.Title
             button.Position = UDim2.fromOffset((index - 1) * 34, 0)
-            if action.Icon then
-                window.Icons:CreateInterface(button, action.Icon, C.Text)
+            button.TextTruncate = Enum.TextTruncate.AtEnd
+            local icon = if action.Icon then window.Icons:CreateInterface(button, action.Icon, C.Text) else nil
+            if icon then
+                button.TextTransparency = 1
             end
+            local function paintAction()
+                button.TextColor3 = theme:Color("Text", C.Text)
+                UI.TintIcon(icon, theme:Color("Icon", button.TextColor3))
+            end
+            theme:BindColors(scope, { Text = true, Icon = true }, paintAction)
+            paintAction()
         end
     end
     local drawerScrim = UI.New("TextButton", root, {
@@ -20923,7 +21268,8 @@ function Window.new(parent, options)
         end
         local horizontal = navigationMode == "Horizontal"
         local flat = horizontal or customNav ~= nil
-        local drawer = compact and not flat and not landscape
+        local hideNavigation = navigationMode == "None"
+        local drawer = compact and not flat and not landscape and not hideNavigation
         local navTop, navGap = if search then 148 else 122, 4
         local condensed, tabsOnly = false, false
         if landscape then
@@ -20940,7 +21286,8 @@ function Window.new(parent, options)
         window.HorizontalNavigation = horizontal
         window.LandscapeSidebar = landscape
         mark.Visible = window.BrandSettings.Enabled and not condensed
-        identity.Visible, subtitle.Visible = not condensed, not condensed
+        identity.Visible = window.BrandSettings.Title ~= false and not condensed
+        subtitle.Visible = window.BrandSettings.Subtitle ~= false and not condensed
         subtitle.TextSize = if landscape then 12 else 14
         subtitle.TextWrapped = landscape == true
         subtitle.Size = UDim2.new(subtitle.Size.X.Scale, subtitle.Size.X.Offset, 0, if landscape then 26 else 16)
@@ -20948,18 +21295,31 @@ function Window.new(parent, options)
             then math.min(railWidth, math.clamp(math.round(root.Size.X.Offset * 0.26), 132, 204))
             else railWidth
         window.UseDrawer = drawer
-        window.HideRail = flat
-        local content = if drawer or flat then 12 else sidebarWidth + (if landscape then 18 else 25)
+        window.HideRail = flat or hideNavigation
+        local content = if drawer or flat or hideNavigation then 12 else sidebarWidth + (if landscape then 18 else 25)
         window.ContentX = content
         contentSurface.Position = UDim2.fromOffset(content, 57)
         contentSurface.Size = UDim2.new(1, -content - 8, 1, -65)
         titleSurface.Position = UDim2.fromOffset(content, 2)
         titleSurface.Size = UDim2.new(1, -content - 8, 0, 53)
-        local leftChrome, rightChrome =
-            chromeLayout(compact or flat, (if compact then 100 else 82) + actionsWidth, landscape)
+        local historyWidth = if history.Visible then (if compact then 100 else 82) else 4
+        local leftChrome, rightChrome, railChromeBottom =
+            chromeLayout(compact or flat or hideNavigation, historyWidth + actionsWidth, landscape)
+        local searchTop = if tabsOnly then 9 elseif condensed then 49 else 114
+        if
+            not (
+                window.BrandSettings.Enabled
+                or window.BrandSettings.Title ~= false
+                or window.BrandSettings.Subtitle ~= false
+            )
+        then
+            searchTop = railChromeBottom
+            navTop = railChromeBottom + (if search then 34 else 0)
+        end
         local titleX = (if drawer then 62 else content + 14) + leftChrome
+        window.Title.TextSize = appearance.Settings.Typography.HeadingSize or (if drawer then 20 else 24)
         window.Title.Position = UDim2.fromOffset(titleX, if compact then 8 else 10)
-        window.Title.Size = UDim2.new(1, -titleX - (if compact then 107 else 92) - actionsWidth - rightChrome, 0, 39)
+        window.Title.Size = UDim2.new(1, -titleX - historyWidth - 9 - actionsWidth - rightChrome, 0, 39)
         history.Size = if compact then UDim2.fromOffset(88, 40) else UDim2.fromOffset(62, 28)
         history.Position = if compact then UDim2.new(1, -100, 0, 8) else UDim2.new(1, -82, 0, 15)
         historyDivider.Position = if compact then UDim2.fromOffset(43, 10) else UDim2.fromOffset(30, 7)
@@ -20968,17 +21328,17 @@ function Window.new(parent, options)
         window.Back.Position = UDim2.fromOffset(0, if compact then 0 else -1)
         window.Forward.Position = UDim2.fromOffset(if compact then 44 else 32, if compact then 0 else -1)
         if titlebarActions then
-            titlebarActions.Position = UDim2.new(1, -(if compact then 108 else 92) - actionsWidth, 0, 13)
+            titlebarActions.Position = UDim2.new(1, -historyWidth - 8 - actionsWidth, 0, 13)
         end
         drag.Position = UDim2.fromOffset(titleX, 0)
-        drag.Size = UDim2.new(1, -titleX - 100 - actionsWidth - rightChrome, 0, 56)
+        drag.Size = UDim2.new(1, -titleX - historyWidth - 10 - actionsWidth - rightChrome, 0, 56)
         rule.Position = UDim2.fromOffset(content, 56)
         rule.Size = UDim2.new(1, -content - 13, 0, 1)
         navToggle.Visible = drawer
         window:_setDrawer(window.DrawerOpen == true and drawer)
         window.Motion:Cancel(rail)
         rail.ZIndex = if drawer then 4 else 1
-        rail.BackgroundTransparency = if drawer then math.min(0.06, railTransparency) else railTransparency
+        rail.BackgroundTransparency = if drawer then 0 else railTransparency
         rail.Position = UDim2.fromOffset(8, if drawer then 54 else 8)
         rail.Size = UDim2.new(0, sidebarWidth, 1, if drawer then -62 else -16)
         local navBar = window.Nav
@@ -20997,9 +21357,7 @@ function Window.new(parent, options)
         navBar.CanvasPosition = if changedNavigation then Vector2.zero else navBar.CanvasPosition
         if search then
             search.Parent = if horizontal then root else rail
-            search.Position = if horizontal
-                then UDim2.new(1, -136, 0, 64)
-                else UDim2.fromOffset(9, if tabsOnly then 9 elseif condensed then 49 else 114)
+            search.Position = if horizontal then UDim2.new(1, -136, 0, 64) else UDim2.fromOffset(9, searchTop)
             search.Size = if horizontal then UDim2.fromOffset(123, 36) else UDim2.new(1, -18, 0, 28)
         end
         local top = if flat then 112 elseif landscape then 58 else 67
@@ -21024,7 +21382,6 @@ function Window.new(parent, options)
         railWidth = nav.SidebarWidth or dimensions.SidebarWidth or RAIL
         UI.Round(root, dimensions.Radius or 22)
         window.Title.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Medium)
-        window.Title.TextSize = appearanceSettings.Typography.HeadingSize or 24
         identity.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Medium)
         subtitle.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Font)
         if geometry then
@@ -21249,6 +21606,21 @@ function Window:SetLanguage(language)
     return self.Localization:SetLanguage(language)
 end
 
+function Window:BindTheme(scope, paint)
+    assert(
+        not self.Scope.closed
+            and type(scope) == "table"
+            and type(scope.Give) == "function"
+            and type(paint) == "function",
+        "Expected a live window, content scope and callback"
+    )
+    local function refresh()
+        paint(self:GetTheme())
+    end
+    self.Theme:BindColors(scope, nil, refresh)
+    refresh()
+end
+
 function Window:GetTheme()
     local colors = Material.defaultColors()
     for role, color in pairs(self.Theme:Get()) do
@@ -21341,6 +21713,8 @@ function Window:_applyBranding(settings)
         brand.Size = previousSize
         return false, reason
     end
+    local hadBranding = self.BrandSettings
+        and (self.BrandSettings.Enabled or self.BrandSettings.Title ~= false or self.BrandSettings.Subtitle ~= false)
     self.BrandSettings = settings
     brand.Parent.Visible = settings.Enabled and not self.CondensedSidebar
     brand.Parent.Size = UDim2.fromOffset(settings.Size, settings.Size)
@@ -21350,6 +21724,10 @@ function Window:_applyBranding(settings)
     brand.Stone.AnchorPoint = Vector2.new(0.5, 0.5)
     brand.Stone.Position = UDim2.fromScale(0.5, 0.5)
     local offset = if settings.Enabled then 23 + settings.Size else 14
+    brand.Title.Visible = settings.Title ~= false and not self.CondensedSidebar
+    brand.Subtitle.Visible = settings.Subtitle ~= false and not self.CondensedSidebar
+    brand.Title.Text = if type(settings.Title) == "string" then settings.Title else brand.DefaultTitle
+    brand.Subtitle.Text = if type(settings.Subtitle) == "string" then settings.Subtitle else brand.DefaultSubtitle
     brand.Title.Position = UDim2.fromOffset(offset, 60)
     brand.Subtitle.Position = UDim2.fromOffset(offset, 86)
     brand.Title.Size = UDim2.new(1, -offset - 12, 0, 26)
@@ -21358,6 +21736,10 @@ function Window:_applyBranding(settings)
     self.LogoColor = settings.IconColor
     if self.MobileLauncher then
         self.MobileLauncher:RefreshLogo()
+    end
+    local hasBranding = settings.Enabled or settings.Title ~= false or settings.Subtitle ~= false
+    if self.Relayout and hadBranding ~= hasBranding then
+        self.Relayout(self.Compact == true, self.LandscapeSidebar == true)
     end
     return true
 end
@@ -21730,7 +22112,7 @@ function Window.PageVisible(section, allowUnfocused)
 end
 
 function Window:SelectTab(tab)
-    assert(tab and tab.Window == self, "Tab belongs to a different window")
+    assert(tab and tab.Window == self and tab.Page, "Expected a tab in this window")
     if self.Scope.closed or self.Active == tab or not self.Navigation:Available(tab) or self.Modal then
         return false
     end
@@ -21884,6 +22266,10 @@ function Window:CreateCategory(options)
     return self.Navigation:CreateCategory(nil, options)
 end
 
+function Window:CreateGroup(options)
+    return self.Navigation:CreateGroup(nil, options)
+end
+
 function Window:SetSidebarSearch(query)
     assert(type(query) == "string", "Search query must be a string")
     self.Navigation.Query = query:lower():match("^%s*(.-)%s*$")
@@ -21900,55 +22286,112 @@ function Window:_createTab(options, parent)
     end, RAIL - 18, 43)
     button.Name = options.Title
     button.Size = UDim2.new(1, 0, 0, 43)
-    local label = UI.Label(button, options.Title, if options.Icon then 45 else 13, 1, RAIL - 66, 42, 18)
+    local label = UI.Label(button, options.Title, 13, 1, RAIL - 66, 42, 18)
     label.TextTruncate = Enum.TextTruncate.AtEnd
-    local tile
-    if options.Icon then
-        tile = UI.Frame(button, 10, 9, 25, 25, Color3.fromHex("313C4A"), 6)
-        if not self.Icons:CreateInterface(tile, options.Icon, Color3.fromHex("C9DFF6")) then
-            tile:Destroy()
-            tile = nil
-            label.Position = UDim2.fromOffset(13, 1)
+    local tile, icon
+    local function setIcon(identifier)
+        if identifier == nil or identifier == false or self.Navigation.IconLayout == "None" then
+            if tile then
+                tile:Destroy()
+                tile, icon = nil, nil
+            end
+            tab.HasIcon = false
+            return true
         end
+        if type(identifier) ~= "number" and type(identifier) ~= "string" then
+            return false, "Expected an icon identifier or image asset ID"
+        end
+        local nextTile = UI.Frame(button, 10, 0, 23, 23, nil, 5)
+        nextTile.Name = "NavigationIcon"
+        local nextIcon = self.Icons:CreateInterface(nextTile, identifier, C.Muted, 16)
+        if not nextIcon then
+            nextTile:Destroy()
+            return false, "Unknown navigation icon"
+        end
+        if tile then
+            tile:Destroy()
+        end
+        tile, icon, tab.HasIcon = nextTile, nextIcon, true
+        return true
     end
-    tab.UpdateIndent = function(indent)
+    setIcon(options.Icon)
+    tab.ReplaceIcon = setIcon
+    tab.UpdateIndent = function(indent, reserve)
         label.TextSize = if self.CondensedSidebar then 15 elseif self.LandscapeSidebar then 16 else 18
-        label.Position = UDim2.fromOffset(indent + (if tile then 45 else 13), 1)
-        label.Size = UDim2.new(1, -(if tile then 53 else 22) - indent, 1, -2)
+        local x = indent + (if tile or reserve then 42 else 12)
+        label.Position = UDim2.fromOffset(x, 1)
+        label.Size = UDim2.new(1, -x - 8, 1, -2)
         if tile then
             tile.AnchorPoint = Vector2.new(0, 0.5)
             tile.Position = UDim2.new(0, indent + 10, 0.5, 0)
         end
     end
-    local hovered = false
+    local hovered, pressed, focused = false, false, false
     local function paint()
         local selected = self.Active == tab
         local theme = self.Theme
-        local color = if selected
-            then theme:Color("Selected", theme:Color("AccentSurface", C.Hover))
-            elseif hovered then theme:Color("Hover", C.Hover)
+        local highlight = hovered or focused
+        local color = if pressed
+            then theme:Color("Pressed", C.Hover)
+            elseif selected then theme:Color("Selected", theme:Color("AccentSurface", C.Hover))
+            elseif highlight then theme:Color("Hover", C.Hover)
             else theme:Color("Control", C.Control)
         self.Motion:Play(tab.Scope, "Navigation", button, {
             BackgroundColor3 = color,
-            BackgroundTransparency = if selected then 0.10 elseif hovered then 0.32 else 1,
+            BackgroundTransparency = if selected then 0.10 elseif highlight then 0.32 else 1,
         })
         local text = theme:Color("Text", C.Text)
         label.TextColor3 = if selected
             then theme:Color("SelectedText", text)
-            elseif hovered then text
+            elseif highlight then text
             else theme:Color("Muted", C.Muted)
         label.FontFace = if selected then UI.Medium else UI.Font
         label.TextTransparency = if button.Interactable then 0 else 0.42
+        if tile then
+            tile.BackgroundTransparency = if selected then 0.22 else 1
+            tile.BackgroundColor3 = theme:Color("AccentSurface", C.Control)
+            UI.TintIcon(
+                icon,
+                theme:Color(if selected then "Icon" else "MutedIcon", label.TextColor3),
+                label.TextTransparency
+            )
+        end
     end
     tab.Paint = paint
-    self.Theme:Bind(tab.Scope, paint)
+    self.Theme:BindColors(tab.Scope, nil, paint)
     tab.Scope:Connect(button.MouseEnter, function()
         hovered = true
         paint()
     end)
     tab.Scope:Connect(button.MouseLeave, function()
-        hovered = false
+        hovered, pressed = false, false
         paint()
+    end)
+    tab.Scope:Connect(button.SelectionGained, function()
+        focused = true
+        paint()
+    end)
+    tab.Scope:Connect(button.SelectionLost, function()
+        focused, pressed = false, false
+        paint()
+    end)
+    tab.Scope:Connect(button.InputBegan, function(input)
+        if
+            button.Interactable
+            and (
+                input.UserInputType == Enum.UserInputType.Touch
+                or input.UserInputType == Enum.UserInputType.MouseButton1
+            )
+        then
+            pressed = true
+            paint()
+        end
+    end)
+    tab.Scope:Connect(button.InputEnded, function()
+        if pressed then
+            pressed = false
+            paint()
+        end
     end)
     paint()
     button.LayoutOrder = #self.Tabs
@@ -22009,6 +22452,17 @@ function Window:_createTab(options, parent)
         translate()
     end
     return tab
+end
+
+function Tab:SetIcon(identifier)
+    if self.Scope.closed then
+        return false, "Tab is destroyed"
+    end
+    local ok, reason = self.ReplaceIcon(identifier)
+    if ok then
+        self.Window.Navigation:Refresh()
+    end
+    return ok, reason
 end
 
 function Tab:CreateSubtab(options)
@@ -22125,10 +22579,16 @@ end
 local function addSection(owner, parent, tab, options, order)
     local props = table.clone(options)
     props.Icons = tab.Window.Icons
+    props.Title = options.Title or "Section"
+    props.Header = if options.Header == nil then options.Title ~= nil else options.Header
     props.LayoutOrder = order
+    local style = Appearance.Combine(
+        options.ParentSection and options.ParentSection.Style,
+        options.Appearance and Appearance.Style(options.Appearance)
+    )
     local expand
     local scope = Scope.new()
-    if options.Collapsible then
+    if options.Collapsible and props.Header then
         props.Actions = table.clone(props.Actions or {})
         local button = UI.Button(scope, nil, "", function()
             expand()
@@ -22138,17 +22598,27 @@ local function addSection(owner, parent, tab, options, order)
     end
     local composition = Components.Section(parent, props, tab.Window.Material)
     local theme = tab.Window.Theme
-    local function paintHeader(colors)
-        composition.Label.SetTextColors(colors.Text, colors.Muted)
+    local function paintHeader()
+        local current = tab.Window.Appearance:Get("Section", style)
+        local colors = tab.Window.Appearance:Overrides("Section", style).Colors
+        if composition.Label then
+            composition.Label.SetTextColors(colors.Text or theme.Colors.Text, colors.Muted or theme.Colors.Muted)
+            composition.Label.SetIconColor(colors.Icon or theme.Colors.Icon)
+            composition.Label.SetTypography(current.Typography)
+        end
+        if current.Geometry.Radius then
+            UI.Round(composition.Body, current.Geometry.Radius)
+        end
     end
-    theme:BindColors(scope, { Text = true, Muted = true }, paintHeader)
-    paintHeader(theme.Colors)
+    tab.Window.Appearance:Bind(scope, paintHeader)
+    theme:BindColors(scope, { Text = true, Muted = true, Icon = true }, paintHeader)
     local section = setmetatable({
         Window = tab.Window,
         Tab = tab,
         Scope = scope,
         Root = composition.Root,
         Body = composition.Body,
+        Style = style,
         Actions = composition.Actions,
         order = 0,
     }, Section)
@@ -22185,6 +22655,30 @@ local function addSection(owner, parent, tab, options, order)
         translate()
     end
     return section
+end
+
+function Tab:Content(render)
+    assert(not self.Scope.closed and type(render) == "function", "Expected a live tab and a render function")
+    self.order += 1
+    local scope = Scope.new()
+    self.Scope:Own(scope)
+    local container = UI.Frame(self.Page, 0, 0, 0, 0)
+    container.Name = "CustomContent"
+    container.LayoutOrder = self.order
+    container.Size = UDim2.fromScale(1, 0)
+    container.AutomaticSize = Enum.AutomaticSize.Y
+    scope:Give(function()
+        container:Destroy()
+    end)
+    local ok, cleanup = pcall(render, container, scope)
+    if not ok then
+        scope:Destroy()
+        error(cleanup, 0)
+    end
+    if type(cleanup) == "function" then
+        scope:Give(cleanup)
+    end
+    return container
 end
 
 function Tab:Section(options)
@@ -22402,7 +22896,7 @@ function Chrome.Build(window, root, rail, settings)
     window.Scope:Own(scope)
     if settings.Style == "None" then
         return scope, function()
-            return 0, 0
+            return 0, 0, 8
         end
     end
     local container = UI.Frame(root, 0, 0, 0, 0)
@@ -22427,13 +22921,12 @@ function Chrome.Build(window, root, rail, settings)
                 return icon.Frame
             end
         end
-        local native = draw(
+        return draw(
             parent,
             name,
-            item.IconColor or (if settings.Style == "TrafficLights" then UI.Color.Window else UI.Color.Text)
+            item.IconColor or (if settings.Style == "TrafficLights" then UI.Color.Window else UI.Color.Text),
+            item.IconSize
         )
-        UI.New("UIScale", native, { Scale = item.IconSize / 16 })
-        return native
     end
     for _, item in ipairs(settings.Buttons) do
         if item.Enabled then
@@ -22464,16 +22957,21 @@ function Chrome.Build(window, root, rail, settings)
                 local enabled = button.Interactable
                 local maximum = restore and window.Geometry and window.Geometry.Maximized
                 local show = not isTraffic or highlighted or (window.Compact == true and not window.LandscapeSidebar)
+                local theme = window.Theme
+                local ink = item.IconColor
+                    or (if isTraffic then UI.Color.Window else theme:Color("Icon", theme:Color("Text", UI.Color.Text)))
+                UI.TintIcon(icon, ink, if enabled then 0 else 0.4)
+                UI.TintIcon(restore, ink, if enabled then 0 else 0.4)
                 icon.Visible = show and not maximum
                 if restore then
                     restore.Visible = show and maximum == true
                 end
                 local shade = if not enabled
                     then item.DisabledColor or rest
-                    elseif pressed then item.PressedColor or UI.Color.Edge
+                    elseif pressed then item.PressedColor or theme:Color("Pressed", UI.Color.Edge)
                     elseif highlighted then item.HoverColor or (if isTraffic
                         then rest:Lerp(UI.Color.Text, 0.20)
-                        else UI.Color.Hover)
+                        else theme:Color("Hover", UI.Color.Hover))
                     else rest
                 local alpha = if not enabled
                     then 0.7
@@ -22486,6 +22984,7 @@ function Chrome.Build(window, root, rail, settings)
                     { BackgroundColor3 = shade, BackgroundTransparency = alpha }
                 )
             end
+            window.Theme:BindColors(scope, { Icon = true, Text = true, Hover = true, Pressed = true }, entry.Paint)
             scope:Connect(button.MouseEnter, function()
                 hovered = true
                 entry.Paint()
@@ -22566,7 +23065,8 @@ function Chrome.Build(window, root, rail, settings)
                 math.max(5, (54 - height) / 2)
             )
         return if not inRail and not right and not compactTraffic then width + settings.Margin * 2 else 0,
-            if not inRail and (right or compactTraffic) then width + settings.Margin else 0
+            if not inRail and (right or compactTraffic) then width + settings.Margin else 0,
+            if inRail and width > 0 then 19 + height else 8
     end
     return scope, layout
 end

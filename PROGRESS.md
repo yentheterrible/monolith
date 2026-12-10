@@ -49,3 +49,13 @@ Short landscape windows prioritize the tab list. The sidebar condenses its heade
 The strict suite passed with 62 native captures. Touch replay kept all five tabs inside the resized sidebar and selected the fifth tab at 667×375 and 844×390. A nine-tab replay swiped to and selected the last tab. Source and standalone bundle checks also passed. Physical device testing remains unverified.
 
 A local gallery at `.dev-tools/previews/index.html` links the 62 regression captures and eight extra views of the drawer, launchers and appearance. Playwright confirmed that all 70 PNGs loaded.
+
+## Optional navigation and native application showcases
+
+The audit found working categories, optional branding, scoped nested components and a shared icon registry. Passive group headings, consistent mixed-icon alignment, independent section separators and a page-level custom content host were missing.
+
+- Groups now share the existing navigation tree and scroller. Headings, spacing, dividers and icons can be configured independently. The desktop and landscape sidebars keep the left rail. The portrait drawer uses the same groups and preserves room for page titles. Fully unbranded sidebars reclaim the header area.
+- The existing icon catalogs remain available. Default interface glyphs use theme colors and consistent footprints. Text-only navigation, sections without headers or dividers, section style inheritance and a bare page with scoped custom content are public options.
+- Relay demonstrates a broadcast workflow with grouped destinations, a mixer, a cue sheet, overlays and profile actions. Northline demonstrates light tokens, text-only navigation, independent branding and custom content. Quick note demonstrates a window with a custom editor and minimal chrome. The focused component stories remain available.
+- The strict native suite passed with 77 captures, including touch replays that opened the last grouped destination in landscape and portrait. Source and standalone bundle harnesses passed. Both Luau examples in the navigation guide executed in the emulator. Playwright loaded all 21 PNGs in the local application gallery at `.dev-tools/applications/index.html`.
+- The emulator's three original stress workloads peaked at 445, 5,205 and 5,520 descendants. All retained zero descendants after destruction. Roblox asset delivery required authentication for the catalog textures. The gallery labels the separate artwork renders built with pinned assets. Physical-device behavior, native memory, and authenticated texture delivery remain unverified.

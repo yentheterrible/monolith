@@ -68,7 +68,7 @@ function Chrome.Build(window, root, rail, settings)
     window.Scope:Own(scope)
     if settings.Style == "None" then
         return scope, function()
-            return 0, 0
+            return 0, 0, 8
         end
     end
     local container = UI.Frame(root, 0, 0, 0, 0)
@@ -93,13 +93,12 @@ function Chrome.Build(window, root, rail, settings)
                 return icon.Frame
             end
         end
-        local native = draw(
+        return draw(
             parent,
             name,
-            item.IconColor or (if settings.Style == "TrafficLights" then UI.Color.Window else UI.Color.Text)
+            item.IconColor or (if settings.Style == "TrafficLights" then UI.Color.Window else UI.Color.Text),
+            item.IconSize
         )
-        UI.New("UIScale", native, { Scale = item.IconSize / 16 })
-        return native
     end
     for _, item in ipairs(settings.Buttons) do
         if item.Enabled then
@@ -130,16 +129,21 @@ function Chrome.Build(window, root, rail, settings)
                 local enabled = button.Interactable
                 local maximum = restore and window.Geometry and window.Geometry.Maximized
                 local show = not isTraffic or highlighted or (window.Compact == true and not window.LandscapeSidebar)
+                local theme = window.Theme
+                local ink = item.IconColor
+                    or (if isTraffic then UI.Color.Window else theme:Color("Icon", theme:Color("Text", UI.Color.Text)))
+                UI.TintIcon(icon, ink, if enabled then 0 else 0.4)
+                UI.TintIcon(restore, ink, if enabled then 0 else 0.4)
                 icon.Visible = show and not maximum
                 if restore then
                     restore.Visible = show and maximum == true
                 end
                 local shade = if not enabled
                     then item.DisabledColor or rest
-                    elseif pressed then item.PressedColor or UI.Color.Edge
+                    elseif pressed then item.PressedColor or theme:Color("Pressed", UI.Color.Edge)
                     elseif highlighted then item.HoverColor or (if isTraffic
                         then rest:Lerp(UI.Color.Text, 0.20)
-                        else UI.Color.Hover)
+                        else theme:Color("Hover", UI.Color.Hover))
                     else rest
                 local alpha = if not enabled
                     then 0.7
@@ -152,6 +156,7 @@ function Chrome.Build(window, root, rail, settings)
                     { BackgroundColor3 = shade, BackgroundTransparency = alpha }
                 )
             end
+            window.Theme:BindColors(scope, { Icon = true, Text = true, Hover = true, Pressed = true }, entry.Paint)
             scope:Connect(button.MouseEnter, function()
                 hovered = true
                 entry.Paint()
@@ -232,7 +237,8 @@ function Chrome.Build(window, root, rail, settings)
                 math.max(5, (54 - height) / 2)
             )
         return if not inRail and not right and not compactTraffic then width + settings.Margin * 2 else 0,
-            if not inRail and (right or compactTraffic) then width + settings.Margin else 0
+            if not inRail and (right or compactTraffic) then width + settings.Margin else 0,
+            if inRail and width > 0 then 19 + height else 8
     end
     return scope, layout
 end

@@ -49,6 +49,8 @@ icon:SetTheme({ Icon = Color3.fromRGB(114, 180, 241), Surface = Color3.fromRGB(3
 - `Create` returns an icon handle with `Frame`, `SetTheme`, and `Destroy`. Configure `LayerColors` and `LayerTransparency` by index. Entries can be literal values or keys from the supplied theme.
 - `Components.Section` accepts an optional icon, description, and header action objects. `Row` accepts an optional icon and multiple inline control objects. `NavigationRow` adds an activation callback. `Container` and `Statistic` can be placed inside a section body.
 
+Preview the provider mappings with the [native icon-provider story](../examples/IconProviders.story.luau). Optional navigation glyphs use a shared size and placement, with text alignment controlled by `Navigation.IconLayout`. You can independently omit row icons, button glyphs, notification icons, and branding. [Navigation and appearance options](navigation-and-appearance.md)
+
 ## Preview and refresh
 
 ```powershell

@@ -1,0 +1,15 @@
+[
+  {
+    "t": 0.2, "type": "drag",
+    "from": { "node": "SidebarNavigation", "anchor": { "x": 0.5, "y": 0.9 } },
+    "to": { "node": "SidebarNavigation", "anchor": { "x": 0.5, "y": 0.1 } },
+    "duration": 0.4, "steps": 16
+  },
+  {
+    "t": 0.8, "type": "drag",
+    "from": { "node": "SidebarNavigation", "anchor": { "x": 0.5, "y": 0.9 } },
+    "to": { "node": "SidebarNavigation", "anchor": { "x": 0.5, "y": 0.1 } },
+    "duration": 0.4, "steps": 16
+  },
+  { "t": 1.45, "type": "click", "node": "SidebarNavigation.Settings" }
+]

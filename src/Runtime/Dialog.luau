@@ -85,15 +85,24 @@ function Dialog.Open(window, options)
         end
         scope:Connect(cover:GetPropertyChangedSignal("AbsoluteSize"), fit)
         fit()
-        local title = UI.Label(panel, options.Title, 18, 12, 364, 36, 20)
+        local iconSlot, icon
+        if options.Icon ~= nil then
+            iconSlot = UI.Frame(panel, 18, 19, 24, 22)
+            icon = window.Icons:CreateInterface(iconSlot, options.Icon, UI.Color.Text, 20)
+            if not icon then
+                iconSlot:Destroy()
+            end
+        end
+        local title = UI.Label(panel, options.Title, if icon then 48 else 18, 12, if icon then 334 else 364, 36, 20)
         title.FontFace = UI.Medium
         title.TextTruncate = Enum.TextTruncate.AtEnd
         local description = UI.Label(panel, options.Description or "", 18, 54, 364, 98, 15, UI.Color.Muted)
         local function paint()
             title.TextColor3 = window.Theme:Color("Text", UI.Color.Text)
             description.TextColor3 = window.Theme:Color("Muted", UI.Color.Muted)
+            UI.TintIcon(icon, window.Theme:Color("Icon", title.TextColor3))
         end
-        window.Theme:Bind(scope, paint)
+        window.Theme:BindColors(scope, { Text = true, Muted = true, Icon = true }, paint)
         paint()
         description.TextWrapped = true
         description.TextYAlignment = Enum.TextYAlignment.Top
@@ -106,6 +115,7 @@ function Dialog.Open(window, options)
                     end
                 end
             end, 116, 32)
+            UI.ButtonIcon(window.Icons, button, action.Icon, button.TextColor3)
             button.Position = UDim2.fromOffset(382 - (#actions - i + 1) * 116 - (#actions - i) * 8, 164)
         end
         scope:Connect(Input.InputBegan, function(input)

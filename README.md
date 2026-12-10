@@ -16,9 +16,9 @@ Build anything from a compact settings panel to a complete multi-window applicat
 
 <br>
 
-<img src="docs/previews/desktop-dropdown.png" alt="Monolith in Graphite with a large selection menu open" width="900">
+<img src="docs/previews/Relay.png" alt="Relay broadcast desk built with Monolith" width="900">
 
-<sub>Graphite appearance · <a href="docs/previews/mobile-dropdown.png">Mobile preview</a></sub>
+<sub>Relay broadcast desk · <a href="docs/previews/RelayLandscape.png">Mobile landscape</a> · <a href="docs/previews/Northline.png">Northline light theme</a></sub>
 
 </div>
 
@@ -398,6 +398,10 @@ The registry supports custom namespaces, numeric Roblox image IDs, sprite atlase
 
 [Icon reference, custom registration and attribution](docs/icons.md)
 
+## Native application showcases
+
+Open the Rojo showcase in Roblox Studio to try **Relay**, a broadcast control desk with grouped navigation, preflight checks, a mixer and profiles. [Application stories](examples/Applications.story.luau) also include **Northline**, a light dispatch workspace, and **Quick note**, a page built with custom content and minimal chrome. Small component stories remain available for focused checks.
+
 ## Application features
 
 <details>
@@ -421,6 +425,8 @@ On touch devices, drag the lower-right grip sideways to change the width or vert
 Desktop windows toggle with `K` by default. Touch devices get a logo-only launcher in the Roblox topbar, with a floating restore button when the topbar is unavailable. Use `SetLauncher` to update launcher settings and `SetVisibilityKeybind` to change or disable the shortcut. Closing can hide or destroy a window, or delegate to a callback.
 
 [Window example](examples/WindowManagement.story.luau) · [Native topbar example](examples/TopbarLauncher.story.luau)
+
+[Navigation groups and appearance](docs/navigation-and-appearance.md) · [Complete application showcases](examples/Applications.story.luau)
 
 </details>
 

@@ -110,6 +110,13 @@ local function parse(raw)
     return style
 end
 
+function Appearance.Combine(base, override)
+    if not base or not override then
+        return override or base
+    end
+    return merge(base, override)
+end
+
 function Appearance.SetDefaults(raw)
     local ok, settings = pcall(parse, raw or {})
     if not ok then

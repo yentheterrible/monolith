@@ -2,6 +2,7 @@
 
 local Icons = require(script.Parent.Icons)
 local Material = require(script.Parent.Runtime.Material)
+local UI = require(script.Parent.Runtime.UI)
 local Appearance = require(script.Parent.Runtime.Appearance)
 local Default = require(script.Tokens)
 local defaultIcons: Icons.Handle = Icons.new()
@@ -93,6 +94,8 @@ export type Options = {
     Actions: { GuiObject }?,
     LabelFraction: number?,
     FullWidth: boolean?,
+    Header: boolean?,
+    Dividers: boolean?,
     LayoutOrder: number?,
     OnActivated: (() -> ())?,
     Value: (string | number)?,
@@ -163,6 +166,8 @@ local function copy(parent: Instance, options: Options, titleSize: number, width
     stack(slot, false, theme.Gap)
     local icon: GuiObject? = nil
     local iconSize = 0
+    local implicitTint = false
+    local currentIconColor = theme.Icon
     local words = frame(slot, "Copy", nil)
     words.LayoutOrder = 1
     stack(words, true, 3)
@@ -225,12 +230,14 @@ local function copy(parent: Instance, options: Options, titleSize: number, width
         if icon then
             icon:Destroy()
         end
-        icon = nextIcon
+        icon, implicitTint = nextIcon, style == nil
+        if implicitTint then
+            UI.TintIcon(icon, currentIconColor)
+        end
         words.Size = UDim2.new(1, if icon then -iconSize - theme.Gap else 0, 0, 0)
         return true
     end
-    local accepted, reason = setIcon(options.Icon, options.IconStyle)
-    assert(accepted, reason)
+    setIcon(options.Icon, options.IconStyle)
     setDescription(options.Description)
     return {
         Root = slot,
@@ -238,6 +245,12 @@ local function copy(parent: Instance, options: Options, titleSize: number, width
         SetDescription = setDescription,
         SetIcon = setIcon,
         SetTextColors = setTextColors,
+        SetIconColor = function(color: Color3?)
+            currentIconColor = color or theme.Icon
+            if implicitTint then
+                UI.TintIcon(icon, currentIconColor)
+            end
+        end,
         SetTypography = setTypography,
     }
 end
@@ -272,16 +285,21 @@ function Components.Section(parent: Instance, options: Options, material: Materi
     local section = frame(parent, options.Title, nil)
     section.LayoutOrder = options.LayoutOrder or 0
     stack(section, true, theme.Gap)
-    local header = frame(section, "Header", nil)
-    padding(header, theme.Padding, 0)
-    stack(header, false, theme.Gap)
-    local labelWidth = if options.Actions and #options.Actions > 0 then 0.62 else 1
-    local label = copy(header, options, theme.Heading, labelWidth, medium)
-    local actions = controls(header, options.Actions, 1 - labelWidth, theme.Gap)
+    local label, actions
+    if options.Header ~= false then
+        local header = frame(section, "Header", nil)
+        padding(header, theme.Padding, 0)
+        stack(header, false, theme.Gap)
+        local labelWidth = if options.Actions and #options.Actions > 0 then 0.62 else 1
+        label = copy(header, options, theme.Heading, labelWidth, medium)
+        actions = controls(header, options.Actions, 1 - labelWidth, theme.Gap)
+    end
     local body = frame(section, "Body", theme.Surface, theme.Radius)
     Material.apply(body, "Group", material or Material.Default, if options.Theme then theme.Surface else nil)
     body:SetAttribute("MonolithGroupedRows", true)
-    groupSeparators(body)
+    if options.Dividers ~= false then
+        groupSeparators(body)
+    end
     body.LayoutOrder = 1
     stack(body, true, 0)
     return { Root = section, Body = body, Actions = actions, Label = label }
