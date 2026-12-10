@@ -1,4 +1,4 @@
 [
-  { "t": 0.24, "type": "click", "node": "SidebarNavigation.Profiles" },
+  { "t": 0.24, "type": "click", "node": "SidebarNavigation.Configurations" },
   { "t": 0.58, "type": "click", "node": "InlineControls.Save" }
 ]

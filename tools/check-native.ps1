@@ -113,18 +113,24 @@ try {
         @{ Story = 'CoreExperience'; Size = '844x390'; Device = 'touch'; Tabs = 'Fit'; ActiveTab = 'About'; Name = 'Tabs-Fit-844x390'; Actions = 'tests/mobile-tabs-fit.actions.json' },
         @{ Story = 'CoreExperience'; Size = '844x390'; Device = 'touch'; Tabs = 'Scroll'; ActiveTab = 'Advanced'; Name = 'Tabs-Overflow-844x390'; Actions = 'tests/mobile-tabs-scroll.actions.json' }
     )
+
     $captures += @(
-        @{ Story = 'Applications'; Size = '1440x900'; Name = 'Relay-Desktop'; Controls = @{ Application = 'Relay' }; AppNode = 'BroadcastSummary'; Grouped = $true },
-        @{ Story = 'Applications'; Size = '844x390'; Name = 'Relay-Landscape'; Controls = @{ Application = 'Relay'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'BroadcastSummary'; Grouped = $true },
-        @{ Story = 'Applications'; Size = '390x844'; Name = 'Relay-Portrait'; Controls = @{ Application = 'Relay'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'BroadcastSummary'; Actions = 'tests/showcase-drawer.actions.json'; Grouped = $true },
-        @{ Story = 'Applications'; Size = '844x390'; Name = 'Relay-Landscape-Scroll'; Controls = @{ Application = 'Relay'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Settings'; PageSelected = $true; Actions = 'tests/showcase-landscape-scroll.actions.json' },
-        @{ Story = 'Applications'; Size = '390x844'; Name = 'Relay-Portrait-Scroll'; Controls = @{ Application = 'Relay'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Settings'; PageSelected = $true; Actions = 'tests/showcase-portrait-scroll.actions.json' },
-        @{ Story = 'Applications'; Size = '1120x760'; Name = 'Relay-Dialog'; Controls = @{ Application = 'Relay'; Overlay = 'Dialog' }; AppNode = 'Dialog' },
-        @{ Story = 'Applications'; Size = '1120x760'; Name = 'Relay-Notification'; Controls = @{ Application = 'Relay'; Overlay = 'Notification' }; AppNode = 'MonolithNotification' },
-        @{ Story = 'Applications'; Size = '1440x900'; Name = 'Relay-Save-Profile'; Controls = @{ Application = 'Relay' }; AppNode = 'MonolithNotification'; Actions = 'tests/showcase-profile.actions.json' },
-        @{ Story = 'Applications'; Size = '1440x900'; Name = 'Northline'; Controls = @{ Application = 'Northline' }; AppNode = 'PatrolDate' },
-        @{ Story = 'Applications'; Size = '1120x760'; Name = 'Quick-Note'; Controls = @{ Application = 'Notes' }; AppNode = 'Draft' }
+        @{ Story = 'Applications'; Size = '1440x900'; Name = 'Monolith-Hub'; Controls = @{ Application = 'Hub' }; AppNode = 'Session'; Grouped = $true },
+        @{ Story = 'Applications'; Size = '1120x760'; Name = 'Compact-Hub'; Controls = @{ Application = 'Compact' }; AppNode = 'HorizontalNavigation' },
+        @{ Story = 'Applications'; Size = '1120x760'; Name = 'Minimal-Window'; Controls = @{ Application = 'Minimal' }; AppNode = 'ShowHints' },
+        @{ Story = 'Applications'; Size = '844x390'; Name = 'Mobile-Hub-Landscape'; Controls = @{ Application = 'Mobile'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Display' },
+        @{ Story = 'Applications'; Size = '390x844'; Name = 'Mobile-Hub-Portrait'; Controls = @{ Application = 'Mobile'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Display' },
+        @{ Story = 'Applications'; Size = '320x568'; Name = 'Mobile-Hub-Small'; Controls = @{ Application = 'Mobile'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Display' },
+        @{ Story = 'Applications'; Size = '390x844'; Name = 'Mobile-Hub-Drawer'; Controls = @{ Application = 'Mobile'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'WindowSidebar'; Actions = 'tests/showcase-drawer.actions.json' },
+        @{ Story = 'Applications'; Size = '844x390'; Name = 'Hub-Landscape-Scroll'; Controls = @{ Application = 'Hub'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Settings'; PageSelected = $true; Actions = 'tests/showcase-landscape-scroll.actions.json' },
+        @{ Story = 'Applications'; Size = '390x844'; Name = 'Hub-Portrait-Scroll'; Controls = @{ Application = 'Hub'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Settings'; PageSelected = $true; Actions = 'tests/showcase-portrait-scroll.actions.json' },
+        @{ Story = 'Applications'; Size = '1120x760'; Name = 'Hub-Dialog'; Controls = @{ Application = 'Hub'; Overlay = 'Dialog' }; AppNode = 'Dialog' },
+        @{ Story = 'Applications'; Size = '1120x760'; Name = 'Hub-Notification'; Controls = @{ Application = 'Hub'; Overlay = 'Notification' }; AppNode = 'MonolithNotification' },
+        @{ Story = 'Applications'; Size = '1440x900'; Name = 'Hub-Configurations'; Controls = @{ Application = 'Hub' }; AppNode = 'MonolithNotification'; Actions = 'tests/showcase-profile.actions.json' }
     )
+    foreach ($page in @('Controls', 'Inputs', 'Selection', 'Data', 'Media', 'Feedback', 'Layout')) {
+        $captures += @{ Story = 'Applications'; Size = '1200x860'; Name = "Component-$page"; Controls = @{ Application = 'Components'; Page = $page }; AppNode = $page; PageSelected = $true }
+    }
     foreach ($pack in @('Lucide', 'Solar', 'Gravity', 'Craft', 'Aliases')) {
         $captures += @{ Story = 'IconProviders'; Size = '1040x720'; Name = "Icons-$pack"; Controls = @{ Pack = $pack }; AppNode = 'Interface symbols'; Pack = $pack }
     }
@@ -231,7 +237,7 @@ try {
             if (!($scene.nodes | Where-Object { $_.name -eq $capture.AppNode -and $_.visible -and (!$capture.PageSelected -or $_.class -eq 'ScrollingFrame') })) {
                 throw "Missing showcase content $($capture.AppNode) in $destination"
             }
-            if ($capture.Grouped -and !($scene.nodes | Where-Object { $_.name -eq 'Production Group' -and $_.visible })) {
+            if ($capture.Grouped -and !($scene.nodes | Where-Object { $_.name -eq 'Game Group' -and $_.visible })) {
                 throw "Expected grouped navigation in $destination"
             }
             if ($capture.Pack) {

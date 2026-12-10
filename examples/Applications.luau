@@ -1,379 +1,462 @@
 local Applications = {}
+local players = game:GetService("Players")
 
-local function caption(parent, name, content, y, size, color, weight)
-    local label = Instance.new("TextLabel")
-    label.Name = name
-    label.Text = content
-    label.Size = UDim2.new(1, 0, 0, size + 7)
-    label.Position = UDim2.fromOffset(0, y)
-    label.BackgroundTransparency = 1
-    label.TextColor3 = color
-    label.TextSize = size
-    label.TextXAlignment = Enum.TextXAlignment.Left
-    label.TextTruncate = Enum.TextTruncate.AtEnd
-    label.Font = weight or Enum.Font.BuilderSans
-    label.Parent = parent
-    return label
-end
-
-local function eventSummary(tab, window, detail)
-    local title, state
-    tab:Content(function(host, scope)
-        host.Name = "BroadcastSummary"
-        host.Size = UDim2.new(1, 0, 0, 82)
-        host.AutomaticSize = Enum.AutomaticSize.None
-        local inset = Instance.new("UIPadding")
-        inset.PaddingLeft = UDim.new(0, 14)
-        inset.PaddingRight = UDim.new(0, 14)
-        inset.Parent = host
-        local colors = window:GetTheme()
-        state = caption(host, "BroadcastStatus", "Standby", 0, 14, colors.Accent, Enum.Font.BuilderSansMedium)
-        title = caption(
-            host,
-            "BroadcastName",
-            "Friday night broadcast",
-            20,
-            33,
-            colors.Text or Color3.fromHex("F3F5FA"),
-            Enum.Font.BuilderSansMedium
-        )
-        local details = caption(host, "BroadcastDetails", detail, 62, 15, colors.Muted or Color3.fromHex("BBC2CE"))
-        window:BindTheme(scope, function(theme)
-            title.TextColor3 = theme.Text or Color3.fromHex("F3F5FA")
-            details.TextColor3 = theme.Muted or Color3.fromHex("BBC2CE")
-            if state.Text == "Standby" then
-                state.TextColor3 = theme.Accent
+local function preferences(page, window, title)
+    local section = page:Section({ Title = title, Header = title ~= nil })
+    local motion = section:Toggle({
+        Id = "reduced-motion",
+        Title = "Reduce motion",
+        Default = false,
+        Callback = function(enabled)
+            window:SetReducedMotion(enabled)
+        end,
+    })
+    local fieldOfView = section:Slider({
+        Id = "field-of-view",
+        Title = "Field of view",
+        Min = 55,
+        Max = 100,
+        Default = 70,
+        Suffix = "°",
+        Callback = function(value)
+            local camera = workspace.CurrentCamera
+            if camera then
+                camera.FieldOfView = value
             end
-        end)
-    end)
-    return function(name, status, color)
-        title.Text = name
-        state.Text, state.TextColor3 = status, color
-    end
+        end,
+    })
+    return section, motion, fieldOfView
 end
 
-function Applications.Relay(Monolith, parent, options)
-    options = options or {}
-    local window = Monolith.CreateWindow(parent, {
-        Title = "Relay",
-        Subtitle = "Broadcast control",
-        Size = Vector2.new(1010, 670),
-        ThemePreset = "Midnight",
-        Theme = {
-            Accent = Color3.fromHex("92BBF4"),
-            Window = Color3.fromHex("151922"),
-            Sidebar = Color3.fromHex("222A38"),
-            Group = Color3.fromHex("202631"),
-            Input = Color3.fromHex("303949"),
-        },
-        Branding = {
-            Icon = "lucide:radio",
-            IconColor = Color3.fromHex("B3D6FF"),
-            BackgroundColor = Color3.fromHex("2B4763"),
-        },
-        CloseBehavior = "Hide",
-        Navigation = { GroupSpacing = 8, SidebarWidth = 233 },
-        Launcher = { Topbar = { Icon = "lucide:radio", IconColor = Color3.fromHex("B3D6FF") } },
-        Appearance = { Density = "Compact", Geometry = { Radius = 17 }, Typography = { HeadingSize = 23 } },
-    })
-
-    local main = window:CreateGroup({ Title = "Production", Spacing = 0 })
-    local overview = main:CreateTab({ Title = "Overview", Icon = "lucide:house" })
-    local controls = main:CreateTab({ Title = "Audio mixer", Icon = "lucide:sliders-horizontal" })
-    local cues = main:CreateTab({ Title = "Cue sheet", Icon = "lucide:list" })
-    local appearance = window:CreateGroup({ Title = "Appearance", Divider = true })
-    local themes = appearance:CreateTab({ Title = "Themes", Icon = "lucide:palette" })
-    local icons = appearance:CreateTab({ Title = "Icon library", Icon = "lucide:layers" })
-    local layout = appearance:CreateTab({ Title = "Window layout", Icon = "lucide:layout-grid" })
-    local preferences = window:CreateGroup({ Title = "Preferences", Divider = true })
-    local keybinds = preferences:CreateTab({ Title = "Keybinds", Icon = "lucide:keyboard" })
-    local profiles = preferences:CreateTab({ Title = "Profiles", Icon = "lucide:folder-open" })
-    local settings = preferences:CreateTab({ Title = "Settings", Icon = "lucide:settings" })
-    local title = "Friday night broadcast"
-    local status = eventSummary(overview, window, "Studio A  ·  Doors 18:30  ·  On air 19:00")
-    local readiness =
-        overview:Section({ Title = "Preflight", Description = "Confirm the room before sending the opening cue." })
-    local sound = readiness:Toggle({ Id = "sound", Title = "Audio confirmed", Default = true })
-    local cue = readiness:Toggle({ Id = "cue", Title = "Cue sheet reviewed", Default = true })
-    local cameras = readiness:Checkbox({ Id = "camera", Title = "Camera check", Default = false })
-    local signal =
-        overview:Section({ Title = "Signal check", Description = "Rehearsal levels from the last six checks." })
-    signal:LineChart({ Title = "Programme audio", Default = { 38, 47, 43, 51, 56, 49 } })
-
-    local function runCheck()
-        if sound:GetValue() and cue:GetValue() and cameras:GetValue() then
-            status(title, "Ready for air", Color3.fromHex("83D2AF"))
-            window:Notify({
-                Title = "Preflight passed",
-                Description = "All three checks are complete.",
-                Kind = "Success",
-                Icon = "lucide:check",
-                Duration = 4,
-            })
-        else
-            window:Dialog({
-                Title = "Preflight incomplete",
-                Description = "Confirm audio, the cue sheet, and the camera check before going on air.",
-                Icon = "lucide:bell",
-                Actions = { { Id = "review", Title = "Review checks" } },
-            })
-        end
-    end
-    readiness:Button({
-        Title = "Check readiness",
-        Text = "Run check",
-        ButtonIcon = "lucide:check",
-        Variant = "Primary",
-        Callback = runCheck,
-    })
-
-    local mix =
-        controls:Section({ Title = "Programme bus", Description = "Adjust the rehearsal mix before opening the feed." })
-    mix:Slider({ Id = "main-level", Title = "Programme level", Min = 0, Max = 100, Default = 68 })
-    mix:RangeSlider({ Id = "band", Title = "Monitor band", Min = 0, Max = 100, Default = { Min = 22, Max = 82 } })
-    mix:SegmentedControl({ Id = "source", Title = "Input source", Options = { "Studio", "Remote" }, Default = "Studio" })
-    mix:Toggle({ Id = "listen", Title = "Monitor in headphones", Default = true })
-
-    cues:Section({ Title = "Running order", Description = "Studio A · rehearsal cue sheet" }):DataTable({
-        Title = "Cues",
-        Columns = { { Id = "time", Title = "Time" }, { Id = "event", Title = "Cue" }, { Id = "team", Title = "Owner" } },
-        Rows = {
-            { time = "18:45", event = "Sound check", team = "Audio" },
-            { time = "18:55", event = "Camera standby", team = "Video" },
-            { time = "19:00", event = "Opening ident", team = "Director" },
-            { time = "19:02", event = "Host introduction", team = "Floor" },
-        },
-    })
-
-    themes:Section({ Title = "Monitoring appearance" }):Dropdown({
-        Id = "palette",
-        Title = "Preset",
-        Options = { "Midnight", "Graphite", "Light", "OLED" },
-        Default = "Midnight",
+local function themePicker(section, window, preset)
+    section:Dropdown({
+        Id = "theme",
+        Title = "Theme",
+        Options = { "Graphite", "Midnight", "Slate", "Light", "OLED", "HighContrastDark" },
+        Default = preset,
         Callback = function(value)
             window:UseTheme(value)
         end,
     })
-    local library = icons:Section({ Title = "Production symbols", Description = "Choose an outline for the launcher." })
-    library:Dropdown({
-        Title = "Launcher icon",
-        Options = { "Radio", "Activity", "Layers" },
-        Callback = function(value)
-            window:SetLauncher({ Topbar = { Icon = "lucide:" .. value:lower() } })
-        end,
-    })
-    local geometry = layout:Section({ Title = "Window placement" })
-    geometry:Toggle({
-        Title = "Maximized",
-        Default = false,
-        Callback = function(value)
-            window:SetMaximized(value)
-        end,
-    })
-    geometry:Toggle({
-        Title = "Reduce motion",
-        Default = false,
-        Callback = function(value)
-            window:SetReducedMotion(value)
-        end,
-    })
-    keybinds:Section({ Title = "Production shortcuts" }):Keybind({
-        Title = "Run preflight",
-        Id = "check-key",
-        Default = "Ctrl + Return",
-        OnPressed = runCheck,
-    })
-    local saved =
-        profiles:Section({ Title = "Rehearsal profile", Description = "Save the mix and checks for this session." })
-    saved:Button({
+end
+
+local function configurations(page, window)
+    local section = page:Section({ Title = "Local presets", Description = "Presets last for this session." })
+    local name = section:Input({ Title = "Preset name", Default = "Default", MaxLength = 32 })
+    local function result(ok, message)
+        window:Notify({
+            Title = if ok then message else "Check the preset name",
+            Kind = if ok then "Success" else "Warning",
+        })
+    end
+    section:Button({
         Title = "Save current settings",
         Text = "Save",
-        ButtonIcon = "lucide:clipboard",
+        Variant = "Primary",
         Callback = function()
-            if window.Profiles:Save("Studio-A", "Friday broadcast rehearsal") then
-                window:Notify({
-                    Title = "Profile saved",
-                    Description = "Studio A rehearsal settings",
-                    Kind = "Success",
-                    Icon = "lucide:check",
-                })
-            end
+            result(window.Profiles:Save(name:GetValue()), "Preset saved")
         end,
     })
-    saved:Button({
-        Title = "Restore saved settings",
+    section:Button({
+        Title = "Restore a preset",
         Text = "Load",
         Callback = function()
-            local ok = window.Profiles:Load("Studio-A")
-            window:Notify({
-                Title = if ok then "Profile restored" else "Save a profile first",
-                Kind = if ok then "Success" else "Warning",
+            result(window.Profiles:Load(name:GetValue()), "Preset loaded")
+        end,
+    })
+    section:Button({
+        Title = "Remove a preset",
+        Text = "Delete",
+        Callback = function()
+            window:Dialog({
+                Title = "Delete preset?",
+                Description = "The saved settings for this preset will be removed.",
+                Actions = {
+                    {
+                        Id = "delete",
+                        Title = "Delete",
+                        Callback = function()
+                            result(window.Profiles:Delete(name:GetValue()), "Preset deleted")
+                        end,
+                    },
+                    { Id = "cancel", Title = "Cancel" },
+                },
             })
         end,
     })
-    settings:Section({ Title = "Session details" }):Input({
-        Title = "Programme name",
-        Default = title,
+end
+
+function Applications.Hub(Monolith, parent, options)
+    local window = Monolith.CreateWindow(parent, {
+        Title = "Monolith Hub",
+        Size = Vector2.new(930, 588),
+        ThemePreset = "Graphite",
+        Theme = { Accent = Color3.fromHex("9AACFF") },
+        Material = { Lighting = false, Opacity = 1 },
+        Navigation = { SidebarWidth = 198, GroupSpacing = 9 },
+        Branding = { Subtitle = false },
+        Appearance = { Density = "Comfortable", Geometry = { Radius = 17 } },
+    })
+    local gameGroup = window:CreateGroup({ Title = "Game", Spacing = 0 })
+    local main = gameGroup:CreateTab({ Title = "Main", Icon = "lucide:house" })
+    local visuals = gameGroup:CreateTab({ Title = "Visuals", Icon = "lucide:sun" })
+    local roster = gameGroup:CreateTab({ Title = "Players", Icon = "lucide:list" })
+    local utilities = gameGroup:CreateTab({ Title = "Utilities", Icon = "lucide:sliders-horizontal" })
+    local settingsGroup = window:CreateGroup({ Title = "Preferences", Divider = true })
+    local themes = settingsGroup:CreateTab({ Title = "Themes", Icon = "lucide:palette" })
+    local presets = settingsGroup:CreateTab({ Title = "Configurations", Icon = "lucide:folder-open" })
+    local settings = settingsGroup:CreateTab({ Title = "Settings", Icon = "lucide:settings" })
+
+    local player = players.LocalPlayer
+    local overview = main:Section({ Title = "Session" })
+    overview:Row({ Title = if player then player.DisplayName else "Local preview", Description = "Local player" })
+    overview:Button({
+        Title = "Server roster",
+        Text = "View",
+        Callback = function()
+            window:SelectTab(roster)
+        end,
+    })
+    preferences(main, window, "Display")
+    local display = visuals:Section({ Title = "HUD accent" })
+    local accent = display:ColorPicker({
+        Id = "accent",
+        Title = "Interface accent",
+        Default = Color3.fromHex("9AACFF"),
         Callback = function(value)
-            title = value ~= "" and value or "Friday night broadcast"
-            status(title, "Standby", window:GetTheme().Accent)
+            window:SetTheme({ Accent = value.Color })
+        end,
+    })
+    display:Button({
+        Title = "Default accent",
+        Text = "Reset",
+        Callback = function()
+            accent:SetValue(Color3.fromHex("9AACFF"))
+        end,
+    })
+    local rows = {}
+    for _, member in ipairs(players:GetPlayers()) do
+        table.insert(rows, { name = member.DisplayName, username = "@" .. member.Name })
+    end
+    roster:Section({ Title = "Server roster" }):DataTable({
+        Title = "Players",
+        Columns = { { Id = "name", Title = "Display name" }, { Id = "username", Title = "Username" } },
+        Rows = rows,
+    })
+
+    local function connectionDetails()
+        window:Dialog({
+            Title = "Server details",
+            Description = string.format("%d / %d players", #players:GetPlayers(), players.MaxPlayers),
+            Icon = "lucide:list",
+            Actions = { { Id = "done", Title = "Done" } },
+        })
+    end
+    local tools = utilities:Section({ Title = "Session tools" })
+    tools:Button({ Title = "Server details", Text = "View", Callback = connectionDetails })
+    tools:Keybind({ Title = "Open server details", Default = "Ctrl + I", OnPressed = connectionDetails })
+    themePicker(themes:Section({ Title = "Appearance" }), window, "Graphite")
+    configurations(presets, window)
+    settings:Section({ Title = "Window" }):Toggle({
+        Title = "Maximize window",
+        Callback = function(enabled)
+            window:SetMaximized(enabled)
         end,
     })
 
-    local pages = { Overview = overview, Mixer = controls, Cues = cues, Profiles = profiles, Themes = themes }
+    local pages = {
+        Main = main,
+        Visuals = visuals,
+        Players = roster,
+        Utilities = utilities,
+        Themes = themes,
+        Configurations = presets,
+        Settings = settings,
+    }
     if pages[options.Page] then
         window:SelectTab(pages[options.Page])
     end
     if options.Overlay == "Dialog" then
-        runCheck()
+        connectionDetails()
+    elseif options.Overlay == "Color" then
+        window:SelectTab(visuals)
+        accent:Open()
     elseif options.Overlay == "Notification" then
-        window:Notify({
-            Title = "Sound check logged",
-            Description = "Studio A · programme bus",
-            Icon = "lucide:check",
-            Kind = "Success",
-            Duration = 0,
-        })
+        window:Notify({ Title = "Display settings updated", Kind = "Success", Icon = "lucide:check", Duration = 0 })
     end
     return window
 end
 
-function Applications.Northline(Monolith, parent)
+function Applications.Compact(Monolith, parent)
     local window = Monolith.CreateWindow(parent, {
-        Title = "Northline",
-        Subtitle = "Trail dispatch",
+        Title = "Compact Hub",
+        Size = Vector2.new(560, 335),
+        MinSize = Vector2.new(560, 300),
         ThemePreset = "Light",
-        Theme = {
-            Accent = Color3.fromHex("316354"),
-            Window = Color3.fromHex("F0F1E9"),
-            Sidebar = Color3.fromHex("DDE6DC"),
-            Group = Color3.fromHex("FAFBF5"),
-            Text = Color3.fromHex("212D25"),
-            Muted = Color3.fromHex("495C52"),
-            AccentSurface = Color3.fromHex("BDD6C8"),
-            Hover = Color3.fromHex("D4E3D8"),
-        },
-        Size = Vector2.new(930, 630),
-        Branding = {
-            Icon = "lucide:compass",
-            IconColor = Color3.fromHex("214A3C"),
-            BackgroundColor = Color3.fromHex("B9D3C5"),
-        },
-        Navigation = { SidebarWidth = 186, IconLayout = "None" },
-        WindowControls = { Style = "Minimal", Alignment = "Right" },
-        Appearance = { Geometry = { Radius = 13 }, Density = "Comfortable" },
+        Theme = { Accent = Color3.fromHex("326653") },
+        Material = { Lighting = false, Opacity = 1 },
+        Branding = { Enabled = false, Title = false, Subtitle = false },
+        Navigation = { Mode = "Horizontal", IconLayout = "None", History = false },
+        WindowControls = { Style = "Minimal", Maximize = { Enabled = false } },
+        Appearance = { Density = "Compact", Geometry = { Radius = 13 } },
     })
-    local routes = window:CreateTab({ Title = "Routes" })
-    local dispatch = window:CreateTab({ Title = "Dispatch" })
-    local archive = window:CreateTab({ Title = "Preferences" })
-    routes:Content(function(host)
-        host.Size = UDim2.new(1, 0, 0, 64)
+    local main = window:CreateTab({ Title = "Main" })
+    local settings = window:CreateTab({ Title = "Settings" })
+    local display, motion, fieldOfView = preferences(main, window)
+    display:Button({
+        Title = "Display defaults",
+        Text = "Reset",
+        Callback = function()
+            motion:SetValue(false)
+            fieldOfView:SetValue(70)
+        end,
+    })
+    themePicker(settings:Section({ Header = false }), window, "Light")
+    return window
+end
+
+function Applications.Minimal(Monolith, parent)
+    local window = Monolith.CreateWindow(parent, {
+        Title = "Minimal Window",
+        Size = Vector2.new(560, 300),
+        MinSize = Vector2.new(560, 300),
+        ThemePreset = "OLED",
+        Material = { Lighting = false, Opacity = 1 },
+        Branding = { Enabled = false, Title = false, Subtitle = false },
+        Navigation = { Mode = "None" },
+        Launcher = { Mobile = { Enabled = false } },
+        WindowControls = { Style = "None" },
+    })
+    window:CreateTab({ Title = "Minimal Window" }):Content(function(host, scope)
         host.AutomaticSize = Enum.AutomaticSize.None
-        local colors = window:GetTheme()
-        caption(host, "PatrolDate", "Saturday, north district", 0, 27, colors.Text, Enum.Font.BuilderSansMedium)
-        caption(host, "PatrolDetails", "Three crews assigned · radio check at 07:15", 39, 15, colors.Muted)
+        host.Size = UDim2.new(1, 0, 0, 105)
+        local button = Instance.new("TextButton")
+        button.Name = "ShowHints"
+        button.Size = UDim2.new(1, 0, 0, 44)
+        button.Text = "Hints: On"
+        button.TextSize = 17
+        button.Font = Enum.Font.BuilderSans
+        button.AutoButtonColor = true
+        button.Parent = host
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(0, 8)
+        corner.Parent = button
+        local hint = Instance.new("TextLabel")
+        hint.Text = "Press K to hide or reopen this window."
+        hint.TextSize = 15
+        hint.Font = Enum.Font.BuilderSans
+        hint.BackgroundTransparency = 1
+        hint.Position = UDim2.fromOffset(0, 54)
+        hint.Size = UDim2.new(1, 0, 0, 24)
+        hint.Parent = host
+        local enabled = true
+        scope:Connect(button.Activated, function()
+            enabled = not enabled
+            button.Text = if enabled then "Hints: On" else "Hints: Off"
+            hint.Visible = enabled
+        end)
+        window:BindTheme(scope, function(colors)
+            button.TextColor3 = colors.Text or Color3.fromHex("F0F0F0")
+            button.BackgroundColor3 = colors.Control or Color3.fromHex("202124")
+            hint.TextColor3 = colors.Muted or Color3.fromHex("AEB0B7")
+        end)
     end)
-    local board = routes:Section({
-        Title = "Morning assignments",
-        Description = "Meet at the east trailhead before entering the ridge.",
+    return window
+end
+
+function Applications.Mobile(Monolith, parent)
+    local window = Monolith.CreateWindow(parent, {
+        Title = "Mobile Hub",
+        Size = Vector2.new(650, 395),
+        ThemePreset = "Midnight",
+        Theme = { Accent = Color3.fromHex("80D6C4") },
+        Material = { Lighting = false, Opacity = 1 },
+        Branding = { Icon = "lucide:compass", Subtitle = false, BackgroundColor = Color3.fromHex("21413E") },
+        Launcher = { Topbar = { Icon = "lucide:compass" } },
+        CloseBehavior = "Hide",
+        Navigation = { History = false, SidebarWidth = 172, IconLayout = "None" },
+        Appearance = { Density = "Comfortable" },
     })
-    board:DataTable({
-        Title = "Route roster",
-        Columns = {
-            { Id = "name", Title = "Route" },
-            { Id = "distance", Title = "Distance" },
-            { Id = "crew", Title = "Crew" },
-        },
-        Rows = {
-            { name = "Cedar loop", distance = "4.2 km", crew = "Mara + Eli" },
-            { name = "Granite ridge", distance = "6.8 km", crew = "Noor + Ben" },
-            { name = "Lower crossing", distance = "2.4 km", crew = "June + Rafael" },
-        },
-    })
-    local checklist = routes:Section({ Header = false, Dividers = false, Appearance = { Density = "Compact" } })
-    checklist:Toggle({ Title = "Include weather briefing", Id = "weather", Default = true })
-    checklist:Button({
-        Title = "Send the printed route list",
-        Text = "Open dispatch",
-        Callback = function()
-            window:SelectTab(dispatch)
+    local main = window:CreateTab({ Title = "Main" })
+    local themes = window:CreateTab({ Title = "Themes" })
+    local settings = window:CreateTab({ Title = "Settings" })
+    local display = preferences(main, window, "Display")
+    display:Dropdown({
+        Title = "Camera",
+        Options = { "Classic", "First person" },
+        Default = "Classic",
+        Callback = function(mode)
+            local player = players.LocalPlayer
+            if player then
+                player.CameraMode = if mode == "Classic"
+                    then Enum.CameraMode.Classic
+                    else Enum.CameraMode.LockFirstPerson
+            end
         end,
     })
-    local details = dispatch:Section({
-        Title = "Next dispatch",
-        Description = "Set the route and radio channel used by the crew lead.",
-    })
-    details:Dropdown({ Title = "Route", Options = { "Cedar loop", "Granite ridge", "Lower crossing" } })
-    details:Dropdown({ Title = "Radio channel", Options = { "Channel 4", "Channel 7", "Channel 9" } })
-    details:Input({ Title = "Departure note", Default = "Meet at the east trailhead." })
-    details:Button({
-        Title = "Confirm dispatch",
-        Text = "Mark ready",
-        Variant = "Primary",
+    themePicker(themes:Section({ Header = false }), window, "Midnight")
+    settings:Section({ Title = "Interface" }):Button({
+        Title = "Hide menu",
+        Text = "Hide",
         Callback = function()
-            window:Notify({
-                Title = "Dispatch ready",
-                Description = "Crew lead checklist recorded.",
-                Kind = "Success",
-                Icon = "lucide:check",
-            })
-        end,
-    })
-    archive:Section({ Title = "Text and motion" }):Toggle({
-        Title = "Reduce motion",
-        Default = false,
-        Callback = function(value)
-            window:SetReducedMotion(value)
+            window:Minimize()
         end,
     })
     return window
 end
 
-function Applications.Notes(Monolith, parent)
+function Applications.Components(Monolith, parent, options)
     local window = Monolith.CreateWindow(parent, {
-        Title = "Quick note",
-        Branding = { Enabled = false, Title = false, Subtitle = false },
-        Navigation = { Mode = "None", IconLayout = "None" },
-        Launcher = { Mobile = { Enabled = false } },
-        WindowControls = { Style = "None" },
-        ThemePreset = "OLED",
-        Size = Vector2.new(680, 380),
-        Material = { Lighting = false, Borders = true, Opacity = 1 },
+        Title = "Component Showcase",
+        Size = Vector2.new(945, 655),
+        ThemePreset = "Graphite",
+        Branding = { Enabled = false, Title = "Components", Subtitle = false },
+        Material = { Lighting = false, Opacity = 1 },
+        Navigation = { SidebarWidth = 166, IconLayout = "None", History = false },
+        Appearance = { Density = "Compact" },
     })
-    window:CreateTab({ Title = "Quick note" }):Content(function(host, scope)
-        host.Size = UDim2.new(1, 0, 0, 170)
-        host.AutomaticSize = Enum.AutomaticSize.None
-        local colors = window:GetTheme()
-        local status =
-            caption(host, "Status", "Draft · 34 characters", 145, 14, colors.Muted or Color3.fromHex("B4B6BC"))
-        local entry = Instance.new("TextBox")
-        entry.Name = "Draft"
-        entry.Size = UDim2.new(1, 0, 0, 130)
-        entry.Text = "Bring the spare key to rehearsal."
-        entry.ClearTextOnFocus = false
-        entry.MultiLine = true
-        entry.TextWrapped = true
-        entry.TextSize = 21
-        entry.Font = Enum.Font.BuilderSans
-        entry.TextColor3 = colors.Text or Color3.fromHex("F0F0F0")
-        entry.BackgroundColor3 = Color3.fromHex("202124")
-        entry.TextXAlignment = Enum.TextXAlignment.Left
-        entry.TextYAlignment = Enum.TextYAlignment.Top
-        local margin = Instance.new("UIPadding")
-        margin.PaddingTop = UDim.new(0, 12)
-        margin.PaddingLeft = UDim.new(0, 12)
-        margin.PaddingRight = UDim.new(0, 12)
-        margin.Parent = entry
-        local corner = Instance.new("UICorner")
-        corner.CornerRadius = UDim.new(0, 9)
-        corner.Parent = entry
-        entry.Parent = host
-        local function update()
-            status.Text = string.format("Draft · %d characters", utf8.len(entry.Text) or #entry.Text)
-        end
-        scope:Connect(entry:GetPropertyChangedSignal("Text"), update)
-        update()
-    end)
+    local controls = window:CreateTab({ Title = "Controls" })
+    local inputs = window:CreateTab({ Title = "Inputs" })
+    local choices = window:CreateTab({ Title = "Selection" })
+    local data = window:CreateTab({ Title = "Data" })
+    local media = window:CreateTab({ Title = "Media" })
+    local states = window:CreateTab({ Title = "Feedback" })
+    local layout = window:CreateTab({ Title = "Layout" })
+    local audio = controls:Section({ Title = "Audio and display" })
+    audio:Toggle({ Title = "Music", Default = true })
+    audio:Checkbox({ Title = "Screen shake", Default = false })
+    audio:TriStateCheckbox({ Title = "Party voice", Default = "mixed" })
+    audio:Slider({ Title = "Music volume", Min = 0, Max = 100, Default = 60, Suffix = "%" })
+    audio:RangeSlider({ Title = "Zoom limits", Min = 0, Max = 60, Default = { Min = 12, Max = 40 } })
+    local actions = controls:Section({ Title = "Actions" })
+    for _, variant in ipairs({ "Primary", "Secondary", "Destructive" }) do
+        actions:Button({
+            Title = variant,
+            Text = variant,
+            Variant = variant,
+            Callback = function()
+                window:Notify({ Title = variant .. " action" })
+            end,
+        })
+    end
+    actions:IconButton({
+        Title = "Refresh players",
+        ButtonIcon = "lucide:activity",
+        Callback = function()
+            window:Notify({ Title = "Player list refreshed" })
+        end,
+    })
+    actions:Button({ Title = "Party invite", Text = "Invite", Disabled = true })
+
+    local keys = inputs:Section({ Title = "Text and numbers" })
+    keys:TextInput({ Title = "Loadout name", Default = "Scout", MaxLength = 24 })
+    keys:MultilineInput({ Title = "Party message", Placeholder = "Meet at spawn" })
+    keys:SearchField({ Title = "Search inventory", Placeholder = "Item name" })
+    keys:NumberInput({ Title = "Look sensitivity", Min = 0, Max = 10, Default = 4 })
+    keys:Stepper({ Title = "Rounds", Min = 1, Max = 15, Default = 5 })
+    keys:Keybind({
+        Title = "Open loadout",
+        Default = "L",
+        OnPressed = function()
+            window:Notify({ Title = "Loadout shortcut" })
+        end,
+    })
+    local picker = choices:Section({ Title = "Choices" })
+    picker:Dropdown({ Title = "Region", Options = { "Auto", "Americas", "Europe", "Asia" } })
+    picker:SearchableDropdown({ Title = "Map", Options = { "Crossroads", "Harbor", "Ruins", "Summit" } })
+    picker:MultiSelect({ Title = "Game modes", Options = { "Solo", "Duo", "Squad" }, Default = { "Solo", "Duo" } })
+    picker:SegmentedControl({ Title = "Camera", Options = { "Classic", "Follow" } })
+    picker:RadioGroup({ Title = "Party access", Options = { "Friends", "Invite only" } })
+    local color = choices:Section({ Title = "Color" })
+    color:ColorPicker({ Title = "Crosshair", Default = Color3.fromHex("A8BDFF"), Presets = { "#A8BDFF", "#80D6C4" } })
+    color:GradientEditor({ Title = "Nameplate" })
+
+    local list = data:Section({ Title = "Inventory" })
+    list:ListBox({ Title = "Loadouts", Options = { "Scout", "Builder", "Medic" } })
+    list:DataTable({
+        Title = "Items",
+        Columns = { { Id = "name", Title = "Item" }, { Id = "count", Title = "Count" } },
+        Rows = { { name = "Health pack", count = 3 }, { name = "Shield", count = 2 } },
+    })
+    list:TreeView({
+        Title = "Equipment",
+        Nodes = {
+            {
+                Id = "gear",
+                Title = "Gear",
+                Children = { { Id = "boots", Title = "Trail boots" }, { Id = "vest", Title = "Shield vest" } },
+            },
+        },
+    }):SetExpanded("gear", true)
+    local stats = data:Section({ Title = "Match stats" })
+    stats:LineChart({ Title = "Ping", Default = { 22, 25, 33, 28, 27, 29 } })
+    stats:BarChart({ Title = "Rounds won", Default = { 1, 2, 1, 3 } })
+
+    local assets = media:Section({ Title = "Item preview" })
+    local part = Instance.new("Part")
+    part.Size = Vector3.new(2, 2, 2)
+    part.Color = Color3.fromHex("7BA9DE")
+    assets:Viewport({ Title = "Supply crate", Description = "Drag to orbit.", Object = part })
+    part:Destroy()
+    assets:Image({ Title = "Item icon", Image = "rbxassetid://70631241282259" })
+    assets:ImageGallery({
+        Title = "Item images",
+        Images = { "rbxassetid://70631241282259", "rbxassetid://75916995561639" },
+    })
+    local scripting = media:Section({ Title = "Debug" })
+    scripting:CodeViewer({
+        Title = "Loadout config",
+        Default = 'return { slot = "Scout", count = 3 }',
+        Language = "luau",
+        LineNumbers = true,
+    })
+    scripting:Console({ Title = "Game log", Height = 80 }):Append("Info", "Spawned at checkpoint")
+
+    local feedback = states:Section({ Title = "Match status" })
+    feedback:Badge({ Title = "Server", Default = "Connected" })
+    feedback:Progress({ Title = "Map download", Default = 0.64 })
+    feedback:Spinner({ Title = "Finding match" })
+    feedback:EmptyState({ Title = "Party", Text = "No invites yet" })
+    feedback:ErrorState({ Title = "Save failed", Text = "Check your connection and retry" })
+    feedback:Button({
+        Title = "Leave match",
+        Text = "Leave",
+        Callback = function()
+            window:Dialog({ Title = "Leave match?", Actions = { { Id = "stay", Title = "Stay" } } })
+        end,
+    })
+
+    local content = layout:Section({ Title = "Content", Collapsible = true })
+    content:Heading({ Title = "Controls" })
+    content:Label({ Title = "Bound to this window" })
+    content:Paragraph({ Title = "Settings apply to the local player." })
+    content:RichText({ Title = "<b>Tip</b>  Press L to open the loadout." })
+    content:Row({ Title = "Rows support text and icons", Icon = "lucide:list" })
+    content:NavigationRow({
+        Title = "View inputs",
+        OnActivated = function()
+            window:SelectTab(inputs)
+        end,
+    })
+    content:Statistic({ Title = "Slots", Value = "3" })
+    local group =
+        layout:Section({ Header = false }):Group({ Title = "Grouped content", Columns = 2, MinColumnWidth = 175 })
+    group:Section({ Title = "Desktop" }):Toggle({ Title = "Mouse hints", Default = true })
+    local box = group:Section({ Title = "Input" }):TabBox({ Title = "Devices" })
+    box:CreateTab({ Title = "Touch" }):Toggle({ Title = "Touch hints", Default = true })
+    box:CreateTab({ Title = "Gamepad" }):Toggle({ Title = "Button prompts", Default = true })
+    local pages = {
+        Controls = controls,
+        Inputs = inputs,
+        Selection = choices,
+        Data = data,
+        Media = media,
+        Feedback = states,
+        Layout = layout,
+    }
+    if pages[options.Page] then
+        window:SelectTab(pages[options.Page])
+    end
     return window
 end
 

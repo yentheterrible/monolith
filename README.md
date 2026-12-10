@@ -16,9 +16,9 @@ Build anything from a compact settings panel to a complete multi-window applicat
 
 <br>
 
-<img src="docs/previews/Relay.png" alt="Relay broadcast desk built with Monolith" width="900">
+<img src="docs/previews/MonolithHub.png" alt="Monolith Hub with grouped game settings" width="900">
 
-<sub>Relay broadcast desk · <a href="docs/previews/RelayLandscape.png">Mobile landscape</a> · <a href="docs/previews/Northline.png">Northline light theme</a></sub>
+<sub>Monolith Hub · <a href="docs/previews/MobileHub.png">Mobile landscape</a> · <a href="docs/previews/CompactHub.png">Compact Hub</a></sub>
 
 </div>
 
@@ -400,7 +400,7 @@ The registry supports custom namespaces, numeric Roblox image IDs, sprite atlase
 
 ## Native application showcases
 
-Open the Rojo showcase in Roblox Studio to try **Relay**, a broadcast control desk with grouped navigation, preflight checks, a mixer and profiles. [Application stories](examples/Applications.story.luau) also include **Northline**, a light dispatch workspace, and **Quick note**, a page built with custom content and minimal chrome. Small component stories remain available for focused checks.
+The Studio showcase opens **Monolith Hub**, with local display settings, a server roster, keybinds, and session-only presets. The application story also includes **Compact Hub** with horizontal tabs, **Minimal Window** with one custom control, **Mobile Hub** with touch layouts, and **Component Showcase** with seven component pages. [Run the examples](docs/navigation-and-appearance.md)
 
 ## Application features
 

@@ -1,6 +1,14 @@
 # Navigation and appearance
 
-[Applications.story.luau](../examples/Applications.story.luau) runs three complete examples. Relay is a broadcast control desk with grouped navigation, a mixer, a cue sheet and profiles. Northline is a light trail dispatch workspace with ungrouped, text-only tabs. Quick note mounts custom content without sidebar navigation, branding, window buttons, or sections. Build the Relay showcase with `rojo build showcase.project.json -o MonolithShowcase.rbxlx`, then open the place in Studio and select Play.
+Build the example place with `rojo build showcase.project.json -o MonolithShowcase.rbxlx`, then open it in Studio and select Play. It launches Monolith Hub. Use the `Application` control in the native story to switch examples. [Application story](../examples/Applications.story.luau)
+
+| Example | What to try |
+| --- | --- |
+| Monolith Hub | Grouped tabs, server roster, local camera settings, theme presets, keybinds, and session-only configurations |
+| Compact Hub | Light theme, compact rows, text-only horizontal tabs, and no branding |
+| Minimal Window | One native Roblox button and optional hint, with navigation, branding, and sections disabled |
+| Mobile Hub | Tap the portrait drawer, use the landscape sidebar, and reopen the window from its custom launcher |
+| Component Showcase | Browse controls, inputs, selection, data, media, feedback, and layout |
 
 ## Groups and categories
 
@@ -8,24 +16,24 @@ Create tabs directly on the window for a flat sidebar. Use `CreateGroup` for a v
 
 ```luau
 local window = Monolith.CreateWindow(playerGui, {
-    Title = "Relay",
+    Title = "Monolith Hub",
     Navigation = { GroupSpacing = 8, IconLayout = "Aligned" },
     Branding = {
-        Icon = "lucide:radio",
-        Subtitle = "Broadcast control",
+        Icon = "lucide:compass",
+        Subtitle = "Game settings",
         BackgroundColor = Color3.fromHex("2B4763"),
     },
 })
 
-local main = window:CreateGroup({ Title = "Production", Spacing = 0 })
-local overview = main:CreateTab({ Title = "Overview", Icon = "lucide:house" })
-local mixer = main:CreateTab({ Title = "Audio mixer" })
+local main = window:CreateGroup({ Title = "Game", Spacing = 0 })
+local settings = main:CreateTab({ Title = "Main", Icon = "lucide:house" })
+local players = main:CreateTab({ Title = "Players" })
 
 local appearance = window:CreateGroup({ Title = "Appearance", Divider = true })
 appearance:CreateTab({ Title = "Themes", Icon = "lucide:palette" })
 
 local preferences = window:CreateGroup({ Title = "Preferences", Divider = true })
-preferences:CreateTab({ Title = "Profiles", Icon = "lucide:folder-open" })
+preferences:CreateTab({ Title = "Configurations", Icon = "lucide:folder-open" })
 ```
 
 | Option | Behavior |
@@ -63,7 +71,7 @@ local window = Monolith.CreateWindow(playerGui, {
     Launcher = { Mobile = { Enabled = false } },
 })
 
-local tab = window:CreateTab({ Title = "Quick note" })
+local tab = window:CreateTab({ Title = "Minimal Window" })
 tab:Content(function(host, scope)
     local entry = Instance.new("TextBox")
     entry.Size = UDim2.new(1, 0, 0, 120)
