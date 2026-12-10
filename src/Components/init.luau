@@ -4,7 +4,6 @@ local Icons = require(script.Parent.Icons)
 local Material = require(script.Parent.Runtime.Material)
 local UI = require(script.Parent.Runtime.UI)
 local Appearance = require(script.Parent.Runtime.Appearance)
-local drawSymbol = require(script.Parent.Runtime.Symbols)
 local Default = require(script.Tokens)
 local defaultIcons: Icons.Handle = Icons.new()
 local builder = "rbxasset://fonts/families/BuilderSans.json"
@@ -404,34 +403,18 @@ function Components.NavigationRow(parent: Instance, options: Options)
     button.Size = UDim2.fromScale(1, 0)
     button.AutomaticSize = Enum.AutomaticSize.Y
     button.Text = ""
-    button.BackgroundTransparency = 1
-    button.BackgroundColor3 = theme.Raised
-    button.AutoButtonColor = false
+    button.BackgroundColor3 = theme.Surface
     button.BorderSizePixel = 0
     button.LayoutOrder = options.LayoutOrder or 0
     button.Activated:Connect(onActivated)
-    button.MouseEnter:Connect(function()
-        button.BackgroundTransparency = 0.36
-    end)
-    button.MouseLeave:Connect(function()
-        button.BackgroundTransparency = 1
-    end)
-    local props = table.clone(options)
-    if props.Controls == nil then
-        local chevron = UI.Frame(nil, 0, 0, 20, 23)
-        drawSymbol(chevron, "Forward", theme.Muted, 14)
-        props.Controls = { chevron }
-    end
-    local item = Components.Row(button, props)
+    local item = Components.Row(button, options)
     button.Parent = parent
     return { Root = button, Controls = item.Controls }
 end
 
 function Components.Statistic(parent: Instance, options: Options)
     local theme = options.Theme or Default
-    local grouped = parent:GetAttribute("MonolithGroupedRows") == true
-    local stat =
-        frame(parent, options.Title, if grouped then nil else theme.Raised, if grouped then nil else theme.Radius)
+    local stat = frame(parent, options.Title, theme.Raised, theme.Radius)
     stat.LayoutOrder = options.LayoutOrder or 0
     stack(stat, true, 5)
     padding(stat, theme.Padding, theme.Padding)

@@ -75,3 +75,7 @@ The revised defaults integrate the sidebar, reduce shadows and gradient layers, 
 The strict suite passed with 94 native captures, including fully visible final rows after touch swipes at 320 × 568 and 844 × 390. Other replays selected a horizontal tab and applied a color preset in landscape. Source and bundle stress fixtures peaked at 440, 5,200 and 5,500 descendants, compared with 445, 5,205 and 5,520 before recovery. All runs retained zero descendants after teardown. These are emulator instance counts.
 
 The ZIP at `.dev-tools/Monolith-Visual-Recovery-Previews.zip` contains 42 refreshed native PNGs and two before captures. The final gallery images were reviewed individually. Playwright opened all 46 entries after extraction. The largest native runtime limitations remain physical touch, soft keyboards, authenticated image loading, model pixels, and client timing.
+
+## Original visual identity restoration
+
+The supplied Appearance reference matches the Native Foundation story introduced in `56654ee`. Restored the historical visual defaults and inset navigation while retaining grouped navigation, responsive resizing, the narrow portrait title row, and the landscape editor. Regenerated the 1120�760 appearance capture from Luau.

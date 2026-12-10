@@ -4,7 +4,7 @@ local GuiService = game:GetService("GuiService")
 local Motion = {}
 Motion.__index = Motion
 
-local durations = { Window = 0.18, Navigation = 0.13, Controls = 0.105, Overlay = 0.14, Launcher = 0.12 }
+local durations = { Window = 0.20, Navigation = 0.16, Controls = 0.12, Overlay = 0.14, Launcher = 0.12 }
 
 function Motion.Validate(options)
     options = options or {}

@@ -123,7 +123,7 @@ function Window.new(parent, options)
     scope:Give(function()
         surface:Destroy()
     end)
-    local root = UI.Frame(surface, 0, 0, WIDTH, HEIGHT, C.Window, 18)
+    local root = UI.Frame(surface, 0, 0, WIDTH, HEIGHT, C.Window, 22)
     root.Name = "MonolithWindow"
     root.Position = UDim2.fromScale(0.5, 0.5)
     root.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -136,7 +136,7 @@ function Window.new(parent, options)
     local overlay = UI.Frame(surface, 0, 0, 0, 0)
     overlay.Size = UDim2.fromScale(1, 1)
     overlay.ZIndex = 10
-    local rail = UI.Frame(root, 1, 1, RAIL, HEIGHT - 2, Color3.new(1, 1, 1), 16)
+    local rail = UI.Frame(root, 8, 8, RAIL, HEIGHT - 16, Color3.new(1, 1, 1), 16)
     rail.Name = "WindowSidebar"
     rail.Size = UDim2.new(0, RAIL, 1, -16)
     rail.Visible = navigationMode ~= "None" and navigationMode ~= "Horizontal" and navigationMode ~= "Custom"
@@ -226,7 +226,7 @@ function Window.new(parent, options)
     )
     window.Brand = { Parent = mark, Size = 28, Stone = stone }
     local identity = UI.Label(rail, options.Title or "Monolith", 61, 60, RAIL - 73, 26, 20)
-    identity.FontFace = UI.Semibold
+    identity.FontFace = UI.Medium
     identity.TextTruncate = Enum.TextTruncate.AtEnd
     local subtitle = UI.Label(rail, options.Subtitle or "Local interface", 61, 86, RAIL - 73, 16, 14, C.Muted)
     subtitle.TextTruncate = Enum.TextTruncate.AtEnd
@@ -270,7 +270,7 @@ function Window.new(parent, options)
         window.Nav.Position = UDim2.fromOffset(9, 148)
         window.Nav.Size = UDim2.new(1, -18, 1, -161)
     end
-    local history = UI.Frame(root, WIDTH - 82, 15, 62, 28, C.Surface, 8)
+    local history = UI.Frame(root, WIDTH - 82, 15, 62, 28, C.Surface, 14)
     history.Position = UDim2.new(1, -82, 0, 15)
     history.Visible = if nav.History == nil then navigationMode ~= "None" else nav.History
     local function paintHistory()
@@ -298,7 +298,7 @@ function Window.new(parent, options)
     end
     window.Title = UI.Label(root, "", CONTENT_X + 14, 10, WIDTH - CONTENT_X - 115, 39, 24)
     window.Title.Size = UDim2.new(1, -CONTENT_X - 115, 0, 39)
-    window.Title.FontFace = UI.Semibold
+    window.Title.FontFace = UI.Medium
     window.Title.TextTruncate = Enum.TextTruncate.AtEnd
     local function paintWindow(palette)
         window.Title.TextColor3 = palette.Text or C.Text
@@ -385,7 +385,7 @@ function Window.new(parent, options)
         local flat = horizontal or customNav ~= nil
         local hideNavigation = navigationMode == "None"
         local drawer = compact and not flat and not landscape and not hideNavigation
-        local navTop, navGap = if search then 140 else 109, 3
+        local navTop, navGap = if search then 148 else 122, 4
         local condensed, tabsOnly = false, false
         if landscape then
             local _, compactHeader, top, gap, onlyTabs =
@@ -413,10 +413,14 @@ function Window.new(parent, options)
         window.HideRail = flat or hideNavigation
         local content = if drawer or flat or hideNavigation then 12 else sidebarWidth + (if landscape then 18 else 25)
         window.ContentX = content
+        contentSurface.Position = UDim2.fromOffset(content, 57)
+        contentSurface.Size = UDim2.new(1, -content - 8, 1, -65)
+        titleSurface.Position = UDim2.fromOffset(content, 2)
+        titleSurface.Size = UDim2.new(1, -content - 8, 0, 53)
         local historyWidth = if history.Visible then (if compact then 100 else 82) else 4
         local leftChrome, rightChrome, railChromeBottom =
             chromeLayout(compact or flat or hideNavigation, historyWidth + actionsWidth, landscape)
-        local searchTop = if tabsOnly then 9 elseif condensed then 49 else 104
+        local searchTop = if tabsOnly then 9 elseif condensed then 49 else 114
         if
             not (
                 window.BrandSettings.Enabled
@@ -428,24 +432,18 @@ function Window.new(parent, options)
             navTop = railChromeBottom + (if search then 34 else 0)
         end
         local titleX = (if drawer then 62 else content + 14) + leftChrome
-        local rightInset = historyWidth + 9 + actionsWidth + rightChrome
-        local narrowTitle = root.Size.X.Offset - titleX - rightInset < 166
-        local splitTitle = drawer and root.Size.X.Offset - titleX - rightInset < 112
-        local titleBottom = if splitTitle then 83 else 56
-        window.DrawerTop = titleBottom - 2
-        contentSurface.Position = UDim2.fromOffset(content, titleBottom + 1)
-        contentSurface.Size = UDim2.new(1, -content - 8, 1, -titleBottom - 9)
-        titleSurface.Position = UDim2.fromOffset(content, 2)
-        titleSurface.Size = UDim2.new(1, -content - 8, 0, titleBottom - 3)
-        window.Title.TextWrapped = narrowTitle and not splitTitle
-        window.Title.TextSize = appearance.Settings.Typography.HeadingSize
-            or (if splitTitle then 20 elseif narrowTitle then 16 elseif drawer then 20 else 23)
+        window.Title.TextSize = appearance.Settings.Typography.HeadingSize or (if drawer then 20 else 24)
+        local splitTitle = drawer and root.Size.X.Offset - titleX - historyWidth - 9 - actionsWidth - rightChrome < 112
+        local headerExtra = if splitTitle then 27 else 0
+        window.DrawerTop = 54 + headerExtra
         window.Title.Position = if splitTitle
-            then UDim2.fromOffset(content + 12, 49)
-            else UDim2.fromOffset(titleX, if compact then 7 else 9)
+            then UDim2.fromOffset(content + 12, 45)
+            else UDim2.fromOffset(titleX, if compact then 8 else 10)
         window.Title.Size = if splitTitle
-            then UDim2.new(1, -content - 24, 0, 31)
-            else UDim2.new(1, -titleX - rightInset, 0, 42)
+            then UDim2.new(1, -content - 24, 0, 39)
+            else UDim2.new(1, -titleX - historyWidth - 9 - actionsWidth - rightChrome, 0, 39)
+        drawerScrim.Position = UDim2.fromOffset(8, window.DrawerTop)
+        drawerScrim.Size = UDim2.new(1, -16, 1, -window.DrawerTop - 8)
         history.Size = if compact then UDim2.fromOffset(88, 40) else UDim2.fromOffset(62, 28)
         history.Position = if compact then UDim2.new(1, -100, 0, 8) else UDim2.new(1, -82, 0, 15)
         historyDivider.Position = if compact then UDim2.fromOffset(43, 10) else UDim2.fromOffset(30, 7)
@@ -456,21 +454,17 @@ function Window.new(parent, options)
         if titlebarActions then
             titlebarActions.Position = UDim2.new(1, -historyWidth - 8 - actionsWidth, 0, 13)
         end
-        drag.Position = if splitTitle then UDim2.fromOffset(content, 49) else UDim2.fromOffset(titleX, 0)
-        drag.Size = if splitTitle
-            then UDim2.new(1, -content - 12, 0, 31)
-            else UDim2.new(1, -titleX - rightInset - 1, 0, 56)
-        rule.Position = UDim2.fromOffset(content, titleBottom)
+        drag.Position = UDim2.fromOffset(titleX, 0)
+        drag.Size = UDim2.new(1, -titleX - historyWidth - 10 - actionsWidth - rightChrome, 0, 56)
+        rule.Position = UDim2.fromOffset(content, 56 + headerExtra)
         rule.Size = UDim2.new(1, -content - 13, 0, 1)
         navToggle.Visible = drawer
         window:_setDrawer(window.DrawerOpen == true and drawer)
         window.Motion:Cancel(rail)
         rail.ZIndex = if drawer then 4 else 1
         rail.BackgroundTransparency = if drawer then 0 else railTransparency
-        rail.Position = UDim2.fromOffset(if drawer then 8 else 1, if drawer then window.DrawerTop else 1)
-        rail.Size = UDim2.new(0, sidebarWidth, 1, if drawer then -window.DrawerTop - 8 else -2)
-        drawerScrim.Position = UDim2.fromOffset(8, window.DrawerTop)
-        drawerScrim.Size = UDim2.new(1, -16, 1, -window.DrawerTop - 8)
+        rail.Position = UDim2.fromOffset(8, if drawer then window.DrawerTop else 8)
+        rail.Size = UDim2.new(0, sidebarWidth, 1, if drawer then -window.DrawerTop - 8 else -16)
         local navBar = window.Nav
         navBar.Name = if horizontal then "HorizontalNavigation" else "SidebarNavigation"
         navBar.Parent = if horizontal then root else rail
@@ -490,7 +484,7 @@ function Window.new(parent, options)
             search.Position = if horizontal then UDim2.new(1, -136, 0, 64) else UDim2.fromOffset(9, searchTop)
             search.Size = if horizontal then UDim2.fromOffset(123, 36) else UDim2.new(1, -18, 0, 28)
         end
-        local top = if flat then 112 elseif landscape then 58 else titleBottom + 11
+        local top = if flat then 112 elseif landscape then 58 else 67 + headerExtra
         window.PageTop = top
         for _, tab in ipairs(window.Tabs) do
             window.Motion:Cancel(tab.Page)
@@ -510,9 +504,9 @@ function Window.new(parent, options)
         local appearanceSettings = appearance.Settings
         local dimensions = appearanceSettings.Geometry
         railWidth = nav.SidebarWidth or dimensions.SidebarWidth or RAIL
-        UI.Round(root, dimensions.Radius or 18)
-        window.Title.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Semibold)
-        identity.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Semibold)
+        UI.Round(root, dimensions.Radius or 22)
+        window.Title.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Medium)
+        identity.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Medium)
         subtitle.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Font)
         if geometry then
             geometry.InterfaceScale = dimensions.Scale
@@ -853,15 +847,13 @@ function Window:_applyBranding(settings)
     brand.Stone.Size = UDim2.fromOffset(math.floor(settings.IconSize * 0.61), settings.IconSize)
     brand.Stone.AnchorPoint = Vector2.new(0.5, 0.5)
     brand.Stone.Position = UDim2.fromScale(0.5, 0.5)
-    local offset = if settings.Enabled then 22 + settings.Size else 14
+    local offset = if settings.Enabled then 23 + settings.Size else 14
     brand.Title.Visible = settings.Title ~= false and not self.CondensedSidebar
     brand.Subtitle.Visible = settings.Subtitle ~= false and not self.CondensedSidebar
     brand.Title.Text = if type(settings.Title) == "string" then settings.Title else brand.DefaultTitle
     brand.Subtitle.Text = if type(settings.Subtitle) == "string" then settings.Subtitle else brand.DefaultSubtitle
-    brand.Title.TextSize = 18
-    brand.Title.Position = UDim2.fromOffset(offset, if settings.Subtitle == false then 65 else 56)
-    brand.Subtitle.Position = UDim2.fromOffset(offset, 79)
-    brand.Parent.Position = UDim2.fromOffset(13, 60)
+    brand.Title.Position = UDim2.fromOffset(offset, 60)
+    brand.Subtitle.Position = UDim2.fromOffset(offset, 86)
     brand.Title.Size = UDim2.new(1, -offset - 12, 0, 26)
     brand.Subtitle.Size = UDim2.new(1, -offset - 12, 0, if self.LandscapeSidebar then 26 else 16)
     self.LogoIdentifier = if settings.Enabled then settings.Icon else nil
@@ -1335,8 +1327,7 @@ function Window:_setDrawer(open)
         )
     elseif previous and not self.DrawerOpen then
         self.Motion:Cancel(self.Rail)
-        self.Rail.Position =
-            UDim2.fromOffset(if self.UseDrawer then 8 else 1, if self.UseDrawer then self.DrawerTop or 54 else 1)
+        self.Rail.Position = UDim2.fromOffset(8, if self.UseDrawer then self.DrawerTop or 54 else 8)
     end
 end
 
@@ -1434,7 +1425,7 @@ function Window:_createTab(options, parent)
         if type(identifier) ~= "number" and type(identifier) ~= "string" then
             return false, "Expected an icon identifier or image asset ID"
         end
-        local nextTile = UI.Frame(button, 10, 0, 18, 18)
+        local nextTile = UI.Frame(button, 10, 0, 25, 25, Color3.fromHex("313C4A"), 6)
         nextTile.Name = "NavigationIcon"
         local nextIcon = self.Icons:CreateInterface(nextTile, identifier, C.Muted, 16)
         if not nextIcon then
@@ -1450,9 +1441,8 @@ function Window:_createTab(options, parent)
     setIcon(options.Icon)
     tab.ReplaceIcon = setIcon
     tab.UpdateIndent = function(indent, reserve)
-        label.TextSize = if self.LandscapeSidebar then 15 else 17
-        label.TextWrapped = not self.HorizontalNavigation
-        local x = indent + (if tile or reserve then 34 else 11)
+        label.TextSize = if self.CondensedSidebar then 15 elseif self.LandscapeSidebar then 16 else 18
+        local x = indent + (if tile or reserve then 45 else 13)
         label.Position = UDim2.fromOffset(x, 1)
         label.Size = UDim2.new(1, -x - 8, 1, -2)
         if tile then
@@ -1467,26 +1457,27 @@ function Window:_createTab(options, parent)
         local highlight = hovered or focused
         local color = if pressed
             then theme:Color("Pressed", C.Hover)
-            elseif selected then theme:Color("Selected", theme:Color("AccentSurface", C.Hover))
+            elseif selected then theme:Color("Selected", C.Hover)
             elseif highlight then theme:Color("Hover", C.Hover)
             else theme:Color("Control", C.Control)
         self.Motion:Play(tab.Scope, "Navigation", button, {
             BackgroundColor3 = color,
-            BackgroundTransparency = if selected then 0 elseif highlight or pressed then 0.16 else 1,
+            BackgroundTransparency = if selected
+                then (if highlight then 0.12 else 0.36)
+                elseif highlight then 0.48
+                else 1,
         })
         local text = theme:Color("Text", C.Text)
         label.TextColor3 = if selected
             then theme:Color("SelectedText", text)
             elseif highlight then text
             else theme:Color("Muted", C.Muted)
-        label.FontFace = if selected then UI.Semibold else UI.Font
+        label.FontFace = if selected then UI.Medium else UI.Font
         label.TextTransparency = if button.Interactable then 0 else 0.42
         if tile then
-            UI.TintIcon(
-                icon,
-                if selected then theme.Colors.Accent else theme:Color("MutedIcon", label.TextColor3),
-                label.TextTransparency
-            )
+            tile.BackgroundTransparency = 0
+            tile.BackgroundColor3 = theme:Color("Control", Color3.fromHex("313C4A"))
+            UI.TintIcon(icon, theme:Color("Icon", Color3.fromHex("C9DFF6")), label.TextTransparency)
         end
     end
     tab.Paint = paint

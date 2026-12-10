@@ -85,7 +85,7 @@ function Editor.Open(host, anchor, current, options, recent, finish)
     end, options.Material, "Dialog", options.Motion)
     panel.Name = "ColorEditor"
     local title = UI.Label(panel, options.Title, 14, 9, 270, 26, 19)
-    title.FontFace = UI.Semibold
+    title.FontFace = UI.Medium
     local x = UI.Button(scope, panel, "", function()
         close(false)
     end, 40, 40)

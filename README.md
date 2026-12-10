@@ -16,7 +16,7 @@ Build anything from a compact settings panel to a complete multi-window applicat
 
 <br>
 
-<img src="docs/previews/MonolithHub.png" alt="Monolith Hub with grouped game settings" width="900">
+<img src="docs/previews/NativeFoundation.png" alt="Monolith Appearance window in the original Graphite style" width="900">
 
 <sub>Monolith Hub · <a href="docs/previews/MobileHub.png">Mobile landscape</a> · <a href="docs/previews/CompactHub.png">Compact Hub</a></sub>
 

@@ -102,7 +102,7 @@ function Dialog.Open(window, options)
             end
         end
         local title = UI.Label(panel, options.Title, if icon then 46 else 18, 10, if icon then 328 else 356, 36, 21)
-        title.FontFace = UI.Semibold
+        title.FontFace = UI.Medium
         title.TextTruncate = Enum.TextTruncate.AtEnd
         local description
         if bodyHeight > 0 then

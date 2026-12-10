@@ -1,7 +1,6 @@
 local Scope = require(script.Parent.Scope)
 local UI = require(script.Parent.UI)
 local C = UI.Color
-local Theme = require(script.Parent.Theme)
 
 local function finite(value)
     return type(value) == "number" and math.abs(value) < math.huge
@@ -137,16 +136,8 @@ return function(Controls, row, make)
                 then theme:Color("Checked", accent:Lerp(C.Text, if hovered then 0.15 else 0))
                 elseif hovered then theme:Color("Hover", C.Hover)
                 else theme:Color("Unchecked", theme:Color("Control", C.Control))
-            window.Motion:Play(scope, "Controls", button, {
-                BackgroundColor3 = if handle.Disabled then theme:Color("Disabled", fill:Lerp(C.Window, 0.52)) else fill,
-            })
+            window.Motion:Play(scope, "Controls", button, { BackgroundColor3 = fill })
             border.Enabled = value == false
-            border.Color = theme:Color("Border", C.Edge)
-            border.Transparency = 0.20
-            local ink = Theme.Foreground(fill)
-            UI.TintIcon(tick, ink, if handle.Disabled then 0.4 else 0)
-            mixed.BackgroundColor3 = ink
-            mixed.BackgroundTransparency = if handle.Disabled then 0.4 else 0
         end
         scope:Connect(button.MouseEnter, function()
             hovered = true
@@ -156,18 +147,11 @@ return function(Controls, row, make)
             hovered = false
             handle.Paint(handle:GetValue())
         end)
-        scope:Connect(button:GetPropertyChangedSignal("Interactable"), function()
-            handle.Paint(handle:GetValue())
-        end)
         row(section, options, { button }, scope, handle)
         handle.Paint(handle:GetValue())
-        section.Window.Theme:BindColors(
-            scope,
-            { Accent = true, Checked = true, Unchecked = true, Border = true },
-            function()
-                handle.Paint(handle:GetValue())
-            end
-        )
+        section.Window.Theme:Bind(scope, function()
+            handle.Paint(handle:GetValue())
+        end)
         return handle
     end
 
@@ -351,10 +335,13 @@ return function(Controls, row, make)
             return a.Min == b.Min and a.Max == b.Max
         end)
         local scope = handle.Scope
-        local group = UI.Frame(nil, 0, 0, width, 61)
-        local target = UI.Frame(group, 7, 27, width - 14, 34)
-        local track = UI.Frame(target, 0, 15, width - 14, 4, C.Edge, 2)
-        local fill = UI.Frame(track, 0, 0, 0, 4, section.Window.Theme.Colors.Accent, 2)
+        local group = UI.Frame(nil, 0, 0, width, 54)
+        local target = UI.Frame(group, 7, 27, width - 14, 27)
+        local track = UI.Frame(target, 0, 12, width - 14, 4, C.Rule, 2)
+        local fill = UI.Frame(track, 0, 0, 0, 4, section.Window.Theme.Colors.Accent:Lerp(C.Rule, 0.2), 2)
+        section.Window.Theme:Bind(scope, function(accent)
+            fill.BackgroundColor3 = accent:Lerp(C.Rule, 0.2)
+        end)
         local dots = {
             UI.Frame(track, 0, 2, 13, 13, C.Text, 7),
             UI.Frame(track, 0, 2, 13, 13, C.Text, 7),
@@ -362,15 +349,6 @@ return function(Controls, row, make)
         for _, dot in ipairs(dots) do
             dot.AnchorPoint = Vector2.new(0.5, 0.5)
         end
-        local theme = section.Window.Theme
-        local function paintTrack()
-            fill.BackgroundColor3 = theme.Colors.Accent
-            for _, dot in ipairs(dots) do
-                dot.BackgroundColor3 = theme:Color("Text", C.Text)
-            end
-        end
-        theme:BindColors(scope, { Accent = true, Text = true }, paintTrack)
-        paintTrack()
         local low = numberEntry(scope, group, handle, 0, (width - 8) / 2, options, function()
             return handle:GetValue().Min
         end, function(value)

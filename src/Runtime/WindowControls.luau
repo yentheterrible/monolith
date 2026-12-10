@@ -114,7 +114,7 @@ function Chrome.Build(window, root, rail, settings)
             local isTraffic = settings.Style == "TrafficLights"
             local rest = item.BackgroundColor
                 or (if isTraffic then Color3.fromHex(defaults[name]) else UI.Color.Control)
-            local mark = if isTraffic then UI.Frame(button, 0, 0, 12, 12, rest, 6) else button
+            local mark = if isTraffic then UI.Frame(button, 0, 0, 14, 14, rest, 7) else button
             if isTraffic then
                 mark.Position, mark.AnchorPoint = UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)
             end

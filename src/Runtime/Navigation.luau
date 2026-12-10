@@ -23,7 +23,7 @@ local railInset, bottomInset = 16, 8
 
 function Navigation:LandscapeMetrics(height, search)
     local count = self.VisibleCount or 0
-    local fullTop = if search then 140 else 109
+    local fullTop = if search then 148 else 122
     local compactTop = if search then 81 else 49
     local tabsTop = if search then 41 else 8
     local function listHeight(rows, itemHeight, gap)
@@ -202,7 +202,7 @@ function Navigation:Refresh()
                         then compactRow
                         elseif item.IsCategory then 32
                         elseif self.Window.LandscapeSidebar then 44
-                        else 36
+                        else 43
                 )
             button.Visible = visible
             button.Interactable = not inactive
