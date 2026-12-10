@@ -31,6 +31,7 @@ local Icons = requireModule("Icons")
 local Material = requireModule("Runtime/Material")
 local UI = requireModule("Runtime/UI")
 local Appearance = requireModule("Runtime/Appearance")
+local drawSymbol = requireModule("Runtime/Symbols")
 local Default = requireModule("Components/Tokens")
 local defaultIcons: Icons.Handle = Icons.new()
 local builder = "rbxasset://fonts/families/BuilderSans.json"
@@ -430,18 +431,34 @@ function Components.NavigationRow(parent: Instance, options: Options)
     button.Size = UDim2.fromScale(1, 0)
     button.AutomaticSize = Enum.AutomaticSize.Y
     button.Text = ""
-    button.BackgroundColor3 = theme.Surface
+    button.BackgroundTransparency = 1
+    button.BackgroundColor3 = theme.Raised
+    button.AutoButtonColor = false
     button.BorderSizePixel = 0
     button.LayoutOrder = options.LayoutOrder or 0
     button.Activated:Connect(onActivated)
-    local item = Components.Row(button, options)
+    button.MouseEnter:Connect(function()
+        button.BackgroundTransparency = 0.36
+    end)
+    button.MouseLeave:Connect(function()
+        button.BackgroundTransparency = 1
+    end)
+    local props = table.clone(options)
+    if props.Controls == nil then
+        local chevron = UI.Frame(nil, 0, 0, 20, 23)
+        drawSymbol(chevron, "Forward", theme.Muted, 14)
+        props.Controls = { chevron }
+    end
+    local item = Components.Row(button, props)
     button.Parent = parent
     return { Root = button, Controls = item.Controls }
 end
 
 function Components.Statistic(parent: Instance, options: Options)
     local theme = options.Theme or Default
-    local stat = frame(parent, options.Title, theme.Raised, theme.Radius)
+    local grouped = parent:GetAttribute("MonolithGroupedRows") == true
+    local stat =
+        frame(parent, options.Title, if grouped then nil else theme.Raised, if grouped then nil else theme.Radius)
     stat.LayoutOrder = options.LayoutOrder or 0
     stack(stat, true, 5)
     padding(stat, theme.Padding, theme.Padding)
@@ -459,19 +476,19 @@ factories["Components/Tokens"] = function()
 --!strict
 
 return table.freeze({
-    Surface = Color3.fromHex("292B32"),
-    Raised = Color3.fromHex("30323B"),
-    Text = Color3.fromHex("EDEEF0"),
-    Muted = Color3.fromHex("C0C4CD"),
-    Border = Color3.fromHex("4D515C"),
-    Icon = Color3.fromHex("B9BDC7"),
-    Radius = 13,
-    Padding = 14,
+    Surface = Color3.fromHex("22252B"),
+    Raised = Color3.fromHex("2D323B"),
+    Text = Color3.fromHex("F2F3F6"),
+    Muted = Color3.fromHex("B0B7C4"),
+    Border = Color3.fromHex("535D6D"),
+    Icon = Color3.fromHex("C4CCDA"),
+    Radius = 10,
+    Padding = 13,
     Gap = 8,
-    Body = 18,
-    Detail = 15,
-    Heading = 20,
-    Statistic = 25,
+    Body = 16,
+    Detail = 14,
+    Heading = 19,
+    Statistic = 23,
 })
 end
 
@@ -12660,7 +12677,7 @@ function Branding.Validate(options)
     options = options or {}
     assert(type(options) == "table", "Branding must be a table")
     assert(options.Enabled == nil or type(options.Enabled) == "boolean", "Branding.Enabled must be a boolean")
-    local size = options.Size or 38
+    local size = options.Size or 32
     assert(type(size) == "number" and size >= 20 and size <= 54, "Branding.Size must be 20–54")
     local iconSize = options.IconSize or math.min(26, size - 8)
     assert(type(iconSize) == "number" and iconSize >= 8 and iconSize <= size, "Invalid branding icon size")
@@ -12684,7 +12701,7 @@ function Branding.Validate(options)
         Title = options.Title,
         Subtitle = options.Subtitle,
         IconColor = options.IconColor,
-        BackgroundColor = options.BackgroundColor or Color3.fromHex("27323F"),
+        BackgroundColor = options.BackgroundColor or Color3.fromHex("2B3442"),
         BackgroundTransparency = alpha,
     }
 end
@@ -12833,6 +12850,8 @@ end
 
 factories["Runtime/ColorEditor"] = function()
 local UI = requireModule("Runtime/UI")
+local Theme = requireModule("Runtime/Theme")
+local drawSymbol = requireModule("Runtime/Symbols")
 local Editor = {}
 local C = UI.Color
 local white, black = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
@@ -12896,6 +12915,11 @@ function Editor.Open(host, anchor, current, options, recent, finish)
     local transparency = current.Transparency
     local closed = false
     local panel, scope
+    local viewport = host.AbsoluteSize
+    if viewport.X <= 0 and workspace.CurrentCamera then
+        viewport = workspace.CurrentCamera.ViewportSize
+    end
+    local wide = viewport.X >= 600 and viewport.Y < 550 and viewport.X > viewport.Y
     local function draft()
         return Editor.Normalize({ Color = Color3.fromHSV(h, s, v), Transparency = transparency })
     end
@@ -12907,59 +12931,63 @@ function Editor.Open(host, anchor, current, options, recent, finish)
         scope:Destroy()
         finish(if save then draft() else nil)
     end
-    panel, scope = UI.Popup(host, anchor, 382, 590, function()
+    panel, scope = UI.Popup(host, anchor, if wide then 750 else 382, if wide then 331 else 538, function()
         close(false)
     end, options.Material, "Dialog", options.Motion)
     panel.Name = "ColorEditor"
     local title = UI.Label(panel, options.Title, 14, 9, 270, 26, 19)
-    title.FontFace = UI.Medium
-    local x = UI.Button(scope, panel, "×", function()
+    title.FontFace = UI.Semibold
+    local x = UI.Button(scope, panel, "", function()
         close(false)
-    end, 44, 44)
-    x.Position = UDim2.fromOffset(324, 2)
-    UI.Round(x, 10)
+    end, 40, 40)
+    x.Name = "Close color editor"
+    x.Position = UDim2.fromOffset(if wide then 702 else 334, 1)
+    x.BackgroundTransparency = 1
+    local closeIcon = drawSymbol(x, "Close", C.Muted, 14)
 
-    local area = UI.Frame(panel, 16, 52, 350, 132, Color3.fromHSV(h, 1, 1), 8)
+    local area = UI.Frame(panel, 16, 45, 350, 123, Color3.fromHSV(h, 1, 1), 7)
     area.Name = "SaturationAndBrightness"
-    UI.Gradient(UI.Frame(area, 0, 0, 350, 132, white, 8), ColorSequence.new(white), 0, NumberSequence.new(0, 1))
-    UI.Gradient(UI.Frame(area, 0, 0, 350, 132, black, 8), ColorSequence.new(black), 90, NumberSequence.new(1, 0))
-    local svCursor = ring(area, 15)
+    UI.Gradient(UI.Frame(area, 0, 0, 350, 123, white, 7), ColorSequence.new(white), 0, NumberSequence.new(0, 1))
+    UI.Gradient(UI.Frame(area, 0, 0, 350, 123, black, 7), ColorSequence.new(black), 90, NumberSequence.new(1, 0))
+    local svCursor = ring(area, 13)
 
-    local hue = UI.Frame(panel, 16, 204, 350, 10, white, 5)
-    UI.Label(panel, "Hue", 16, 186, 164, 14, 13, C.Muted)
+    local hueTarget = UI.Frame(panel, 16, 185, 350, 24)
+    local hue = UI.Frame(hueTarget, 0, 7, 350, 10, white, 5)
+    UI.Label(panel, "Hue", 16, 172, 164, 16, 13, C.Muted)
     local stops = {}
     for index = 0, 6 do
         table.insert(stops, ColorSequenceKeypoint.new(index / 6, Color3.fromHSV(index / 6, 1, 1)))
     end
     UI.Gradient(hue, ColorSequence.new(stops))
     local hueCursor = ring(hue, 12)
-    local alpha = UI.Frame(panel, 16, 246, 350, 10, white)
-    local alphaLabel = UI.Label(panel, "", 16, 228, 190, 14, 13, C.Muted)
+    local alphaTarget = UI.Frame(panel, 16, 220, 350, 24)
+    local alpha = UI.Frame(alphaTarget, 0, 7, 350, 10, white)
+    local alphaLabel = UI.Label(panel, "", 16, 207, 190, 16, 13, C.Muted)
     checker(alpha, 350, 10, 8)
     local tint = UI.Frame(alpha, 0, 0, 350, 10, current.Color)
     UI.Gradient(tint, ColorSequence.new(white), 0, NumberSequence.new(0, 1))
     local alphaCursor = ring(alpha, 12)
-    UI.Label(panel, "Previous", 16, 265, 78, 17, 13, C.Muted)
-    UI.Label(panel, "Current", 103, 265, 78, 17, 13, C.Muted)
-    local previews = UI.Frame(panel, 16, 285, 78, 28, white)
+    local fields = if wide then UI.Frame(panel, 368, -207, 382, 538) else panel
+    UI.Label(fields, "Previous", 16, 246, 78, 17, 13, C.Muted)
+    UI.Label(fields, "Current", 103, 246, 78, 17, 13, C.Muted)
+    local previews = UI.Frame(fields, 16, 266, 78, 28, white)
     checker(previews, 78, 28, 7)
     local prior = UI.Frame(previews, 0, 0, 78, 28, current.Color, 4)
     prior.BackgroundTransparency = current.Transparency
-    local currentSwatch = UI.Frame(panel, 103, 285, 78, 28, white)
+    local currentSwatch = UI.Frame(fields, 103, 266, 78, 28, white)
     checker(currentSwatch, 78, 28, 7)
     local active = UI.Frame(currentSwatch, 0, 0, 78, 28, current.Color, 4)
-    UI.Label(panel, "Hex", 205, 265, 100, 17, 13, C.Muted)
-    local hex = UI.Entry(panel, "", 205, 285, 99, 28)
-    local status = UI.Label(panel, "", 16, 317, 350, 17, 13, C.Muted)
+    UI.Label(fields, "Hex", 205, 246, 100, 17, 13, C.Muted)
+    local hex = UI.Entry(fields, "", 205, 266, 99, 28)
+    local status = UI.Label(fields, "", 16, 298, 350, 17, 13, C.Muted)
     local rgb, hsv = {}, {}
-    UI.Label(panel, "RGB", 16, 339, 45, 20, 13, C.Muted)
-    UI.Label(panel, "HSV", 193, 339, 45, 20, 13, C.Muted)
+    UI.Label(fields, "RGB", 16, 317, 45, 18, 13, C.Muted).FontFace = UI.Medium
+    UI.Label(fields, "HSV", 196, 317, 45, 18, 13, C.Muted).FontFace = UI.Medium
     for i, name in ipairs({ "R", "G", "B", "H", "S", "V" }) do
         local column = (i - 1) % 3
-        local y = 358
-        local left = (if i <= 3 then 16 else 193) + column * 58
-        UI.Label(panel, name, left, y, 14, 32, 13, C.Muted)
-        local input = UI.Entry(panel, "", left + 14, y, 40, 32)
+        local left = (if i <= 3 then 16 else 196) + column * 58
+        UI.Label(fields, name, left, 337, 15, 30, 13, C.Muted)
+        local input = UI.Entry(fields, "", left + 15, 337, 39, 30)
         table.insert(if i <= 3 then rgb else hsv, input)
     end
     local function paint(live)
@@ -12998,7 +13026,7 @@ function Editor.Open(host, anchor, current, options, recent, finish)
         return true
     end
 
-    local copy = UI.Button(scope, panel, "Copy", function()
+    local copy = UI.Button(scope, fields, "Copy", function()
         local clipboard = options.Clipboard
         if clipboard and clipboard.Write then
             local ok, result = pcall(clipboard.Write, hex.Text)
@@ -13010,8 +13038,8 @@ function Editor.Open(host, anchor, current, options, recent, finish)
             status.Text = "Use your system copy shortcut"
         end
     end, 27, 28)
-    copy.Position = UDim2.fromOffset(309, 285)
-    local paste = UI.Button(scope, panel, "Paste", function()
+    copy.Position = UDim2.fromOffset(309, 266)
+    local paste = UI.Button(scope, fields, "Paste", function()
         local clipboard = options.Clipboard
         if clipboard and clipboard.Read then
             local ok, result = pcall(clipboard.Read)
@@ -13025,7 +13053,7 @@ function Editor.Open(host, anchor, current, options, recent, finish)
             status.Text = "Paste into the hex field"
         end
     end, 27, 28)
-    paste.Position = UDim2.fromOffset(339, 285)
+    paste.Position = UDim2.fromOffset(339, 266)
 
     local function clipboardIcon(button, identifier, label)
         button.Name = label
@@ -13093,26 +13121,26 @@ function Editor.Open(host, anchor, current, options, recent, finish)
         s, v = nx, 1 - ny
         paint(true)
     end)
-    UI.Drag(scope, hue, function(nx)
+    UI.Drag(scope, hueTarget, function(nx)
         h = nx
         paint(true)
     end)
-    UI.Drag(scope, alpha, function(nx)
+    UI.Drag(scope, alphaTarget, function(nx)
         transparency = nx
         paint(true)
     end)
 
-    UI.Label(panel, "Presets", 16, 398, 350, 16, 13, C.Muted)
-    UI.Label(panel, "Recent", 16, 466, 350, 16, 13, C.Muted)
+    UI.Label(fields, "Presets", 16, 374, 350, 16, 13, C.Muted).FontFace = UI.Medium
+    UI.Label(fields, "Recent", 16, 429, 350, 16, 13, C.Muted).FontFace = UI.Medium
     local function swatch(color, label, index, y)
-        local control = UI.Button(scope, panel, "", function()
+        local control = UI.Button(scope, fields, "", function()
             h, s, v = color:ToHSV()
             paint(true)
-        end, 44, 44)
+        end, 44, 36)
         control.Name = label
         control.Position = UDim2.fromOffset(16 + (index - 1) * 51, y)
-        control.BackgroundTransparency = 0.65
-        UI.Frame(control, 6, 6, 32, 32, color, 6)
+        control.BackgroundTransparency = 0.44
+        UI.Frame(control, 5, 4, 34, 28, color, 4)
     end
     for index = 1, math.min(6, #(options.Presets or palette)) do
         local entry = (options.Presets or palette)[index]
@@ -13122,34 +13150,43 @@ function Editor.Open(host, anchor, current, options, recent, finish)
                 then Color3.fromHex((entry:gsub("#", "")))
                 else nil
         if color then
-            swatch(color, "Preset " .. index, index, 416)
+            swatch(color, "Preset " .. index, index, 391)
         end
     end
     for index, entry in ipairs(recent) do
-        swatch(entry.Color, "Recent " .. index, index, 484)
+        swatch(entry.Color, "Recent " .. index, index, 446)
     end
     if #recent == 0 then
-        UI.Label(panel, "No recent colors", 16, 484, 350, 44, 13, C.Muted)
+        UI.Label(fields, "No recent colors", 16, 446, 350, 32, 13, C.Muted)
     end
-    UI.Frame(panel, 16, 532, 350, 1, C.Rule).BackgroundTransparency = 0.45
-    local cancel = UI.Button(scope, panel, "Cancel", function()
+    UI.Frame(fields, 16, 487, 350, 1, C.Rule).BackgroundTransparency = 0.45
+    local cancel = UI.Button(scope, fields, "Cancel", function()
         close(false)
-    end, 92, 44)
-    cancel.Position = UDim2.fromOffset(174, 538)
-    local apply = UI.Button(scope, panel, "Apply", function()
+    end, 92, 36)
+    cancel.Position = UDim2.fromOffset(174, 494)
+    local apply = UI.Button(scope, fields, "Apply", function()
         close(true)
-    end, 92, 44)
-    apply.Position = UDim2.fromOffset(274, 538)
-    local accent = options.Material and options.Material.Colors and options.Material.Colors.Accent or C.Accent
-    local primary = if accent == C.Accent then Color3.fromHex("36577B") else accent:Lerp(C.Window, 0.58)
-    apply.BackgroundColor3 = primary
-    apply.FontFace = UI.Medium
-    scope:Connect(apply.MouseEnter, function()
-        apply.BackgroundColor3 = primary:Lerp(accent, 0.26)
-    end)
-    scope:Connect(apply.MouseLeave, function()
-        apply.BackgroundColor3 = primary
-    end)
+    end, 92, 36)
+    apply.Position = UDim2.fromOffset(274, 494)
+    local colors = options.Material and options.Material.Colors or {}
+    local accent = colors.Accent or C.Accent
+    for _, item in ipairs(panel:GetDescendants()) do
+        if item:IsA("TextLabel") or item:IsA("TextButton") or item:IsA("TextBox") then
+            item.TextColor3 = if item.TextColor3 == C.Muted then colors.Muted or C.Muted else colors.Text or C.Text
+            if item:IsA("TextBox") then
+                item.BackgroundColor3 = colors.Input or C.Control
+            end
+        end
+    end
+    UI.TintIcon(closeIcon, colors.MutedIcon or colors.Muted or C.Muted)
+    apply.TextColor3 = Theme.Foreground(accent)
+    UI.StyleButton(
+        apply,
+        accent,
+        colors.AccentHover or accent:Lerp(white, 0.12),
+        colors.AccentPressed or accent:Lerp(black, 0.12),
+        options.Motion
+    )
     paint(false)
     return function()
         close(false)
@@ -13414,6 +13451,9 @@ local function row(section, options, widgets, scope, handle)
                 else corner.Radius
         end
         for _, border in ipairs(borders) do
+            if border.Color == C.Edge or border.Color == C.Rule then
+                border.Object.Color = color("Border", border.Color)
+            end
             border.Object.Thickness = style.Geometry.BorderThickness or border.Size
             border.Object.Transparency = style.Geometry.BorderTransparency or border.Alpha
         end
@@ -13458,6 +13498,7 @@ local function row(section, options, widgets, scope, handle)
                     Interactable = item.Interactable,
                     Selectable = item.Selectable,
                     TextEditable = if item:IsA("TextBox") then item.TextEditable else nil,
+                    TextTransparency = if item:IsA("TextButton") then item.TextTransparency else nil,
                 }
             end
         end
@@ -13518,6 +13559,8 @@ local function row(section, options, widgets, scope, handle)
                         if disabled and item:IsFocused() then
                             item:ReleaseFocus()
                         end
+                    elseif item:IsA("TextButton") and initial.TextTransparency < 1 then
+                        item.TextTransparency = if disabled then 0.35 else initial.TextTransparency
                     end
                 end
             end
@@ -13648,9 +13691,11 @@ function Controls.Toggle(section, options)
     end)
     local control = UI.Button(handle.Scope, nil, "", function()
         handle:SetValue(not handle:GetValue())
-    end, 40, 22)
-    UI.Round(control, 10)
-    local dot = UI.Frame(control, 3, 3, 16, 16, C.Text, 8)
+    end, 44, 26)
+    control.Name = "ToggleTrack"
+    UI.Round(control, 13)
+    local dot = UI.Frame(control, 4, 4, 18, 18, Color3.fromHex("F4F6FA"), 9)
+    local rim
     local hovered = false
     local window = section.Window
     local painted
@@ -13663,11 +13708,19 @@ function Controls.Toggle(section, options)
         local track = if value
             then colors.Active or window.Theme:Color("Active", accent)
             else colors.Inactive or window.Theme:Color("Inactive", C.Hover)
-        control.BackgroundColor3 = if hovered then track:Lerp(C.Text, 0.16) else track
-        dot.BackgroundColor3 = if value
-            then colors.AccentForeground or window.Theme.Colors.AccentForeground or Theme.Foreground(track)
-            else colors.Text or window.Theme:Color("Text", C.Text)
-        local position = UDim2.fromOffset(if value then 21 else 3, 3)
+        control.BackgroundColor3 = if handle.Disabled
+            then window.Theme:Color("Disabled", track:Lerp(C.Window, 0.54))
+            elseif hovered then track:Lerp(C.Text, 0.10)
+            else track
+        dot.BackgroundTransparency = if handle.Disabled then 0.42 else 0
+        local pale = Theme.Foreground(track) == Color3.new()
+        if pale and not rim then
+            rim = UI.New("UIStroke", dot, { Color = C.Window, Transparency = 0.47, Thickness = 1 })
+        end
+        if rim then
+            rim.Enabled = pale
+        end
+        local position = UDim2.fromOffset(if value then 22 else 4, 4)
         if painted == nil then
             dot.Position = position
         elseif painted ~= value and window:IsVisible() then
@@ -13684,6 +13737,9 @@ function Controls.Toggle(section, options)
     end)
     handle.Scope:Connect(control.MouseLeave, function()
         hovered = false
+        handle.Paint(handle:GetValue())
+    end)
+    handle.Scope:Connect(control:GetPropertyChangedSignal("Interactable"), function()
         handle.Paint(handle:GetValue())
     end)
     handle.Root = row(section, options, { control }, handle.Scope, handle)
@@ -13713,23 +13769,27 @@ function Controls.Slider(section, options)
         end
         return math.min(max, min + math.round((value - min) / step) * step)
     end)
-    local control = UI.Frame(nil, 0, 0, 198, 28)
+    local control = UI.Frame(nil, 0, 0, 198, 36)
     control.Name = "Slider"
-    local target = UI.Frame(control, 0, 0, 147, 28)
+    local target = UI.Frame(control, 0, 0, 144, 36)
     target.Name = "SliderTrack"
-    local track = UI.Frame(target, 0, 12, 147, 4, C.Rule, 2)
-    local fill = UI.Frame(track, 0, 0, 0, 4, section.Window.Theme.Colors.Accent:Lerp(C.Rule, 0.2), 2)
-    section.Window.Theme:Bind(handle.Scope, function(accent)
-        fill.BackgroundColor3 = accent:Lerp(C.Rule, 0.2)
-    end)
+    local track = UI.Frame(target, 0, 16, 144, 4, C.Edge, 2)
+    local fill = UI.Frame(track, 0, 0, 0, 4, section.Window.Theme.Colors.Accent, 2)
     local dot = UI.Frame(track, 0, 2, 13, 13, C.Text, 7)
     dot.AnchorPoint = Vector2.new(0.5, 0.5)
-    local number = UI.Entry(control, "", 155, 2, 43, 24)
+    local theme = section.Window.Theme
+    local function paintTrack()
+        fill.BackgroundColor3 = theme.Colors.Accent
+        dot.BackgroundColor3 = theme:Color("Text", C.Text)
+    end
+    theme:BindColors(handle.Scope, { Accent = true, Text = true }, paintTrack)
+    paintTrack()
+    local number = UI.Entry(control, "", 154, 4, 44, 28)
     number.Name = "SliderValue"
     number.TextSize = 15
-    number.BackgroundTransparency = 0.52
+    number.BackgroundTransparency = 0.18
     handle.Scope:Connect(number.Focused, function()
-        number.BackgroundTransparency = 0.17
+        number.BackgroundTransparency = 0
         number.Text = tostring(handle:GetValue())
         number.CursorPosition = #number.Text + 1
         number.SelectionStart = 1
@@ -13739,7 +13799,7 @@ function Controls.Slider(section, options)
         if typed and not handle.Disabled and (not input or input.KeyCode ~= Enum.KeyCode.Escape) then
             handle:SetValue(typed)
         end
-        number.BackgroundTransparency = 0.52
+        number.BackgroundTransparency = 0.18
         number.Text = string.format("%.4g", handle:GetValue())
     end)
     handle.Paint = function(value)
@@ -13871,7 +13931,7 @@ function Controls.Dropdown(section, options)
             local label = UI.Label(button, "", 10, 0, 115, rowHeight, 16)
             label.TextTruncate = Enum.TextTruncate.AtEnd
             local mark = UI.Frame(button, 132, 0, 20, rowHeight)
-            icons:CreateInterface(mark, "lucide:check", C.Text)
+            local check = icons:CreateInterface(mark, "lucide:check", window.Theme.Colors.Accent)
             local function paint()
                 local active = entry.Hovered or entry.Index == activeIndex
                 button.BackgroundColor3 = if mark.Visible
@@ -13882,6 +13942,7 @@ function Controls.Dropdown(section, options)
                     if mark.Visible then "SelectedText" else "Text",
                     window.Theme:Color("Text", C.Text)
                 )
+                UI.TintIcon(check, window.Theme.Colors.Accent)
                 button.BackgroundTransparency = if active then 0 elseif mark.Visible then 0.45 else 1
             end
             scope:Connect(button.MouseEnter, function()
@@ -13927,7 +13988,11 @@ function Controls.Dropdown(section, options)
             repaint()
         end
         repaintPopup = repaint
-        window.Theme:Bind(scope, repaint)
+        window.Theme:BindColors(
+            scope,
+            { Accent = true, Text = true, SelectedText = true, Selected = true, AccentSurface = true, Hover = true },
+            repaint
+        )
         scope:Connect(scroll:GetPropertyChangedSignal("CanvasPosition"), repaint)
         scope:Connect(Input.InputBegan, function(input)
             if close ~= dismiss or input.UserInputType ~= Enum.UserInputType.Keyboard or Input:GetFocusedTextBox() then
@@ -14038,14 +14103,15 @@ local function textInput(section, options, search)
         handle:GetValue(),
         0,
         0,
-        options.Width or (if search then 188 else 146),
-        if search then 36 elseif options.Multiline then (options.Height or 78) else nil
+        options.Width or (if options.Multiline then 260 elseif search then 216 else 188),
+        if search then 36 elseif options.Multiline then (options.Height or 94) else 32
     )
     control.MultiLine = not search and options.Multiline == true
-    if control.MultiLine then
-        control.TextWrapped = true
+    control.TextSize = 15
+    if control.MultiLine or not search then
         control.TextXAlignment = Enum.TextXAlignment.Left
-        control.TextYAlignment = Enum.TextYAlignment.Top
+        control.TextWrapped = control.MultiLine
+        control.TextYAlignment = if control.MultiLine then Enum.TextYAlignment.Top else Enum.TextYAlignment.Center
         UI.New("UIPadding", control, {
             PaddingLeft = UDim.new(0, 8),
             PaddingRight = UDim.new(0, 8),
@@ -14055,14 +14121,24 @@ local function textInput(section, options, search)
     end
     control.PlaceholderText = options.Placeholder or (if search then "Search" else "")
     local theme = section.Window.Theme
+    local stroke = UI.New("UIStroke", control, { ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
     local placeholder = control.PlaceholderColor3
     local function paintInput(colors)
         control.PlaceholderColor3 = section.Window.Appearance:Overrides(
             options.AppearanceFamily,
             options.ItemAppearance
         ).Colors.Placeholder or colors.Placeholder or placeholder
+        local focused = control:IsFocused()
+        stroke.Color = if focused then theme:Color("Focus", C.Focus) else theme:Color("Border", C.Rule)
+        stroke.Transparency = if focused then 0.05 else 0.48
     end
-    theme:BindColors(handle.Scope, { Placeholder = true }, paintInput)
+    theme:BindColors(handle.Scope, { Placeholder = true, Focus = true, Border = true }, paintInput)
+    handle.Scope:Connect(control.Focused, function()
+        paintInput(theme.Colors)
+    end)
+    handle.Scope:Connect(control.FocusLost, function()
+        paintInput(theme.Colors)
+    end)
     section.Window.Appearance:Bind(handle.Scope, function()
         paintInput(theme.Colors)
     end)
@@ -14490,7 +14566,7 @@ return function(Controls, row, make)
         search.TextSize = 14
         search.TextXAlignment = Enum.TextXAlignment.Left
         UI.New("UIPadding", search, { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) })
-        local heading = UI.Frame(panel, 0, 42, width, 44, C.Control, 6)
+        local heading = UI.Frame(panel, 0, 42, width, 44, C.Control, 5)
         local source, filtered = {}, {}
         local position = 0
         for _, column in ipairs(columns) do
@@ -14556,7 +14632,7 @@ return function(Controls, row, make)
             end, column.Width, 44)
             button.Position = UDim2.fromOffset(column.X, 0)
             button.BackgroundTransparency = 1
-            button.FontFace = UI.Medium
+            button.FontFace = UI.Semibold
             button.TextSize = 14
             button.TextXAlignment = Enum.TextXAlignment.Left
             UI.New("UIPadding", button, { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) })
@@ -14571,8 +14647,8 @@ return function(Controls, row, make)
         end
         for index = 1, count do
             local labels = {}
-            local background = UI.Frame(panel, 0, 90 + (index - 1) * 34, width, 33, C.Surface, 3)
-            background.BackgroundTransparency = if index % 2 == 0 then 0.4 else 0.1
+            local background = UI.Frame(panel, 0, 90 + (index - 1) * 34, width, 33, C.Control)
+            background.BackgroundTransparency = if index % 2 == 0 then 0.76 else 1
             for col, column in ipairs(columns) do
                 local padding = math.min(8, column.Width / 6)
                 local label = UI.Label(background, "", column.X + padding, 0, column.Width - padding * 2, 33, 14)
@@ -15012,18 +15088,26 @@ return function(Controls, row, make)
     local function state(section, options, isError)
         local scope = Scope.new()
         local handle = {}
-        local panel = UI.Frame(nil, 0, 0, 160, 38, C.Surface, 8)
+        local panel = UI.Frame(nil, 0, 0, 182, 38)
         local label = UI.Label(
             panel,
             options.Text or (if isError then "Unable to load" else "Nothing to display"),
             8,
             0,
-            144,
+            172,
             38,
             13,
             if isError then Color3.fromHex("E89A9C") else C.Muted
         )
         label.TextWrapped = true
+        if isError then
+            local theme = section.Window.Theme
+            local function paint()
+                label.TextColor3 = theme:Color("Error", Color3.fromHex("E89A9C"))
+            end
+            theme:BindColors(scope, { Error = true }, paint)
+            paint()
+        end
         function handle:SetText(text)
             if scope.closed or type(text) ~= "string" then
                 return false
@@ -15108,6 +15192,7 @@ local UI = requireModule("Runtime/UI")
 local Scope = requireModule("Runtime/Scope")
 local Material = requireModule("Runtime/Material")
 local Input = game:GetService("UserInputService")
+local TextService = game:GetService("TextService")
 
 local Dialog = {}
 
@@ -15176,7 +15261,14 @@ function Dialog.Open(window, options)
         scope:Give(function()
             cover:Destroy()
         end)
-        local panel = UI.Frame(cover, 0, 0, 400, 212, UI.Color.Surface, 16)
+        local body = options.Description or ""
+        local bodyHeight = if body == ""
+            then 0
+            else math.ceil(TextService:GetTextSize(body, 15, Enum.Font.BuilderSans, Vector2.new(356, 10000)).Y) + 2
+        local bodyVisible = math.min(128, bodyHeight)
+        local footerY = 54 + bodyVisible + (if bodyHeight > 0 then 12 else 0)
+        local panelHeight = footerY + 48
+        local panel = UI.Frame(cover, 0, 0, 392, panelHeight, UI.Color.Surface, 13)
         panel.Name = "Dialog"
         panel.AnchorPoint = Vector2.new(0.5, 0.5)
         panel.Position = UDim2.fromScale(0.5, 0.5)
@@ -15187,31 +15279,57 @@ function Dialog.Open(window, options)
         local scale = UI.New("UIScale", panel, {})
         local function fit()
             local size = cover.AbsoluteSize
-            scale.Scale = math.clamp(math.min((size.X - 24) / 400, (size.Y - 24) / 212), 0.1, 1)
+            scale.Scale = math.clamp(math.min((size.X - 24) / 392, (size.Y - 24) / panelHeight), 0.1, 1)
         end
         scope:Connect(cover:GetPropertyChangedSignal("AbsoluteSize"), fit)
         fit()
         local iconSlot, icon
         if options.Icon ~= nil then
-            iconSlot = UI.Frame(panel, 18, 19, 24, 22)
-            icon = window.Icons:CreateInterface(iconSlot, options.Icon, UI.Color.Text, 20)
+            iconSlot = UI.Frame(panel, 16, 16, 22, 22)
+            icon = window.Icons:CreateInterface(iconSlot, options.Icon, UI.Color.Text, 18)
             if not icon then
                 iconSlot:Destroy()
             end
         end
-        local title = UI.Label(panel, options.Title, if icon then 48 else 18, 12, if icon then 334 else 364, 36, 20)
-        title.FontFace = UI.Medium
+        local title = UI.Label(panel, options.Title, if icon then 46 else 18, 10, if icon then 328 else 356, 36, 21)
+        title.FontFace = UI.Semibold
         title.TextTruncate = Enum.TextTruncate.AtEnd
-        local description = UI.Label(panel, options.Description or "", 18, 54, 364, 98, 15, UI.Color.Muted)
+        local description
+        if bodyHeight > 0 then
+            local host = panel
+            if bodyHeight > bodyVisible then
+                host = UI.New("ScrollingFrame", panel, {
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Position = UDim2.fromOffset(18, 49),
+                    Size = UDim2.fromOffset(356, bodyVisible),
+                    CanvasSize = UDim2.fromOffset(0, bodyHeight),
+                    ScrollingDirection = Enum.ScrollingDirection.Y,
+                    ScrollBarThickness = 3,
+                })
+            end
+            description = UI.Label(
+                host,
+                body,
+                if host == panel then 18 else 0,
+                if host == panel then 49 else 0,
+                352,
+                bodyHeight,
+                15,
+                UI.Color.Muted
+            )
+            description.TextWrapped = true
+            description.TextYAlignment = Enum.TextYAlignment.Top
+        end
         local function paint()
             title.TextColor3 = window.Theme:Color("Text", UI.Color.Text)
-            description.TextColor3 = window.Theme:Color("Muted", UI.Color.Muted)
+            if description then
+                description.TextColor3 = window.Theme:Color("Muted", UI.Color.Muted)
+            end
             UI.TintIcon(icon, window.Theme:Color("Icon", title.TextColor3))
         end
         window.Theme:BindColors(scope, { Text = true, Muted = true, Icon = true }, paint)
         paint()
-        description.TextWrapped = true
-        description.TextYAlignment = Enum.TextYAlignment.Top
         for i, action in ipairs(actions) do
             local button = UI.Button(scope, panel, action.Title, function()
                 if close(action.Id) and action.Callback then
@@ -15220,9 +15338,22 @@ function Dialog.Open(window, options)
                         warn("[Monolith] Dialog action: " .. tostring(message))
                     end
                 end
-            end, 116, 32)
+            end, 112, 34)
+            if #actions == 1 or action.Id == "ok" then
+                local theme = window.Theme
+                local accent = theme.Colors.Accent
+                button.TextColor3 = theme:Color("AccentForeground", UI.Color.Window)
+                UI.StyleButton(
+                    button,
+                    accent,
+                    theme:Color("AccentHover", accent),
+                    theme:Color("AccentPressed", accent),
+                    window.Motion
+                )
+            end
+            button.TextTruncate = Enum.TextTruncate.AtEnd
             UI.ButtonIcon(window.Icons, button, action.Icon, button.TextColor3)
-            button.Position = UDim2.fromOffset(382 - (#actions - i + 1) * 116 - (#actions - i) * 8, 164)
+            button.Position = UDim2.fromOffset(374 - (#actions - i + 1) * 112 - (#actions - i) * 8, footerY)
         end
         scope:Connect(Input.InputBegan, function(input)
             if input.KeyCode == Enum.KeyCode.Escape and options.Dismissible ~= false then
@@ -16429,38 +16560,37 @@ type Profile = {
 -- tint as well as the surroundings, while popups have less bleed-through.
 local profiles: { [string]: Profile } = {
     Window = {
-        Base = Color3.fromHex("181819"),
-        Highlight = Color3.fromHex("242426"),
-        Shade = Color3.fromHex("131314"),
+        Base = Color3.fromHex("181A1E"),
+        Highlight = Color3.fromHex("1F2228"),
+        Shade = Color3.fromHex("17191D"),
         Transmission = 1,
         Angle = 112,
         HighlightAt = 0.16,
-        Rim = 0.58,
-        Shadow = { 44, 18, 0.29 },
+        Rim = 0.64,
+        Shadow = { 24, 9, 0.57 },
     },
     Sidebar = {
-        Base = Color3.fromHex("2A2F3B"),
-        Highlight = Color3.fromHex("424A5A"),
-        Shade = Color3.fromHex("232832"),
-        Transmission = 1.85,
+        Base = Color3.fromHex("20232A"),
+        Highlight = Color3.fromHex("262A32"),
+        Shade = Color3.fromHex("1D2026"),
+        Transmission = 0.75,
         Angle = 112,
-        Rim = 0.83,
     },
     Group = {
-        Base = Color3.fromHex("262629"),
-        Highlight = Color3.fromHex("2E2E31"),
-        Shade = Color3.fromHex("222225"),
-        Transmission = 2.5,
+        Base = Color3.fromHex("22252B"),
+        Highlight = Color3.fromHex("25282E"),
+        Shade = Color3.fromHex("202329"),
+        Transmission = 0.95,
         Angle = 105,
     },
     Popup = {
-        Base = Color3.fromHex("242630"),
-        Highlight = Color3.fromHex("323641"),
-        Shade = Color3.fromHex("1D2029"),
+        Base = Color3.fromHex("262A32"),
+        Highlight = Color3.fromHex("2D313A"),
+        Shade = Color3.fromHex("252831"),
         Transmission = 0.17,
         Angle = 122,
-        Rim = 0.62,
-        Shadow = { 24, 10, 0.35 },
+        Rim = 0.45,
+        Shadow = { 18, 6, 0.52 },
     },
 }
 local baseRoles: { [Role]: BaseRole } = {
@@ -16477,7 +16607,7 @@ local baseRoles: { [Role]: BaseRole } = {
 
 function Material.new(options: Options?, colors: { [string]: Color3 }?): Settings
     local supplied: Options = options or {}
-    local opacity = supplied.Opacity or 0.87
+    local opacity = supplied.Opacity or 0.96
     assert(type(opacity) == "number" and opacity == opacity, "Material.Opacity must be a number")
     local function surfaceOpacity(value: number?, minimum: number): number?
         if supplied.Opaque then
@@ -16533,13 +16663,15 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
     target.BackgroundColor3 = base
     target.BackgroundTransparency = transmission
 
-    if settings.Lighting then
+    local monochrome = base.R == base.G and base.G == base.B and base.R < 0.15
+    local lighting = settings.Lighting and not monochrome and (baseRole == "Window" or baseRole == "Popup")
+    if lighting then
         local light = Instance.new("UIGradient")
         light.Name = "MaterialLight"
         light.Rotation = profile.Angle
         target.BackgroundColor3 = Color3.new(1, 1, 1)
-        local highlight = if chosen then base:Lerp(Color3.new(1, 1, 1), 0.07) else tint(profile.Highlight)
-        local shade = if chosen then base:Lerp(Color3.new(), 0.12) else tint(profile.Shade)
+        local highlight = if chosen then base:Lerp(Color3.new(1, 1, 1), 0.028) else tint(profile.Highlight)
+        local shade = if chosen then base:Lerp(Color3.new(), 0.035) else tint(profile.Shade)
         local stops = {
             ColorSequenceKeypoint.new(0, if profile.HighlightAt then base:Lerp(highlight, 0.45) else highlight),
             ColorSequenceKeypoint.new(0.39, base),
@@ -16560,12 +16692,6 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
         rim.Color = (settings.Colors and settings.Colors.Border) or Color3.fromHex("B9C2D7")
         rim.Thickness = 1
         rim.Transparency = profile.Rim
-        if settings.Lighting then
-            local falloff = Instance.new("UIGradient")
-            falloff.Rotation = profile.Angle
-            falloff.Transparency = NumberSequence.new(0.05, 0.6)
-            falloff.Parent = rim
-        end
         rim.Parent = target
     end
 
@@ -16802,7 +16928,7 @@ local GuiService = game:GetService("GuiService")
 local Motion = {}
 Motion.__index = Motion
 
-local durations = { Window = 0.20, Navigation = 0.16, Controls = 0.12, Overlay = 0.14, Launcher = 0.12 }
+local durations = { Window = 0.18, Navigation = 0.13, Controls = 0.105, Overlay = 0.14, Launcher = 0.12 }
 
 function Motion.Validate(options)
     options = options or {}
@@ -16962,7 +17088,7 @@ local railInset, bottomInset = 16, 8
 
 function Navigation:LandscapeMetrics(height, search)
     local count = self.VisibleCount or 0
-    local fullTop = if search then 148 else 122
+    local fullTop = if search then 140 else 109
     local compactTop = if search then 81 else 49
     local tabsTop = if search then 41 else 8
     local function listHeight(rows, itemHeight, gap)
@@ -17141,7 +17267,7 @@ function Navigation:Refresh()
                         then compactRow
                         elseif item.IsCategory then 32
                         elseif self.Window.LandscapeSidebar then 44
-                        else 38
+                        else 36
                 )
             button.Visible = visible
             button.Interactable = not inactive
@@ -17382,6 +17508,7 @@ local UI = requireModule("Runtime/UI")
 local Material = requireModule("Runtime/Material")
 local C = UI.Color
 local drawSymbol = requireModule("Runtime/Symbols")
+local TextService = game:GetService("TextService")
 
 local Notifications = {}
 Notifications.__index = Notifications
@@ -17461,7 +17588,14 @@ end
 function Notifications:_mount(item)
     local window = self.Window
     local scope = item.Scope
-    item.Height = if item.Action then 116 else 84
+    local body = if item.Description == ""
+        then 0
+        else math.min(
+            52,
+            math.ceil(TextService:GetTextSize(item.Description, 14, Enum.Font.BuilderSans, Vector2.new(240, 1000)).Y)
+                + 3
+        )
+    item.Height = math.max(52, 42 + body + (if item.Action then 38 else 0) + (if item.Progress then 8 else 0))
     local panel = UI.Frame(window.Overlay, 0, 0, 320, item.Height, C.Surface, 13)
     item.Panel = panel
     panel.Name = "MonolithNotification"
@@ -17484,14 +17618,16 @@ function Notifications:_mount(item)
     local title = UI.Label(panel, item.Title, if icon then 38 else 26, 10, if icon then 222 else 234, 22, 15)
     title.FontFace = UI.Medium
     title.TextTruncate = Enum.TextTruncate.AtEnd
-    local description = UI.Label(panel, item.Description, 26, 34, 238, 32, 13, C.Muted)
+    local description =
+        UI.Label(panel, item.Description, if icon then 38 else 26, 34, if icon then 226 else 238, body, 14, C.Muted)
     description.TextWrapped = true
     description.TextYAlignment = Enum.TextYAlignment.Top
-    local close = UI.Button(scope, panel, "×", function()
+    description.TextTruncate = Enum.TextTruncate.AtEnd
+    local close = UI.Button(scope, panel, "", function()
         item:Dismiss()
     end, 44, 44)
     close.Name = "Dismiss notification"
-    local closeIcon = drawSymbol(close, "Close", C.Muted)
+    local closeIcon = drawSymbol(close, "Close", C.Muted, 14)
     close.Position = UDim2.fromOffset(270, 0)
     close.BackgroundTransparency = 1
     local track = UI.Frame(panel, 26, item.Height - 13, 272, 4, C.Control, 2)
@@ -17533,7 +17669,7 @@ function Notifications:_mount(item)
                 warn("[Monolith] Notification action: " .. tostring(reason))
             end
         end, 132, 32)
-        action.Position = UDim2.fromOffset(166, 68)
+        action.Position = UDim2.fromOffset(166, 36 + body)
     end
     table.insert(self.Active, item)
     if item.Duration > 0 then
@@ -18720,6 +18856,7 @@ factories["Runtime/StandardControls"] = function()
 local Scope = requireModule("Runtime/Scope")
 local UI = requireModule("Runtime/UI")
 local C = UI.Color
+local Theme = requireModule("Runtime/Theme")
 
 local function finite(value)
     return type(value) == "number" and math.abs(value) < math.huge
@@ -18855,8 +18992,16 @@ return function(Controls, row, make)
                 then theme:Color("Checked", accent:Lerp(C.Text, if hovered then 0.15 else 0))
                 elseif hovered then theme:Color("Hover", C.Hover)
                 else theme:Color("Unchecked", theme:Color("Control", C.Control))
-            window.Motion:Play(scope, "Controls", button, { BackgroundColor3 = fill })
+            window.Motion:Play(scope, "Controls", button, {
+                BackgroundColor3 = if handle.Disabled then theme:Color("Disabled", fill:Lerp(C.Window, 0.52)) else fill,
+            })
             border.Enabled = value == false
+            border.Color = theme:Color("Border", C.Edge)
+            border.Transparency = 0.20
+            local ink = Theme.Foreground(fill)
+            UI.TintIcon(tick, ink, if handle.Disabled then 0.4 else 0)
+            mixed.BackgroundColor3 = ink
+            mixed.BackgroundTransparency = if handle.Disabled then 0.4 else 0
         end
         scope:Connect(button.MouseEnter, function()
             hovered = true
@@ -18866,11 +19011,18 @@ return function(Controls, row, make)
             hovered = false
             handle.Paint(handle:GetValue())
         end)
-        row(section, options, { button }, scope, handle)
-        handle.Paint(handle:GetValue())
-        section.Window.Theme:Bind(scope, function()
+        scope:Connect(button:GetPropertyChangedSignal("Interactable"), function()
             handle.Paint(handle:GetValue())
         end)
+        row(section, options, { button }, scope, handle)
+        handle.Paint(handle:GetValue())
+        section.Window.Theme:BindColors(
+            scope,
+            { Accent = true, Checked = true, Unchecked = true, Border = true },
+            function()
+                handle.Paint(handle:GetValue())
+            end
+        )
         return handle
     end
 
@@ -19054,13 +19206,10 @@ return function(Controls, row, make)
             return a.Min == b.Min and a.Max == b.Max
         end)
         local scope = handle.Scope
-        local group = UI.Frame(nil, 0, 0, width, 54)
-        local target = UI.Frame(group, 7, 27, width - 14, 27)
-        local track = UI.Frame(target, 0, 12, width - 14, 4, C.Rule, 2)
-        local fill = UI.Frame(track, 0, 0, 0, 4, section.Window.Theme.Colors.Accent:Lerp(C.Rule, 0.2), 2)
-        section.Window.Theme:Bind(scope, function(accent)
-            fill.BackgroundColor3 = accent:Lerp(C.Rule, 0.2)
-        end)
+        local group = UI.Frame(nil, 0, 0, width, 61)
+        local target = UI.Frame(group, 7, 27, width - 14, 34)
+        local track = UI.Frame(target, 0, 15, width - 14, 4, C.Edge, 2)
+        local fill = UI.Frame(track, 0, 0, 0, 4, section.Window.Theme.Colors.Accent, 2)
         local dots = {
             UI.Frame(track, 0, 2, 13, 13, C.Text, 7),
             UI.Frame(track, 0, 2, 13, 13, C.Text, 7),
@@ -19068,6 +19217,15 @@ return function(Controls, row, make)
         for _, dot in ipairs(dots) do
             dot.AnchorPoint = Vector2.new(0.5, 0.5)
         end
+        local theme = section.Window.Theme
+        local function paintTrack()
+            fill.BackgroundColor3 = theme.Colors.Accent
+            for _, dot in ipairs(dots) do
+                dot.BackgroundColor3 = theme:Color("Text", C.Text)
+            end
+        end
+        theme:BindColors(scope, { Accent = true, Text = true }, paintTrack)
+        paintTrack()
         local low = numberEntry(scope, group, handle, 0, (width - 8) / 2, options, function()
             return handle:GetValue().Min
         end, function(value)
@@ -19442,15 +19600,81 @@ local allowed = {
 }
 
 local presets = {
-    Graphite = {},
-    Midnight = { Accent = "83A8F6", Window = "111622", Sidebar = "202B42", Group = "1C2535", Popup = "20283A" },
-    Slate = { Accent = "90C5D6", Window = "24292E", Sidebar = "343E48", Group = "30383F", Popup = "303A45" },
-    OLED = { Accent = "84BDF6", Window = "000000", Sidebar = "111111", Group = "141414", Popup = "161616" },
-    HighContrastDark = { Accent = "A9DAFF", Window = "080808", Sidebar = "181818", Group = "101010", Popup = "181818" },
+    Graphite = { Placeholder = "A1A9BA", Input = "292D35", Inactive = "3A424F", Border = "6A7486" },
+    Midnight = {
+        Accent = "83A8F6",
+        Window = "151B29",
+        Sidebar = "1C2435",
+        Group = "20293D",
+        Popup = "272F44",
+        Input = "29334A",
+        Control = "303C55",
+        Muted = "B2BED9",
+        Placeholder = "A6B4D0",
+        Hover = "394761",
+        Pressed = "465576",
+        Border = "7582A0",
+        Separator = "485671",
+        Inactive = "414F6A",
+    },
+    Slate = {
+        Accent = "A1D9DE",
+        Window = "1D2429",
+        Sidebar = "252E35",
+        Group = "29353E",
+        Popup = "303E48",
+        Input = "32404A",
+        Control = "364550",
+        Muted = "B7C6CF",
+        Placeholder = "ACBEC9",
+        Hover = "435563",
+        Pressed = "4E6270",
+        Border = "768A99",
+        Separator = "4D6370",
+        Inactive = "465C68",
+    },
+    OLED = {
+        Accent = "A4C7FF",
+        Window = "000000",
+        Sidebar = "0E0E0E",
+        Group = "121212",
+        Popup = "171717",
+        Input = "1E1E1E",
+        Control = "232323",
+        Muted = "BDBDBD",
+        Placeholder = "ABABAB",
+        Hover = "323232",
+        Pressed = "3E3E3E",
+        Border = "777777",
+        Separator = "444444",
+        Inactive = "383838",
+    },
+    HighContrastDark = {
+        Accent = "ADD8FF",
+        Window = "080808",
+        Sidebar = "131313",
+        Group = "1A1A1A",
+        Popup = "1F1F1F",
+        Text = "FFFFFF",
+        Muted = "E3E3E3",
+        Secondary = "E3E3E3",
+        Input = "242424",
+        Control = "303030",
+        Placeholder = "D3D3D3",
+        Hover = "454545",
+        Pressed = "555555",
+        Selected = "263D58",
+        SelectedText = "FFFFFF",
+        Border = "CACACA",
+        Separator = "949494",
+        Focus = "C1DFFF",
+        Inactive = "5A5A5A",
+        Unchecked = "262626",
+    },
     Light = {
         Accent = "285FAD",
-        Window = "F0F2F5",
-        Sidebar = "E2E7EE",
+        Window = "F1F3F7",
+        Sidebar = "E7EBF2",
         Group = "F9FAFC",
         Popup = "F7F9FC",
         Text = "1C2635",
@@ -20164,25 +20388,27 @@ end
 factories["Runtime/UI"] = function()
 local Scope = requireModule("Runtime/Scope")
 local Material = requireModule("Runtime/Material")
+local Tokens = requireModule("Components/Tokens")
 local Input = game:GetService("UserInputService")
 local UI = {}
 local buttonStyles = setmetatable({}, { __mode = "k" })
 
 UI.Color = table.freeze({
-    Window = Color3.fromHex("1B1C20"),
-    Control = Color3.fromHex("383B44"),
-    Hover = Color3.fromHex("484D59"),
-    Surface = Color3.fromHex("292B33"),
-    Text = Color3.fromHex("EDEEF0"),
-    Muted = Color3.fromHex("C0C4CD"),
-    Accent = Color3.fromHex("72B4F1"),
-    Rule = Color3.fromHex("444753"),
-    Edge = Color3.fromHex("747887"),
-    Focus = Color3.fromHex("858F9F"),
+    Window = Color3.fromHex("181A1E"),
+    Control = Tokens.Raised,
+    Hover = Color3.fromHex("383E49"),
+    Surface = Tokens.Surface,
+    Text = Tokens.Text,
+    Muted = Tokens.Muted,
+    Accent = Color3.fromHex("9DB8FF"),
+    Rule = Tokens.Border,
+    Edge = Color3.fromHex("697588"),
+    Focus = Color3.fromHex("A9C0FF"),
 })
 local face = "rbxasset://fonts/families/BuilderSans.json"
 UI.Font = Font.new(face)
 UI.Medium = Font.new(face, Enum.FontWeight.Medium)
+UI.Semibold = Font.new(face, Enum.FontWeight.SemiBold)
 
 function UI.New(class, parent, properties)
     local item = Instance.new(class)
@@ -20228,15 +20454,15 @@ function UI.Button(scope, parent, title, action, width, height)
         UI.New("TextButton", parent, {
             Name = title,
             Text = title,
-            TextSize = 16,
-            FontFace = UI.Font,
+            TextSize = 15,
+            FontFace = UI.Medium,
             TextColor3 = UI.Color.Text,
             Size = UDim2.fromOffset(width or 96, height or 30),
             BorderSizePixel = 0,
             BackgroundColor3 = UI.Color.Control,
             AutoButtonColor = false,
         }),
-        8
+        6
     )
     local style = { Rest = UI.Color.Control, Hover = UI.Color.Hover, Pressed = UI.Color.Edge, Motion = nil }
     local hovered, pressed = false, false
@@ -20365,6 +20591,7 @@ function UI.Entry(parent, initial, x, y, w, h)
             FontFace = UI.Font,
             TextSize = 13,
             TextColor3 = UI.Color.Text,
+            PlaceholderColor3 = UI.Color.Muted,
             BackgroundColor3 = UI.Color.Control,
             BorderSizePixel = 0,
         }),
@@ -21008,7 +21235,7 @@ function Window.new(parent, options)
     scope:Give(function()
         surface:Destroy()
     end)
-    local root = UI.Frame(surface, 0, 0, WIDTH, HEIGHT, C.Window, 22)
+    local root = UI.Frame(surface, 0, 0, WIDTH, HEIGHT, C.Window, 18)
     root.Name = "MonolithWindow"
     root.Position = UDim2.fromScale(0.5, 0.5)
     root.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -21021,7 +21248,7 @@ function Window.new(parent, options)
     local overlay = UI.Frame(surface, 0, 0, 0, 0)
     overlay.Size = UDim2.fromScale(1, 1)
     overlay.ZIndex = 10
-    local rail = UI.Frame(root, 8, 8, RAIL, HEIGHT - 16, Color3.new(1, 1, 1), 16)
+    local rail = UI.Frame(root, 1, 1, RAIL, HEIGHT - 2, Color3.new(1, 1, 1), 16)
     rail.Name = "WindowSidebar"
     rail.Size = UDim2.new(0, RAIL, 1, -16)
     rail.Visible = navigationMode ~= "None" and navigationMode ~= "Horizontal" and navigationMode ~= "Custom"
@@ -21111,7 +21338,7 @@ function Window.new(parent, options)
     )
     window.Brand = { Parent = mark, Size = 28, Stone = stone }
     local identity = UI.Label(rail, options.Title or "Monolith", 61, 60, RAIL - 73, 26, 20)
-    identity.FontFace = UI.Medium
+    identity.FontFace = UI.Semibold
     identity.TextTruncate = Enum.TextTruncate.AtEnd
     local subtitle = UI.Label(rail, options.Subtitle or "Local interface", 61, 86, RAIL - 73, 16, 14, C.Muted)
     subtitle.TextTruncate = Enum.TextTruncate.AtEnd
@@ -21155,7 +21382,7 @@ function Window.new(parent, options)
         window.Nav.Position = UDim2.fromOffset(9, 148)
         window.Nav.Size = UDim2.new(1, -18, 1, -161)
     end
-    local history = UI.Frame(root, WIDTH - 82, 15, 62, 28, C.Surface, 14)
+    local history = UI.Frame(root, WIDTH - 82, 15, 62, 28, C.Surface, 8)
     history.Position = UDim2.new(1, -82, 0, 15)
     history.Visible = if nav.History == nil then navigationMode ~= "None" else nav.History
     local function paintHistory()
@@ -21183,7 +21410,7 @@ function Window.new(parent, options)
     end
     window.Title = UI.Label(root, "", CONTENT_X + 14, 10, WIDTH - CONTENT_X - 115, 39, 24)
     window.Title.Size = UDim2.new(1, -CONTENT_X - 115, 0, 39)
-    window.Title.FontFace = UI.Medium
+    window.Title.FontFace = UI.Semibold
     window.Title.TextTruncate = Enum.TextTruncate.AtEnd
     local function paintWindow(palette)
         window.Title.TextColor3 = palette.Text or C.Text
@@ -21270,7 +21497,7 @@ function Window.new(parent, options)
         local flat = horizontal or customNav ~= nil
         local hideNavigation = navigationMode == "None"
         local drawer = compact and not flat and not landscape and not hideNavigation
-        local navTop, navGap = if search then 148 else 122, 4
+        local navTop, navGap = if search then 140 else 109, 3
         local condensed, tabsOnly = false, false
         if landscape then
             local _, compactHeader, top, gap, onlyTabs =
@@ -21298,14 +21525,10 @@ function Window.new(parent, options)
         window.HideRail = flat or hideNavigation
         local content = if drawer or flat or hideNavigation then 12 else sidebarWidth + (if landscape then 18 else 25)
         window.ContentX = content
-        contentSurface.Position = UDim2.fromOffset(content, 57)
-        contentSurface.Size = UDim2.new(1, -content - 8, 1, -65)
-        titleSurface.Position = UDim2.fromOffset(content, 2)
-        titleSurface.Size = UDim2.new(1, -content - 8, 0, 53)
         local historyWidth = if history.Visible then (if compact then 100 else 82) else 4
         local leftChrome, rightChrome, railChromeBottom =
             chromeLayout(compact or flat or hideNavigation, historyWidth + actionsWidth, landscape)
-        local searchTop = if tabsOnly then 9 elseif condensed then 49 else 114
+        local searchTop = if tabsOnly then 9 elseif condensed then 49 else 104
         if
             not (
                 window.BrandSettings.Enabled
@@ -21317,9 +21540,24 @@ function Window.new(parent, options)
             navTop = railChromeBottom + (if search then 34 else 0)
         end
         local titleX = (if drawer then 62 else content + 14) + leftChrome
-        window.Title.TextSize = appearance.Settings.Typography.HeadingSize or (if drawer then 20 else 24)
-        window.Title.Position = UDim2.fromOffset(titleX, if compact then 8 else 10)
-        window.Title.Size = UDim2.new(1, -titleX - historyWidth - 9 - actionsWidth - rightChrome, 0, 39)
+        local rightInset = historyWidth + 9 + actionsWidth + rightChrome
+        local narrowTitle = root.Size.X.Offset - titleX - rightInset < 166
+        local splitTitle = drawer and root.Size.X.Offset - titleX - rightInset < 112
+        local titleBottom = if splitTitle then 83 else 56
+        window.DrawerTop = titleBottom - 2
+        contentSurface.Position = UDim2.fromOffset(content, titleBottom + 1)
+        contentSurface.Size = UDim2.new(1, -content - 8, 1, -titleBottom - 9)
+        titleSurface.Position = UDim2.fromOffset(content, 2)
+        titleSurface.Size = UDim2.new(1, -content - 8, 0, titleBottom - 3)
+        window.Title.TextWrapped = narrowTitle and not splitTitle
+        window.Title.TextSize = appearance.Settings.Typography.HeadingSize
+            or (if splitTitle then 20 elseif narrowTitle then 16 elseif drawer then 20 else 23)
+        window.Title.Position = if splitTitle
+            then UDim2.fromOffset(content + 12, 49)
+            else UDim2.fromOffset(titleX, if compact then 7 else 9)
+        window.Title.Size = if splitTitle
+            then UDim2.new(1, -content - 24, 0, 31)
+            else UDim2.new(1, -titleX - rightInset, 0, 42)
         history.Size = if compact then UDim2.fromOffset(88, 40) else UDim2.fromOffset(62, 28)
         history.Position = if compact then UDim2.new(1, -100, 0, 8) else UDim2.new(1, -82, 0, 15)
         historyDivider.Position = if compact then UDim2.fromOffset(43, 10) else UDim2.fromOffset(30, 7)
@@ -21330,17 +21568,21 @@ function Window.new(parent, options)
         if titlebarActions then
             titlebarActions.Position = UDim2.new(1, -historyWidth - 8 - actionsWidth, 0, 13)
         end
-        drag.Position = UDim2.fromOffset(titleX, 0)
-        drag.Size = UDim2.new(1, -titleX - historyWidth - 10 - actionsWidth - rightChrome, 0, 56)
-        rule.Position = UDim2.fromOffset(content, 56)
+        drag.Position = if splitTitle then UDim2.fromOffset(content, 49) else UDim2.fromOffset(titleX, 0)
+        drag.Size = if splitTitle
+            then UDim2.new(1, -content - 12, 0, 31)
+            else UDim2.new(1, -titleX - rightInset - 1, 0, 56)
+        rule.Position = UDim2.fromOffset(content, titleBottom)
         rule.Size = UDim2.new(1, -content - 13, 0, 1)
         navToggle.Visible = drawer
         window:_setDrawer(window.DrawerOpen == true and drawer)
         window.Motion:Cancel(rail)
         rail.ZIndex = if drawer then 4 else 1
         rail.BackgroundTransparency = if drawer then 0 else railTransparency
-        rail.Position = UDim2.fromOffset(8, if drawer then 54 else 8)
-        rail.Size = UDim2.new(0, sidebarWidth, 1, if drawer then -62 else -16)
+        rail.Position = UDim2.fromOffset(if drawer then 8 else 1, if drawer then window.DrawerTop else 1)
+        rail.Size = UDim2.new(0, sidebarWidth, 1, if drawer then -window.DrawerTop - 8 else -2)
+        drawerScrim.Position = UDim2.fromOffset(8, window.DrawerTop)
+        drawerScrim.Size = UDim2.new(1, -16, 1, -window.DrawerTop - 8)
         local navBar = window.Nav
         navBar.Name = if horizontal then "HorizontalNavigation" else "SidebarNavigation"
         navBar.Parent = if horizontal then root else rail
@@ -21360,7 +21602,7 @@ function Window.new(parent, options)
             search.Position = if horizontal then UDim2.new(1, -136, 0, 64) else UDim2.fromOffset(9, searchTop)
             search.Size = if horizontal then UDim2.fromOffset(123, 36) else UDim2.new(1, -18, 0, 28)
         end
-        local top = if flat then 112 elseif landscape then 58 else 67
+        local top = if flat then 112 elseif landscape then 58 else titleBottom + 11
         window.PageTop = top
         for _, tab in ipairs(window.Tabs) do
             window.Motion:Cancel(tab.Page)
@@ -21380,9 +21622,9 @@ function Window.new(parent, options)
         local appearanceSettings = appearance.Settings
         local dimensions = appearanceSettings.Geometry
         railWidth = nav.SidebarWidth or dimensions.SidebarWidth or RAIL
-        UI.Round(root, dimensions.Radius or 22)
-        window.Title.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Medium)
-        identity.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Medium)
+        UI.Round(root, dimensions.Radius or 18)
+        window.Title.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Semibold)
+        identity.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Semibold)
         subtitle.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Font)
         if geometry then
             geometry.InterfaceScale = dimensions.Scale
@@ -21723,13 +21965,15 @@ function Window:_applyBranding(settings)
     brand.Stone.Size = UDim2.fromOffset(math.floor(settings.IconSize * 0.61), settings.IconSize)
     brand.Stone.AnchorPoint = Vector2.new(0.5, 0.5)
     brand.Stone.Position = UDim2.fromScale(0.5, 0.5)
-    local offset = if settings.Enabled then 23 + settings.Size else 14
+    local offset = if settings.Enabled then 22 + settings.Size else 14
     brand.Title.Visible = settings.Title ~= false and not self.CondensedSidebar
     brand.Subtitle.Visible = settings.Subtitle ~= false and not self.CondensedSidebar
     brand.Title.Text = if type(settings.Title) == "string" then settings.Title else brand.DefaultTitle
     brand.Subtitle.Text = if type(settings.Subtitle) == "string" then settings.Subtitle else brand.DefaultSubtitle
-    brand.Title.Position = UDim2.fromOffset(offset, 60)
-    brand.Subtitle.Position = UDim2.fromOffset(offset, 86)
+    brand.Title.TextSize = 18
+    brand.Title.Position = UDim2.fromOffset(offset, if settings.Subtitle == false then 65 else 56)
+    brand.Subtitle.Position = UDim2.fromOffset(offset, 79)
+    brand.Parent.Position = UDim2.fromOffset(13, 60)
     brand.Title.Size = UDim2.new(1, -offset - 12, 0, 26)
     brand.Subtitle.Size = UDim2.new(1, -offset - 12, 0, if self.LandscapeSidebar then 26 else 16)
     self.LogoIdentifier = if settings.Enabled then settings.Icon else nil
@@ -22203,7 +22447,8 @@ function Window:_setDrawer(open)
         )
     elseif previous and not self.DrawerOpen then
         self.Motion:Cancel(self.Rail)
-        self.Rail.Position = UDim2.fromOffset(8, if self.UseDrawer then 54 else 8)
+        self.Rail.Position =
+            UDim2.fromOffset(if self.UseDrawer then 8 else 1, if self.UseDrawer then self.DrawerTop or 54 else 1)
     end
 end
 
@@ -22301,7 +22546,7 @@ function Window:_createTab(options, parent)
         if type(identifier) ~= "number" and type(identifier) ~= "string" then
             return false, "Expected an icon identifier or image asset ID"
         end
-        local nextTile = UI.Frame(button, 10, 0, 23, 23, nil, 5)
+        local nextTile = UI.Frame(button, 10, 0, 18, 18)
         nextTile.Name = "NavigationIcon"
         local nextIcon = self.Icons:CreateInterface(nextTile, identifier, C.Muted, 16)
         if not nextIcon then
@@ -22317,8 +22562,9 @@ function Window:_createTab(options, parent)
     setIcon(options.Icon)
     tab.ReplaceIcon = setIcon
     tab.UpdateIndent = function(indent, reserve)
-        label.TextSize = if self.CondensedSidebar then 15 elseif self.LandscapeSidebar then 16 else 18
-        local x = indent + (if tile or reserve then 42 else 12)
+        label.TextSize = if self.LandscapeSidebar then 15 else 17
+        label.TextWrapped = not self.HorizontalNavigation
+        local x = indent + (if tile or reserve then 34 else 11)
         label.Position = UDim2.fromOffset(x, 1)
         label.Size = UDim2.new(1, -x - 8, 1, -2)
         if tile then
@@ -22338,21 +22584,19 @@ function Window:_createTab(options, parent)
             else theme:Color("Control", C.Control)
         self.Motion:Play(tab.Scope, "Navigation", button, {
             BackgroundColor3 = color,
-            BackgroundTransparency = if selected then 0.10 elseif highlight then 0.32 else 1,
+            BackgroundTransparency = if selected then 0 elseif highlight or pressed then 0.16 else 1,
         })
         local text = theme:Color("Text", C.Text)
         label.TextColor3 = if selected
             then theme:Color("SelectedText", text)
             elseif highlight then text
             else theme:Color("Muted", C.Muted)
-        label.FontFace = if selected then UI.Medium else UI.Font
+        label.FontFace = if selected then UI.Semibold else UI.Font
         label.TextTransparency = if button.Interactable then 0 else 0.42
         if tile then
-            tile.BackgroundTransparency = if selected then 0.22 else 1
-            tile.BackgroundColor3 = theme:Color("AccentSurface", C.Control)
             UI.TintIcon(
                 icon,
-                theme:Color(if selected then "Icon" else "MutedIcon", label.TextColor3),
+                if selected then theme.Colors.Accent else theme:Color("MutedIcon", label.TextColor3),
                 label.TextTransparency
             )
         end
@@ -22942,7 +23186,7 @@ function Chrome.Build(window, root, rail, settings)
             local isTraffic = settings.Style == "TrafficLights"
             local rest = item.BackgroundColor
                 or (if isTraffic then Color3.fromHex(defaults[name]) else UI.Color.Control)
-            local mark = if isTraffic then UI.Frame(button, 0, 0, 14, 14, rest, 7) else button
+            local mark = if isTraffic then UI.Frame(button, 0, 0, 12, 12, rest, 6) else button
             if isTraffic then
                 mark.Position, mark.AnchorPoint = UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)
             end

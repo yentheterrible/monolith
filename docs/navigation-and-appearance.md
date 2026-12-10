@@ -61,6 +61,8 @@ Group labels and dividers scroll with the tabs. Scroll and touch swipe reach ent
 
 [Icon identifiers, providers, and style properties](icons.md)
 
+[Default visual tokens and surface behavior](visual-system.md)
+
 ## Bare content and style inheritance
 
 ```luau

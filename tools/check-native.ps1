@@ -122,6 +122,13 @@ try {
         @{ Story = 'Applications'; Size = '390x844'; Name = 'Mobile-Hub-Portrait'; Controls = @{ Application = 'Mobile'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Display' },
         @{ Story = 'Applications'; Size = '320x568'; Name = 'Mobile-Hub-Small'; Controls = @{ Application = 'Mobile'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Display' },
         @{ Story = 'Applications'; Size = '390x844'; Name = 'Mobile-Hub-Drawer'; Controls = @{ Application = 'Mobile'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'WindowSidebar'; Actions = 'tests/showcase-drawer.actions.json' },
+        @{ Story = 'Applications'; Size = '320x568'; Name = 'Mobile-Dense-Portrait'; Controls = @{ Application = 'Mobile'; Page = 'Settings'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Settings'; PageSelected = $true; ScrollTarget = 'Accent color'; Actions = 'tests/showcase-content-scroll.actions.json' },
+        @{ Story = 'Applications'; Size = '844x390'; Name = 'Mobile-Dense-Landscape'; Controls = @{ Application = 'Mobile'; Page = 'Settings'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Settings'; PageSelected = $true; ScrollTarget = 'Accent color'; Actions = 'tests/showcase-content-scroll.actions.json' },
+        @{ Story = 'Applications'; Size = '320x568'; Name = 'Mobile-Color'; Controls = @{ Application = 'Mobile'; Overlay = 'Color'; NativeClient = $true }; Device = 'touch'; Play = $true; Contained = 'ColorEditor' },
+        @{ Story = 'Applications'; Size = '844x390'; Name = 'Landscape-Color'; Controls = @{ Application = 'Mobile'; Overlay = 'Color'; NativeClient = $true }; Device = 'touch'; Play = $true; Contained = 'ColorEditor' },
+        @{ Story = 'Applications'; Size = '320x568'; Name = 'Mobile-Dialog'; Controls = @{ Application = 'Mobile'; Overlay = 'Dialog'; NativeClient = $true }; Device = 'touch'; Play = $true; Contained = 'Dialog' },
+        @{ Story = 'Applications'; Size = '320x568'; Name = 'Mobile-Long-Title'; Controls = @{ Application = 'Hub'; Page = 'Accessibility'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Interface accessibility'; PageSelected = $true },
+        @{ Story = 'Applications'; Size = '667x375'; Name = 'Mobile-Horizontal'; Controls = @{ Application = 'Compact'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'HorizontalNavigation' },
         @{ Story = 'Applications'; Size = '844x390'; Name = 'Hub-Landscape-Scroll'; Controls = @{ Application = 'Hub'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Settings'; PageSelected = $true; Actions = 'tests/showcase-landscape-scroll.actions.json' },
         @{ Story = 'Applications'; Size = '390x844'; Name = 'Hub-Portrait-Scroll'; Controls = @{ Application = 'Hub'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Settings'; PageSelected = $true; Actions = 'tests/showcase-portrait-scroll.actions.json' },
         @{ Story = 'Applications'; Size = '1120x760'; Name = 'Hub-Dialog'; Controls = @{ Application = 'Hub'; Overlay = 'Dialog' }; AppNode = 'Dialog' },
@@ -135,7 +142,7 @@ try {
         $captures += @{ Story = 'IconProviders'; Size = '1040x720'; Name = "Icons-$pack"; Controls = @{ Pack = $pack }; AppNode = 'Interface symbols'; Pack = $pack }
     }
     $resizeBaselines = @{}
-    foreach ($preset in @('Graphite', 'Midnight', 'Slate', 'OLED', 'HighContrastDark')) {
+    foreach ($preset in @('Graphite', 'Midnight', 'Slate', 'OLED', 'HighContrastDark', 'Light')) {
         $captures += @{ Story = 'ThemePresets'; Size = '1120x760'; Name = "Theme-$preset"; Preset = $preset }
     }
     foreach ($capture in $captures) {
@@ -144,6 +151,7 @@ try {
         $renderArgs = @('render', '--offline', '--rojo', 'showcase.project.json', '--story', "examples/$($capture.Story).story.luau", '--dir', $destination, '--viewport', $capture.Size, '--scale', '1')
         if ($SceneOnly) { $renderArgs += '--no-png' }
         if ($capture.Actions) { $renderArgs += @('--actions', $capture.Actions) }
+        if ($capture.ScrollTarget) { $renderArgs += @('--time', '4.5') }
         if ($capture.Device) { $renderArgs += @('--device', $capture.Device) }
         if ($capture.Launcher) {
             $controls = Join-Path $output 'landscape-launcher-controls.json'
@@ -240,6 +248,13 @@ try {
             if ($capture.Grouped -and !($scene.nodes | Where-Object { $_.name -eq 'Game Group' -and $_.visible })) {
                 throw "Expected grouped navigation in $destination"
             }
+            if ($capture.ScrollTarget) {
+                $page = $scene.nodes | Where-Object { $_.name -eq $capture.AppNode -and $_.visible -and $_.class -eq 'ScrollingFrame' } | Select-Object -First 1
+                $row = $scene.nodes | Where-Object { $_.name -eq $capture.ScrollTarget -and $_.visible -and $_.class -eq 'Frame' } | Select-Object -First 1
+                if (!$row -or $row.rect[1] -lt $page.rect[1] - 1 -or ($row.rect[1] + $row.rect[3]) -gt ($page.rect[1] + $page.rect[3] + 1)) {
+                    throw "Did not scroll the last row into view in $destination"
+                }
+            }
             if ($capture.Pack) {
                 $assetNodes = @($scene.nodes | Where-Object { $_.class -eq 'ImageLabel' -and $_.path -like '*Interface symbols*' -and $_.image.uri -like 'rbxassetid://*' })
                 if ($assetNodes.Count -lt 3 -or ($capture.Pack -eq 'Craft' -and !($assetNodes | Where-Object { $_.image.rectSize[0] -gt 0 }))) {
@@ -254,7 +269,11 @@ try {
         }
         if ($capture.Contained) {
             $panel = $scene.nodes | Where-Object { $_.name -eq $capture.Contained -and $_.visible } | Select-Object -First 1
-            if (!$panel -or $panel.rect[1] -lt 11.5 -or ($panel.rect[1] + $panel.rect[3]) -gt ($scene.viewport.height - 11.5)) {
+            $margin = if ($capture.Contained -eq 'ColorEditor') { 7.5 } else { 11.5 }
+            $top = if ($capture.Play) { 58 + $margin } else { $margin }
+            if (!$panel -or $panel.rect[0] -lt $margin -or
+                ($panel.rect[0] + $panel.rect[2]) -gt ($scene.viewport.width - $margin) -or
+                $panel.rect[1] -lt $top -or ($panel.rect[1] + $panel.rect[3]) -gt ($scene.viewport.height - $margin)) {
                 throw "Overlay extends beyond the viewport margins in $destination"
             }
         }

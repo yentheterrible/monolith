@@ -1,24 +1,26 @@
 local Scope = require(script.Parent.Scope)
 local Material = require(script.Parent.Material)
+local Tokens = require(script.Parent.Parent.Components.Tokens)
 local Input = game:GetService("UserInputService")
 local UI = {}
 local buttonStyles = setmetatable({}, { __mode = "k" })
 
 UI.Color = table.freeze({
-    Window = Color3.fromHex("1B1C20"),
-    Control = Color3.fromHex("383B44"),
-    Hover = Color3.fromHex("484D59"),
-    Surface = Color3.fromHex("292B33"),
-    Text = Color3.fromHex("EDEEF0"),
-    Muted = Color3.fromHex("C0C4CD"),
-    Accent = Color3.fromHex("72B4F1"),
-    Rule = Color3.fromHex("444753"),
-    Edge = Color3.fromHex("747887"),
-    Focus = Color3.fromHex("858F9F"),
+    Window = Color3.fromHex("181A1E"),
+    Control = Tokens.Raised,
+    Hover = Color3.fromHex("383E49"),
+    Surface = Tokens.Surface,
+    Text = Tokens.Text,
+    Muted = Tokens.Muted,
+    Accent = Color3.fromHex("9DB8FF"),
+    Rule = Tokens.Border,
+    Edge = Color3.fromHex("697588"),
+    Focus = Color3.fromHex("A9C0FF"),
 })
 local face = "rbxasset://fonts/families/BuilderSans.json"
 UI.Font = Font.new(face)
 UI.Medium = Font.new(face, Enum.FontWeight.Medium)
+UI.Semibold = Font.new(face, Enum.FontWeight.SemiBold)
 
 function UI.New(class, parent, properties)
     local item = Instance.new(class)
@@ -64,15 +66,15 @@ function UI.Button(scope, parent, title, action, width, height)
         UI.New("TextButton", parent, {
             Name = title,
             Text = title,
-            TextSize = 16,
-            FontFace = UI.Font,
+            TextSize = 15,
+            FontFace = UI.Medium,
             TextColor3 = UI.Color.Text,
             Size = UDim2.fromOffset(width or 96, height or 30),
             BorderSizePixel = 0,
             BackgroundColor3 = UI.Color.Control,
             AutoButtonColor = false,
         }),
-        8
+        6
     )
     local style = { Rest = UI.Color.Control, Hover = UI.Color.Hover, Pressed = UI.Color.Edge, Motion = nil }
     local hovered, pressed = false, false
@@ -201,6 +203,7 @@ function UI.Entry(parent, initial, x, y, w, h)
             FontFace = UI.Font,
             TextSize = 13,
             TextColor3 = UI.Color.Text,
+            PlaceholderColor3 = UI.Color.Muted,
             BackgroundColor3 = UI.Color.Control,
             BorderSizePixel = 0,
         }),

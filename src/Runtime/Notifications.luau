@@ -3,6 +3,7 @@ local UI = require(script.Parent.UI)
 local Material = require(script.Parent.Material)
 local C = UI.Color
 local drawSymbol = require(script.Parent.Symbols)
+local TextService = game:GetService("TextService")
 
 local Notifications = {}
 Notifications.__index = Notifications
@@ -82,7 +83,14 @@ end
 function Notifications:_mount(item)
     local window = self.Window
     local scope = item.Scope
-    item.Height = if item.Action then 116 else 84
+    local body = if item.Description == ""
+        then 0
+        else math.min(
+            52,
+            math.ceil(TextService:GetTextSize(item.Description, 14, Enum.Font.BuilderSans, Vector2.new(240, 1000)).Y)
+                + 3
+        )
+    item.Height = math.max(52, 42 + body + (if item.Action then 38 else 0) + (if item.Progress then 8 else 0))
     local panel = UI.Frame(window.Overlay, 0, 0, 320, item.Height, C.Surface, 13)
     item.Panel = panel
     panel.Name = "MonolithNotification"
@@ -105,14 +113,16 @@ function Notifications:_mount(item)
     local title = UI.Label(panel, item.Title, if icon then 38 else 26, 10, if icon then 222 else 234, 22, 15)
     title.FontFace = UI.Medium
     title.TextTruncate = Enum.TextTruncate.AtEnd
-    local description = UI.Label(panel, item.Description, 26, 34, 238, 32, 13, C.Muted)
+    local description =
+        UI.Label(panel, item.Description, if icon then 38 else 26, 34, if icon then 226 else 238, body, 14, C.Muted)
     description.TextWrapped = true
     description.TextYAlignment = Enum.TextYAlignment.Top
-    local close = UI.Button(scope, panel, "×", function()
+    description.TextTruncate = Enum.TextTruncate.AtEnd
+    local close = UI.Button(scope, panel, "", function()
         item:Dismiss()
     end, 44, 44)
     close.Name = "Dismiss notification"
-    local closeIcon = drawSymbol(close, "Close", C.Muted)
+    local closeIcon = drawSymbol(close, "Close", C.Muted, 14)
     close.Position = UDim2.fromOffset(270, 0)
     close.BackgroundTransparency = 1
     local track = UI.Frame(panel, 26, item.Height - 13, 272, 4, C.Control, 2)
@@ -154,7 +164,7 @@ function Notifications:_mount(item)
                 warn("[Monolith] Notification action: " .. tostring(reason))
             end
         end, 132, 32)
-        action.Position = UDim2.fromOffset(166, 68)
+        action.Position = UDim2.fromOffset(166, 36 + body)
     end
     table.insert(self.Active, item)
     if item.Duration > 0 then

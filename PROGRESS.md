@@ -65,3 +65,13 @@ The audit found working categories, optional branding, scoped nested components 
 Monolith Hub, Compact Hub, Minimal Window, Mobile Hub, and Component Showcase replace the productivity examples. They exercise grouped, horizontal, vertical, and hidden navigation, game display preferences, a server roster, optional branding, session-only configurations, and all built-in component families. The README and navigation guide use the new examples and captures.
 
 The strict suite passed with 86 native captures. Both documentation snippets ran in the emulator. Additional native replays toggled the minimal hint, opened the camera dropdown at 320 × 568, changed the touch slider from 70 to 91, and confirmed the preset save message. The Studio place built with Rojo. Playwright loaded the extracted gallery's 35 image entries, backed by 34 PNGs. The offline Media capture omits the model and authenticated Roblox textures. Physical-device behavior remains unverified.
+
+## Visual recovery
+
+The history review confirmed that `c4bc1e3` changed the showcases while leaving the library and distribution intact. Earlier and later gallery captures exposed both showcase density problems and existing issues with the inset rail, muted boundaries, and fixed-size overlays.
+
+The revised defaults integrate the sidebar, reduce shadows and gradient layers, and clarify title and input hierarchy. Hub adds explicit player and session context, working setup links, and dense window settings. The compact portrait titlebar gives long titles their own row when needed. The color editor uses two columns in short landscape viewports. The visual QA pass also corrected low-contrast slider thumbs in the Light theme and added chevrons to navigation rows.
+
+The strict suite passed with 94 native captures, including fully visible final rows after touch swipes at 320 × 568 and 844 × 390. Other replays selected a horizontal tab and applied a color preset in landscape. Source and bundle stress fixtures peaked at 440, 5,200 and 5,500 descendants, compared with 445, 5,205 and 5,520 before recovery. All runs retained zero descendants after teardown. These are emulator instance counts.
+
+The ZIP at `.dev-tools/Monolith-Visual-Recovery-Previews.zip` contains 42 refreshed native PNGs and two before captures. The final gallery images were reviewed individually. Playwright opened all 46 entries after extraction. The largest native runtime limitations remain physical touch, soft keyboards, authenticated image loading, model pixels, and client timing.

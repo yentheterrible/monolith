@@ -125,6 +125,9 @@ local function row(section, options, widgets, scope, handle)
                 else corner.Radius
         end
         for _, border in ipairs(borders) do
+            if border.Color == C.Edge or border.Color == C.Rule then
+                border.Object.Color = color("Border", border.Color)
+            end
             border.Object.Thickness = style.Geometry.BorderThickness or border.Size
             border.Object.Transparency = style.Geometry.BorderTransparency or border.Alpha
         end
@@ -169,6 +172,7 @@ local function row(section, options, widgets, scope, handle)
                     Interactable = item.Interactable,
                     Selectable = item.Selectable,
                     TextEditable = if item:IsA("TextBox") then item.TextEditable else nil,
+                    TextTransparency = if item:IsA("TextButton") then item.TextTransparency else nil,
                 }
             end
         end
@@ -229,6 +233,8 @@ local function row(section, options, widgets, scope, handle)
                         if disabled and item:IsFocused() then
                             item:ReleaseFocus()
                         end
+                    elseif item:IsA("TextButton") and initial.TextTransparency < 1 then
+                        item.TextTransparency = if disabled then 0.35 else initial.TextTransparency
                     end
                 end
             end
@@ -359,9 +365,11 @@ function Controls.Toggle(section, options)
     end)
     local control = UI.Button(handle.Scope, nil, "", function()
         handle:SetValue(not handle:GetValue())
-    end, 40, 22)
-    UI.Round(control, 10)
-    local dot = UI.Frame(control, 3, 3, 16, 16, C.Text, 8)
+    end, 44, 26)
+    control.Name = "ToggleTrack"
+    UI.Round(control, 13)
+    local dot = UI.Frame(control, 4, 4, 18, 18, Color3.fromHex("F4F6FA"), 9)
+    local rim
     local hovered = false
     local window = section.Window
     local painted
@@ -374,11 +382,19 @@ function Controls.Toggle(section, options)
         local track = if value
             then colors.Active or window.Theme:Color("Active", accent)
             else colors.Inactive or window.Theme:Color("Inactive", C.Hover)
-        control.BackgroundColor3 = if hovered then track:Lerp(C.Text, 0.16) else track
-        dot.BackgroundColor3 = if value
-            then colors.AccentForeground or window.Theme.Colors.AccentForeground or Theme.Foreground(track)
-            else colors.Text or window.Theme:Color("Text", C.Text)
-        local position = UDim2.fromOffset(if value then 21 else 3, 3)
+        control.BackgroundColor3 = if handle.Disabled
+            then window.Theme:Color("Disabled", track:Lerp(C.Window, 0.54))
+            elseif hovered then track:Lerp(C.Text, 0.10)
+            else track
+        dot.BackgroundTransparency = if handle.Disabled then 0.42 else 0
+        local pale = Theme.Foreground(track) == Color3.new()
+        if pale and not rim then
+            rim = UI.New("UIStroke", dot, { Color = C.Window, Transparency = 0.47, Thickness = 1 })
+        end
+        if rim then
+            rim.Enabled = pale
+        end
+        local position = UDim2.fromOffset(if value then 22 else 4, 4)
         if painted == nil then
             dot.Position = position
         elseif painted ~= value and window:IsVisible() then
@@ -395,6 +411,9 @@ function Controls.Toggle(section, options)
     end)
     handle.Scope:Connect(control.MouseLeave, function()
         hovered = false
+        handle.Paint(handle:GetValue())
+    end)
+    handle.Scope:Connect(control:GetPropertyChangedSignal("Interactable"), function()
         handle.Paint(handle:GetValue())
     end)
     handle.Root = row(section, options, { control }, handle.Scope, handle)
@@ -424,23 +443,27 @@ function Controls.Slider(section, options)
         end
         return math.min(max, min + math.round((value - min) / step) * step)
     end)
-    local control = UI.Frame(nil, 0, 0, 198, 28)
+    local control = UI.Frame(nil, 0, 0, 198, 36)
     control.Name = "Slider"
-    local target = UI.Frame(control, 0, 0, 147, 28)
+    local target = UI.Frame(control, 0, 0, 144, 36)
     target.Name = "SliderTrack"
-    local track = UI.Frame(target, 0, 12, 147, 4, C.Rule, 2)
-    local fill = UI.Frame(track, 0, 0, 0, 4, section.Window.Theme.Colors.Accent:Lerp(C.Rule, 0.2), 2)
-    section.Window.Theme:Bind(handle.Scope, function(accent)
-        fill.BackgroundColor3 = accent:Lerp(C.Rule, 0.2)
-    end)
+    local track = UI.Frame(target, 0, 16, 144, 4, C.Edge, 2)
+    local fill = UI.Frame(track, 0, 0, 0, 4, section.Window.Theme.Colors.Accent, 2)
     local dot = UI.Frame(track, 0, 2, 13, 13, C.Text, 7)
     dot.AnchorPoint = Vector2.new(0.5, 0.5)
-    local number = UI.Entry(control, "", 155, 2, 43, 24)
+    local theme = section.Window.Theme
+    local function paintTrack()
+        fill.BackgroundColor3 = theme.Colors.Accent
+        dot.BackgroundColor3 = theme:Color("Text", C.Text)
+    end
+    theme:BindColors(handle.Scope, { Accent = true, Text = true }, paintTrack)
+    paintTrack()
+    local number = UI.Entry(control, "", 154, 4, 44, 28)
     number.Name = "SliderValue"
     number.TextSize = 15
-    number.BackgroundTransparency = 0.52
+    number.BackgroundTransparency = 0.18
     handle.Scope:Connect(number.Focused, function()
-        number.BackgroundTransparency = 0.17
+        number.BackgroundTransparency = 0
         number.Text = tostring(handle:GetValue())
         number.CursorPosition = #number.Text + 1
         number.SelectionStart = 1
@@ -450,7 +473,7 @@ function Controls.Slider(section, options)
         if typed and not handle.Disabled and (not input or input.KeyCode ~= Enum.KeyCode.Escape) then
             handle:SetValue(typed)
         end
-        number.BackgroundTransparency = 0.52
+        number.BackgroundTransparency = 0.18
         number.Text = string.format("%.4g", handle:GetValue())
     end)
     handle.Paint = function(value)
@@ -582,7 +605,7 @@ function Controls.Dropdown(section, options)
             local label = UI.Label(button, "", 10, 0, 115, rowHeight, 16)
             label.TextTruncate = Enum.TextTruncate.AtEnd
             local mark = UI.Frame(button, 132, 0, 20, rowHeight)
-            icons:CreateInterface(mark, "lucide:check", C.Text)
+            local check = icons:CreateInterface(mark, "lucide:check", window.Theme.Colors.Accent)
             local function paint()
                 local active = entry.Hovered or entry.Index == activeIndex
                 button.BackgroundColor3 = if mark.Visible
@@ -593,6 +616,7 @@ function Controls.Dropdown(section, options)
                     if mark.Visible then "SelectedText" else "Text",
                     window.Theme:Color("Text", C.Text)
                 )
+                UI.TintIcon(check, window.Theme.Colors.Accent)
                 button.BackgroundTransparency = if active then 0 elseif mark.Visible then 0.45 else 1
             end
             scope:Connect(button.MouseEnter, function()
@@ -638,7 +662,11 @@ function Controls.Dropdown(section, options)
             repaint()
         end
         repaintPopup = repaint
-        window.Theme:Bind(scope, repaint)
+        window.Theme:BindColors(
+            scope,
+            { Accent = true, Text = true, SelectedText = true, Selected = true, AccentSurface = true, Hover = true },
+            repaint
+        )
         scope:Connect(scroll:GetPropertyChangedSignal("CanvasPosition"), repaint)
         scope:Connect(Input.InputBegan, function(input)
             if close ~= dismiss or input.UserInputType ~= Enum.UserInputType.Keyboard or Input:GetFocusedTextBox() then
@@ -749,14 +777,15 @@ local function textInput(section, options, search)
         handle:GetValue(),
         0,
         0,
-        options.Width or (if search then 188 else 146),
-        if search then 36 elseif options.Multiline then (options.Height or 78) else nil
+        options.Width or (if options.Multiline then 260 elseif search then 216 else 188),
+        if search then 36 elseif options.Multiline then (options.Height or 94) else 32
     )
     control.MultiLine = not search and options.Multiline == true
-    if control.MultiLine then
-        control.TextWrapped = true
+    control.TextSize = 15
+    if control.MultiLine or not search then
         control.TextXAlignment = Enum.TextXAlignment.Left
-        control.TextYAlignment = Enum.TextYAlignment.Top
+        control.TextWrapped = control.MultiLine
+        control.TextYAlignment = if control.MultiLine then Enum.TextYAlignment.Top else Enum.TextYAlignment.Center
         UI.New("UIPadding", control, {
             PaddingLeft = UDim.new(0, 8),
             PaddingRight = UDim.new(0, 8),
@@ -766,14 +795,24 @@ local function textInput(section, options, search)
     end
     control.PlaceholderText = options.Placeholder or (if search then "Search" else "")
     local theme = section.Window.Theme
+    local stroke = UI.New("UIStroke", control, { ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
     local placeholder = control.PlaceholderColor3
     local function paintInput(colors)
         control.PlaceholderColor3 = section.Window.Appearance:Overrides(
             options.AppearanceFamily,
             options.ItemAppearance
         ).Colors.Placeholder or colors.Placeholder or placeholder
+        local focused = control:IsFocused()
+        stroke.Color = if focused then theme:Color("Focus", C.Focus) else theme:Color("Border", C.Rule)
+        stroke.Transparency = if focused then 0.05 else 0.48
     end
-    theme:BindColors(handle.Scope, { Placeholder = true }, paintInput)
+    theme:BindColors(handle.Scope, { Placeholder = true, Focus = true, Border = true }, paintInput)
+    handle.Scope:Connect(control.Focused, function()
+        paintInput(theme.Colors)
+    end)
+    handle.Scope:Connect(control.FocusLost, function()
+        paintInput(theme.Colors)
+    end)
     section.Window.Appearance:Bind(handle.Scope, function()
         paintInput(theme.Colors)
     end)

@@ -11,6 +11,7 @@ return {
             "Players",
             "Utilities",
             "Themes",
+            "Accessibility",
             "Configurations",
             "Settings",
             "Controls",

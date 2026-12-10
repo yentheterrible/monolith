@@ -48,38 +48,37 @@ type Profile = {
 -- tint as well as the surroundings, while popups have less bleed-through.
 local profiles: { [string]: Profile } = {
     Window = {
-        Base = Color3.fromHex("181819"),
-        Highlight = Color3.fromHex("242426"),
-        Shade = Color3.fromHex("131314"),
+        Base = Color3.fromHex("181A1E"),
+        Highlight = Color3.fromHex("1F2228"),
+        Shade = Color3.fromHex("17191D"),
         Transmission = 1,
         Angle = 112,
         HighlightAt = 0.16,
-        Rim = 0.58,
-        Shadow = { 44, 18, 0.29 },
+        Rim = 0.64,
+        Shadow = { 24, 9, 0.57 },
     },
     Sidebar = {
-        Base = Color3.fromHex("2A2F3B"),
-        Highlight = Color3.fromHex("424A5A"),
-        Shade = Color3.fromHex("232832"),
-        Transmission = 1.85,
+        Base = Color3.fromHex("20232A"),
+        Highlight = Color3.fromHex("262A32"),
+        Shade = Color3.fromHex("1D2026"),
+        Transmission = 0.75,
         Angle = 112,
-        Rim = 0.83,
     },
     Group = {
-        Base = Color3.fromHex("262629"),
-        Highlight = Color3.fromHex("2E2E31"),
-        Shade = Color3.fromHex("222225"),
-        Transmission = 2.5,
+        Base = Color3.fromHex("22252B"),
+        Highlight = Color3.fromHex("25282E"),
+        Shade = Color3.fromHex("202329"),
+        Transmission = 0.95,
         Angle = 105,
     },
     Popup = {
-        Base = Color3.fromHex("242630"),
-        Highlight = Color3.fromHex("323641"),
-        Shade = Color3.fromHex("1D2029"),
+        Base = Color3.fromHex("262A32"),
+        Highlight = Color3.fromHex("2D313A"),
+        Shade = Color3.fromHex("252831"),
         Transmission = 0.17,
         Angle = 122,
-        Rim = 0.62,
-        Shadow = { 24, 10, 0.35 },
+        Rim = 0.45,
+        Shadow = { 18, 6, 0.52 },
     },
 }
 local baseRoles: { [Role]: BaseRole } = {
@@ -96,7 +95,7 @@ local baseRoles: { [Role]: BaseRole } = {
 
 function Material.new(options: Options?, colors: { [string]: Color3 }?): Settings
     local supplied: Options = options or {}
-    local opacity = supplied.Opacity or 0.87
+    local opacity = supplied.Opacity or 0.96
     assert(type(opacity) == "number" and opacity == opacity, "Material.Opacity must be a number")
     local function surfaceOpacity(value: number?, minimum: number): number?
         if supplied.Opaque then
@@ -152,13 +151,15 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
     target.BackgroundColor3 = base
     target.BackgroundTransparency = transmission
 
-    if settings.Lighting then
+    local monochrome = base.R == base.G and base.G == base.B and base.R < 0.15
+    local lighting = settings.Lighting and not monochrome and (baseRole == "Window" or baseRole == "Popup")
+    if lighting then
         local light = Instance.new("UIGradient")
         light.Name = "MaterialLight"
         light.Rotation = profile.Angle
         target.BackgroundColor3 = Color3.new(1, 1, 1)
-        local highlight = if chosen then base:Lerp(Color3.new(1, 1, 1), 0.07) else tint(profile.Highlight)
-        local shade = if chosen then base:Lerp(Color3.new(), 0.12) else tint(profile.Shade)
+        local highlight = if chosen then base:Lerp(Color3.new(1, 1, 1), 0.028) else tint(profile.Highlight)
+        local shade = if chosen then base:Lerp(Color3.new(), 0.035) else tint(profile.Shade)
         local stops = {
             ColorSequenceKeypoint.new(0, if profile.HighlightAt then base:Lerp(highlight, 0.45) else highlight),
             ColorSequenceKeypoint.new(0.39, base),
@@ -179,12 +180,6 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
         rim.Color = (settings.Colors and settings.Colors.Border) or Color3.fromHex("B9C2D7")
         rim.Thickness = 1
         rim.Transparency = profile.Rim
-        if settings.Lighting then
-            local falloff = Instance.new("UIGradient")
-            falloff.Rotation = profile.Angle
-            falloff.Transparency = NumberSequence.new(0.05, 0.6)
-            falloff.Parent = rim
-        end
         rim.Parent = target
     end
 

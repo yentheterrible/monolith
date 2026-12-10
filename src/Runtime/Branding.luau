@@ -5,7 +5,7 @@ function Branding.Validate(options)
     options = options or {}
     assert(type(options) == "table", "Branding must be a table")
     assert(options.Enabled == nil or type(options.Enabled) == "boolean", "Branding.Enabled must be a boolean")
-    local size = options.Size or 38
+    local size = options.Size or 32
     assert(type(size) == "number" and size >= 20 and size <= 54, "Branding.Size must be 20–54")
     local iconSize = options.IconSize or math.min(26, size - 8)
     assert(type(iconSize) == "number" and iconSize >= 8 and iconSize <= size, "Invalid branding icon size")
@@ -29,7 +29,7 @@ function Branding.Validate(options)
         Title = options.Title,
         Subtitle = options.Subtitle,
         IconColor = options.IconColor,
-        BackgroundColor = options.BackgroundColor or Color3.fromHex("27323F"),
+        BackgroundColor = options.BackgroundColor or Color3.fromHex("2B3442"),
         BackgroundTransparency = alpha,
     }
 end

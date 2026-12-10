@@ -214,7 +214,7 @@ return function(Controls, row, make)
         search.TextSize = 14
         search.TextXAlignment = Enum.TextXAlignment.Left
         UI.New("UIPadding", search, { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) })
-        local heading = UI.Frame(panel, 0, 42, width, 44, C.Control, 6)
+        local heading = UI.Frame(panel, 0, 42, width, 44, C.Control, 5)
         local source, filtered = {}, {}
         local position = 0
         for _, column in ipairs(columns) do
@@ -280,7 +280,7 @@ return function(Controls, row, make)
             end, column.Width, 44)
             button.Position = UDim2.fromOffset(column.X, 0)
             button.BackgroundTransparency = 1
-            button.FontFace = UI.Medium
+            button.FontFace = UI.Semibold
             button.TextSize = 14
             button.TextXAlignment = Enum.TextXAlignment.Left
             UI.New("UIPadding", button, { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) })
@@ -295,8 +295,8 @@ return function(Controls, row, make)
         end
         for index = 1, count do
             local labels = {}
-            local background = UI.Frame(panel, 0, 90 + (index - 1) * 34, width, 33, C.Surface, 3)
-            background.BackgroundTransparency = if index % 2 == 0 then 0.4 else 0.1
+            local background = UI.Frame(panel, 0, 90 + (index - 1) * 34, width, 33, C.Control)
+            background.BackgroundTransparency = if index % 2 == 0 then 0.76 else 1
             for col, column in ipairs(columns) do
                 local padding = math.min(8, column.Width / 6)
                 local label = UI.Label(background, "", column.X + padding, 0, column.Width - padding * 2, 33, 14)
@@ -736,18 +736,26 @@ return function(Controls, row, make)
     local function state(section, options, isError)
         local scope = Scope.new()
         local handle = {}
-        local panel = UI.Frame(nil, 0, 0, 160, 38, C.Surface, 8)
+        local panel = UI.Frame(nil, 0, 0, 182, 38)
         local label = UI.Label(
             panel,
             options.Text or (if isError then "Unable to load" else "Nothing to display"),
             8,
             0,
-            144,
+            172,
             38,
             13,
             if isError then Color3.fromHex("E89A9C") else C.Muted
         )
         label.TextWrapped = true
+        if isError then
+            local theme = section.Window.Theme
+            local function paint()
+                label.TextColor3 = theme:Color("Error", Color3.fromHex("E89A9C"))
+            end
+            theme:BindColors(scope, { Error = true }, paint)
+            paint()
+        end
         function handle:SetText(text)
             if scope.closed or type(text) ~= "string" then
                 return false

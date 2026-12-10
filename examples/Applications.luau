@@ -86,16 +86,98 @@ local function configurations(page, window)
     })
 end
 
+local function windowSettings(page, window)
+    local chrome = page:Section({ Title = "Window" })
+    chrome:Toggle({
+        Title = "Maximize window",
+        Callback = function(enabled)
+            window:SetMaximized(enabled)
+        end,
+    })
+    chrome:Dropdown({
+        Title = "Window controls",
+        Options = { "TrafficLights", "Minimal", "Windows" },
+        Default = "TrafficLights",
+        Callback = function(style)
+            window:SetWindowControls({ Style = style })
+        end,
+    })
+    local interface = page:Section({ Title = "Interface" })
+    interface:Dropdown({
+        Title = "Row spacing",
+        Options = { "Compact", "Comfortable" },
+        Default = "Comfortable",
+        Callback = function(density)
+            window:SetAppearance({ Density = density })
+        end,
+    })
+    interface:Toggle({
+        Title = "Larger labels",
+        Callback = function(enabled)
+            window:SetAppearance({ Typography = { Size = if enabled then 19 else 16 } })
+        end,
+    })
+    interface:Slider({
+        Title = "Panel corners",
+        Min = 8,
+        Max = 22,
+        Default = 18,
+        Callback = function(radius)
+            window:SetAppearance({ Geometry = { Radius = radius } })
+        end,
+    })
+    interface:Button({
+        Title = "Hide window",
+        Text = "Hide",
+        Callback = function()
+            window:Minimize()
+        end,
+    })
+end
+
+local function sessionHeading(tab, window, player)
+    tab:Content(function(host, scope)
+        host.Name = "SessionHeading"
+        host.AutomaticSize = Enum.AutomaticSize.None
+        host.Size = UDim2.new(1, 0, 0, 71)
+        local title = Instance.new("TextLabel")
+        title.Name = "SessionTitle"
+        title.Text = "Game settings"
+        title.Font = Enum.Font.BuilderSansBold
+        title.TextSize = 31
+        title.Position = UDim2.fromOffset(12, 1)
+        title.Size = UDim2.new(1, -24, 0, 38)
+        title.BackgroundTransparency = 1
+        title.TextXAlignment = Enum.TextXAlignment.Left
+        title.TextTruncate = Enum.TextTruncate.AtEnd
+        title.Parent = host
+        local summary = Instance.new("TextLabel")
+        summary.Name = "LocalPlayerSummary"
+        summary.Text = if player then string.format("%s  ·  @%s", player.DisplayName, player.Name) else "Local preview"
+        summary.Font = Enum.Font.BuilderSans
+        summary.TextSize = 15
+        summary.Position = UDim2.fromOffset(13, 41)
+        summary.Size = UDim2.new(1, -26, 0, 22)
+        summary.BackgroundTransparency = 1
+        summary.TextXAlignment = Enum.TextXAlignment.Left
+        summary.TextTruncate = Enum.TextTruncate.AtEnd
+        summary.Parent = host
+        window:BindTheme(scope, function(colors)
+            title.TextColor3 = colors.Text or Color3.fromHex("F2F3F6")
+            summary.TextColor3 = colors.Muted or Color3.fromHex("B0B7C4")
+        end)
+    end)
+end
+
 function Applications.Hub(Monolith, parent, options)
     local window = Monolith.CreateWindow(parent, {
         Title = "Monolith Hub",
-        Size = Vector2.new(930, 588),
+        Size = Vector2.new(930, 614),
         ThemePreset = "Graphite",
         Theme = { Accent = Color3.fromHex("9AACFF") },
-        Material = { Lighting = false, Opacity = 1 },
-        Navigation = { SidebarWidth = 198, GroupSpacing = 9 },
-        Branding = { Subtitle = false },
-        Appearance = { Density = "Comfortable", Geometry = { Radius = 17 } },
+        Navigation = { SidebarWidth = 209, GroupSpacing = 8 },
+        Branding = { Title = "Monolith", Subtitle = "Game settings" },
+        Appearance = { Density = "Compact" },
     })
     local gameGroup = window:CreateGroup({ Title = "Game", Spacing = 0 })
     local main = gameGroup:CreateTab({ Title = "Main", Icon = "lucide:house" })
@@ -104,20 +186,37 @@ function Applications.Hub(Monolith, parent, options)
     local utilities = gameGroup:CreateTab({ Title = "Utilities", Icon = "lucide:sliders-horizontal" })
     local settingsGroup = window:CreateGroup({ Title = "Preferences", Divider = true })
     local themes = settingsGroup:CreateTab({ Title = "Themes", Icon = "lucide:palette" })
+    local accessibility = settingsGroup:CreateTab({ Title = "Interface accessibility", Icon = "lucide:activity" })
     local presets = settingsGroup:CreateTab({ Title = "Configurations", Icon = "lucide:folder-open" })
     local settings = settingsGroup:CreateTab({ Title = "Settings", Icon = "lucide:settings" })
 
     local player = players.LocalPlayer
+    sessionHeading(main, window, player)
     local overview = main:Section({ Title = "Session" })
-    overview:Row({ Title = if player then player.DisplayName else "Local preview", Description = "Local player" })
     overview:Button({
-        Title = "Server roster",
+        Title = "Players in server",
+        Description = string.format("%d of %d connected", #players:GetPlayers(), players.MaxPlayers),
         Text = "View",
         Callback = function()
             window:SelectTab(roster)
         end,
     })
     preferences(main, window, "Display")
+    local interface = main:Section({ Title = "Your setup" })
+    interface:NavigationRow({
+        Title = "Interface colors",
+        Description = "Accent and theme",
+        OnActivated = function()
+            window:SelectTab(visuals)
+        end,
+    })
+    interface:NavigationRow({
+        Title = "Configurations",
+        Description = "Save or restore settings",
+        OnActivated = function()
+            window:SelectTab(presets)
+        end,
+    })
     local display = visuals:Section({ Title = "HUD accent" })
     local accent = display:ColorPicker({
         Id = "accent",
@@ -157,10 +256,11 @@ function Applications.Hub(Monolith, parent, options)
     tools:Keybind({ Title = "Open server details", Default = "Ctrl + I", OnPressed = connectionDetails })
     themePicker(themes:Section({ Title = "Appearance" }), window, "Graphite")
     configurations(presets, window)
-    settings:Section({ Title = "Window" }):Toggle({
-        Title = "Maximize window",
+    windowSettings(settings, window)
+    accessibility:Section({ Title = "Accessibility" }):Toggle({
+        Title = "High contrast",
         Callback = function(enabled)
-            window:SetMaximized(enabled)
+            window:UseTheme(if enabled then "HighContrastDark" else "Graphite")
         end,
     })
 
@@ -170,6 +270,7 @@ function Applications.Hub(Monolith, parent, options)
         Players = roster,
         Utilities = utilities,
         Themes = themes,
+        Accessibility = accessibility,
         Configurations = presets,
         Settings = settings,
     }
@@ -264,13 +365,12 @@ function Applications.Minimal(Monolith, parent)
     return window
 end
 
-function Applications.Mobile(Monolith, parent)
+function Applications.Mobile(Monolith, parent, options)
     local window = Monolith.CreateWindow(parent, {
         Title = "Mobile Hub",
         Size = Vector2.new(650, 395),
         ThemePreset = "Midnight",
         Theme = { Accent = Color3.fromHex("80D6C4") },
-        Material = { Lighting = false, Opacity = 1 },
         Branding = { Icon = "lucide:compass", Subtitle = false, BackgroundColor = Color3.fromHex("21413E") },
         Launcher = { Topbar = { Icon = "lucide:compass" } },
         CloseBehavior = "Hide",
@@ -295,13 +395,26 @@ function Applications.Mobile(Monolith, parent)
         end,
     })
     themePicker(themes:Section({ Header = false }), window, "Midnight")
-    settings:Section({ Title = "Interface" }):Button({
-        Title = "Hide menu",
-        Text = "Hide",
-        Callback = function()
-            window:Minimize()
+    windowSettings(settings, window)
+    local appearance = settings:Section({ Title = "Interface color" })
+    local tint = appearance:ColorPicker({
+        Title = "Accent color",
+        Callback = function(value)
+            window:SetTheme({ Accent = value.Color })
         end,
     })
+    if options.Page == "Settings" or options.Overlay == "Color" then
+        window:SelectTab(settings)
+    end
+    if options.Overlay == "Color" then
+        tint:Open()
+    elseif options.Overlay == "Dialog" then
+        window:Dialog({
+            Title = "Restore display settings?",
+            Description = "Your saved presets will remain available.",
+            Actions = { { Id = "cancel", Title = "Cancel" }, { Id = "ok", Title = "Restore" } },
+        })
+    end
     return window
 end
 
