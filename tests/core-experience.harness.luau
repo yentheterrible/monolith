@@ -114,6 +114,34 @@ local function checkTouchGeometry(library, gui)
     window:Destroy()
 end
 
+local function checkNotificationResize(library, gui)
+    local screen = Instance.new("ScreenGui")
+    screen.Parent = gui
+    local host = Instance.new("Frame")
+    host.Size = UDim2.fromOffset(800, 450)
+    host.Parent = screen
+    local window = library.CreateWindow(host, { Motion = { Enabled = false } })
+    task.wait()
+    local first = assert(window:Notify({ Title = "First", Duration = 0 }))
+    assert(window:Notify({ Title = "Second", Duration = 0 }))
+    local third = assert(window:Notify({ Title = "Third", Duration = 0.2 }))
+    assert(third.Panel.Visible)
+    -- Drive the narrow-layout limit directly because this harness has no native layout pass.
+    window.Notifications._limit = function()
+        return 2
+    end
+    window.Notifications:_advance()
+    assert(not third.Panel.Visible, "Narrow host should hide a third notice")
+    task.wait(0.25)
+    assert(not third.Scope.closed, "A notice expired while hidden by a narrower layout")
+    first:Dismiss()
+    assert(third.Panel.Visible, "The waiting notice did not return")
+    task.wait(0.25)
+    assert(third.Scope.closed, "The notice did not expire after returning")
+    window:Destroy()
+    screen:Destroy()
+end
+
 return function()
     local players = game:GetService("Players")
     local player = players.LocalPlayer or players:GetPlayers()[1]
@@ -122,6 +150,7 @@ return function()
         local library = require(module)
         check(library, gui)
         checkTouchGeometry(library, gui)
+        checkNotificationResize(library, gui)
     end
 
     local first = require(storage.Monolith).CreateWindow(gui, { Launcher = { Desktop = { Enabled = true } } })

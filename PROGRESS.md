@@ -117,3 +117,9 @@ Reviewed desktop Hub and Appearance, iPhone-sized landscape Hub and Appearance, 
 ### Sidebar pixel alignment
 
 The built-in tab glyphs now use a whole-pixel origin inside their original 25-pixel tiles. Vertical and horizontal segments use one-pixel edges at the default scale. Reviewed native captures at 1440 × 900, 956 × 440, and 667 × 375. The Hub retained 95 rendered icon nodes, with no texture downloads or per-frame alignment work. Strict checks passed with 85 captures. Frame time on physical low-end devices remains unmeasured.
+
+## Release stabilization cycle 1
+
+A timed notification could expire while hidden when a narrower embedded surface reduced the visible stack. Its timer now pauses when the stack or the touch portrait policy hides it and resumes with the remaining time. The new source and bundle fixture reproduces the prior expiry and verifies resumption and cleanup. The 1280 × 720 native story shrinks its embedded host from 840 to 570 pixels and captures the restored notice after the first one dismisses.
+
+The workspace smoke and strict product suite passed, including 89 native captures. Inspected the notification replay and the required viewport spread from 320 × 568 through 2560 × 1440. The dedicated portrait mobile captures correctly suppress Monolith. Continue reviewing dense controls, independent scroll regions, dialogs, and the full component and theme matrix before replacing public screenshots. Physical input, native keyboard behavior, and device performance still need client testing.

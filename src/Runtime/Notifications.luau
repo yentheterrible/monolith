@@ -30,6 +30,9 @@ function Notifications.new(window)
     window.Scope:Connect(window.Overlay:GetPropertyChangedSignal("AbsoluteSize"), function()
         self:_advance()
     end)
+    window.Scope:Connect(window.Surface:GetPropertyChangedSignal("Visible"), function()
+        self:_layout()
+    end)
     return self
 end
 
@@ -49,7 +52,11 @@ function Notifications:_layout()
     local limit = self:_limit()
     local height = 0
     for index, item in ipairs(self.Active) do
-        item.Panel.Visible = index <= limit
+        local visible = index <= limit
+        item.Panel.Visible = visible
+        if item.UpdateTimer then
+            item.UpdateTimer(visible and self.Window.Surface.Visible)
+        end
         if index <= limit then
             height += item.Height + 8
         end
@@ -180,12 +187,23 @@ function Notifications:_mount(item)
     end
     table.insert(self.Active, item)
     if item.Duration > 0 then
-        local timer
-        timer = task.delay(item.Duration, function()
-            timer = nil
-            item:Dismiss()
-        end)
+        local timer, started
+        local remaining = item.Duration
+        item.UpdateTimer = function(visible)
+            if visible and not timer then
+                started = time()
+                timer = task.delay(remaining, function()
+                    timer = nil
+                    item:Dismiss()
+                end)
+            elseif not visible and timer then
+                remaining = math.max(0, remaining - (time() - started))
+                task.cancel(timer)
+                timer = nil
+            end
+        end
         scope:Give(function()
+            item.UpdateTimer = nil
             if timer then
                 pcall(task.cancel, timer)
                 timer = nil

@@ -50,6 +50,10 @@ try {
     $captures = @(
         @{ Story = 'NativeFoundation'; Size = '1120x760' },
         @{ Story = 'NativeFoundation'; Size = '1024x768' },
+        @{ Story = 'NativeFoundation'; Size = '1280x720' },
+        @{ Story = 'NativeFoundation'; Size = '1920x1080' },
+        @{ Story = 'NativeFoundation'; Size = '2560x1440' },
+        @{ Story = 'NotificationResize'; Size = '1280x720'; Selected = 'Profile ready'; Time = '1.05' },
         @{ Story = 'NativeFoundation'; Size = '956x440'; Name = 'iPhone-18-Pro-Max-Appearance'; Device = 'touch'; Play = $true; LandscapeFit = $true },
         @{ Story = 'Applications'; Size = '956x440'; Name = 'iPhone-18-Pro-Max-Hub'; Controls = @{ Application = 'Hub'; NativeClient = $true }; Device = 'touch'; Play = $true; LandscapeFit = $true },
         @{ Story = 'NativeShowcase'; Size = '1440x900' },
@@ -147,6 +151,7 @@ try {
         if ($SceneOnly) { $renderArgs += '--no-png' }
         if ($capture.Actions) { $renderArgs += @('--actions', $capture.Actions) }
         if ($capture.ScrollTarget) { $renderArgs += @('--time', '4.5') }
+        if ($capture.Time) { $renderArgs += @('--time', $capture.Time) }
         if ($capture.Device) { $renderArgs += @('--device', $capture.Device) }
         if ($capture.Launcher) {
             $controls = Join-Path $output 'landscape-launcher-controls.json'
