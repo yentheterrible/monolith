@@ -84,19 +84,21 @@ try {
         @{ Story = 'ContextMenu'; Size = '1120x760' },
         @{ Story = 'ContextMenu'; Size = '390x844'; Actions = 'tests/context-menu.actions.json'; Selected = 'Duplicate selected' },
         @{ Story = 'SliderInteraction'; Size = '1120x760'; Actions = 'tests/slider.actions.json'; Selected = 'Text size 80' },
-        @{ Story = 'SliderInteraction'; Size = '390x844'; Device = 'touch'; Actions = 'tests/slider.actions.json'; Selected = 'Text size 80' },
         @{ Story = 'MobileOverlays'; Size = '480x720' },
         @{ Story = 'NativeColorEditor'; Size = '320x568' },
         @{ Story = 'CommandPalette'; Size = '844x390'; Contained = 'CommandPalette' },
         @{ Story = 'DataControls'; Size = '320x568' }
     )
-    foreach ($viewport in @('667x375', '844x390', '852x393', '932x430', '1024x768', '390x844', '320x568')) {
+    foreach ($viewport in @('667x375', '844x390', '852x393', '932x430', '1024x768')) {
         $captures += @{
             Story = 'TopbarLauncher'; Size = $viewport; Device = 'touch'; Launcher = $true
-            ExpectSidebar = $viewport -notin @('390x844', '320x568')
+            ExpectSidebar = $true
         }
     }
-    foreach ($viewport in @('844x390', '390x844')) {
+    foreach ($viewport in @('390x844', '320x568')) {
+        $captures += @{ Story = 'TopbarLauncher'; Size = $viewport; Device = 'touch'; Play = $true; PortraitHidden = $true; Name = "Portrait-Hidden-$viewport" }
+    }
+    foreach ($viewport in @('844x390')) {
         $captures += @{
             Story = 'TopbarLauncher'; Size = $viewport; Device = 'touch'; Launcher = $true
             ExpectSidebar = $viewport -eq '844x390'; Resize = 'Baseline'; Name = "Resize-Baseline-$viewport"
@@ -105,8 +107,7 @@ try {
     $captures += @(
         @{ Story = 'TopbarLauncher'; Size = '844x390'; Device = 'touch'; Launcher = $true; ExpectSidebar = $true; Resize = 'Width'; Name = 'Resize-Landscape-Width'; Actions = 'tests/mobile-resize-width.actions.json' },
         @{ Story = 'TopbarLauncher'; Size = '844x390'; Device = 'touch'; Launcher = $true; ExpectSidebar = $true; Resize = 'Height'; Name = 'Resize-Landscape-Height'; Actions = 'tests/mobile-resize-height.actions.json' },
-        @{ Story = 'TopbarLauncher'; Size = '844x390'; Device = 'touch'; Launcher = $true; ExpectSidebar = $true; Resize = 'Limits'; Name = 'Resize-Landscape-Limits'; Actions = 'tests/mobile-resize-limits.actions.json' },
-        @{ Story = 'TopbarLauncher'; Size = '390x844'; Device = 'touch'; Launcher = $true; ExpectSidebar = $false; Resize = 'Height'; Name = 'Resize-Portrait-Height'; Actions = 'tests/mobile-resize-height.actions.json' }
+        @{ Story = 'TopbarLauncher'; Size = '844x390'; Device = 'touch'; Launcher = $true; ExpectSidebar = $true; Resize = 'Limits'; Name = 'Resize-Landscape-Limits'; Actions = 'tests/mobile-resize-limits.actions.json' }
     )
     $captures += @(
         @{ Story = 'CoreExperience'; Size = '667x375'; Device = 'touch'; Tabs = 'Fit'; ActiveTab = 'About'; Name = 'Tabs-Fit-667x375'; Actions = 'tests/mobile-tabs-fit.actions.json' },
@@ -119,18 +120,10 @@ try {
         @{ Story = 'Applications'; Size = '1120x760'; Name = 'Compact-Hub'; Controls = @{ Application = 'Compact' }; AppNode = 'HorizontalNavigation' },
         @{ Story = 'Applications'; Size = '1120x760'; Name = 'Minimal-Window'; Controls = @{ Application = 'Minimal' }; AppNode = 'ShowHints' },
         @{ Story = 'Applications'; Size = '844x390'; Name = 'Mobile-Hub-Landscape'; Controls = @{ Application = 'Mobile'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Display' },
-        @{ Story = 'Applications'; Size = '390x844'; Name = 'Mobile-Hub-Portrait'; Controls = @{ Application = 'Mobile'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Display' },
-        @{ Story = 'Applications'; Size = '320x568'; Name = 'Mobile-Hub-Small'; Controls = @{ Application = 'Mobile'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Display' },
-        @{ Story = 'Applications'; Size = '390x844'; Name = 'Mobile-Hub-Drawer'; Controls = @{ Application = 'Mobile'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'WindowSidebar'; Actions = 'tests/showcase-drawer.actions.json' },
-        @{ Story = 'Applications'; Size = '320x568'; Name = 'Mobile-Dense-Portrait'; Controls = @{ Application = 'Mobile'; Page = 'Settings'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Settings'; PageSelected = $true; ScrollTarget = 'Accent color'; Actions = 'tests/showcase-content-scroll.actions.json' },
         @{ Story = 'Applications'; Size = '844x390'; Name = 'Mobile-Dense-Landscape'; Controls = @{ Application = 'Mobile'; Page = 'Settings'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Settings'; PageSelected = $true; ScrollTarget = 'Accent color'; Actions = 'tests/showcase-content-scroll.actions.json' },
-        @{ Story = 'Applications'; Size = '320x568'; Name = 'Mobile-Color'; Controls = @{ Application = 'Mobile'; Overlay = 'Color'; NativeClient = $true }; Device = 'touch'; Play = $true; Contained = 'ColorEditor' },
         @{ Story = 'Applications'; Size = '844x390'; Name = 'Landscape-Color'; Controls = @{ Application = 'Mobile'; Overlay = 'Color'; NativeClient = $true }; Device = 'touch'; Play = $true; Contained = 'ColorEditor' },
-        @{ Story = 'Applications'; Size = '320x568'; Name = 'Mobile-Dialog'; Controls = @{ Application = 'Mobile'; Overlay = 'Dialog'; NativeClient = $true }; Device = 'touch'; Play = $true; Contained = 'Dialog' },
-        @{ Story = 'Applications'; Size = '320x568'; Name = 'Mobile-Long-Title'; Controls = @{ Application = 'Hub'; Page = 'Accessibility'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Interface accessibility'; PageSelected = $true },
         @{ Story = 'Applications'; Size = '667x375'; Name = 'Mobile-Horizontal'; Controls = @{ Application = 'Compact'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'HorizontalNavigation' },
         @{ Story = 'Applications'; Size = '844x390'; Name = 'Hub-Landscape-Scroll'; Controls = @{ Application = 'Hub'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Settings'; PageSelected = $true; Actions = 'tests/showcase-landscape-scroll.actions.json' },
-        @{ Story = 'Applications'; Size = '390x844'; Name = 'Hub-Portrait-Scroll'; Controls = @{ Application = 'Hub'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Settings'; PageSelected = $true; Actions = 'tests/showcase-portrait-scroll.actions.json' },
         @{ Story = 'Applications'; Size = '1120x760'; Name = 'Hub-Dialog'; Controls = @{ Application = 'Hub'; Overlay = 'Dialog' }; AppNode = 'Dialog' },
         @{ Story = 'Applications'; Size = '1120x760'; Name = 'Hub-Notification'; Controls = @{ Application = 'Hub'; Overlay = 'Notification' }; AppNode = 'MonolithNotification' },
         @{ Story = 'Applications'; Size = '1440x900'; Name = 'Hub-Configurations'; Controls = @{ Application = 'Hub' }; AppNode = 'MonolithNotification'; Actions = 'tests/showcase-profile.actions.json' }
@@ -182,8 +175,12 @@ try {
         $artifact = if ($SceneOnly) { 'scene.json' } else { 'render.png' }
         if ($renderStatus -or !(Test-Path (Join-Path $destination $artifact))) { throw "Render failed for $destination" }
         $report | Set-Content -Encoding UTF8 (Join-Path $destination 'check-output.json')
-        if ($capture.Selected -or $capture.Contained -or $capture.Preset -or $capture.Camera -or $capture.Launcher -or $capture.Tabs -or $capture.AppNode) {
+        if ($capture.Selected -or $capture.Contained -or $capture.Preset -or $capture.Camera -or $capture.Launcher -or $capture.Tabs -or $capture.AppNode -or $capture.PortraitHidden) {
             $scene = Get-Content -Raw (Join-Path $destination 'scene.json') | ConvertFrom-Json
+        }
+        if ($capture.PortraitHidden) {
+            $shown = $scene.nodes | Where-Object { $_.visible -and $_.name -in @('MonolithWindow', 'MonolithLauncher') }
+            if ($shown) { throw "Expected portrait to hide Monolith in $destination" }
         }
         if ($capture.Launcher) {
             $sidebar = $scene.nodes | Where-Object { $_.name -eq 'WindowSidebar' -and $_.visible }
@@ -192,13 +189,6 @@ try {
             $stone = $scene.nodes | Where-Object { $_.name -eq 'LauncherStone' -and $_.visible } | Select-Object -First 1
             if (!$window -or !$launcher -or !$stone -or [bool]$sidebar -ne $capture.ExpectSidebar) {
                 throw "Incorrect navigation or launcher for $destination"
-            }
-            if ($capture.Size -eq '320x568' -and !$capture.Resize) {
-                $trigger = $scene.nodes | Where-Object { $_.visible -and $_.class -eq 'TextButton' -and $_.path -like '*Active project.Content.InlineControls.*' } | Select-Object -First 1
-                $menu = $scene.nodes | Where-Object { $_.visible -and $_.name -eq 'DropdownOptions' } | Select-Object -First 1
-                if (!$trigger -or !$menu -or !($menu.rect[1] -ge ($trigger.rect[1] + $trigger.rect[3]) -or ($menu.rect[1] + $menu.rect[3]) -le $trigger.rect[1]) -or $menu.scroll.canvas[3] -le $menu.rect[3]) {
-                    throw "Expected the compact menu to leave its trigger uncovered and retain scrolling in $destination"
-                }
             }
             $button, $icon = $launcher.rect, $stone.rect
             if ($launcher.props.text -or [math]::Abs(($button[0] + $button[2] / 2) - ($icon[0] + $icon[2] / 2)) -gt 1 -or

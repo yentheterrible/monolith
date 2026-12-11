@@ -1,9 +1,9 @@
 # Monolith visual reference
 
-The Appearance window in the Native Foundation story is the reference for Monolith’s default styling. The story and its backplate date to `56654ee`. The restoration uses the materials and appearance defaults from `c4bc1e3` with the original inset navigation treatment.
+The Appearance window in the Native Foundation story is the reference for Monolithâ€™s default styling. The story and its backplate date to `56654ee`. The restoration uses the materials and appearance defaults from `c4bc1e3` with the original inset navigation treatment.
 
-[Native Foundation story](../examples/NativeFoundation.story.luau) · [Restored native capture](previews/NativeFoundation.png)
+[Native Foundation story](../examples/NativeFoundation.story.luau) Â· [Restored native capture](previews/NativeFoundation.png)
 
 Graphite uses the original `#72B4F1` accent, translucent materials, fine borders, inset sidebar, blue-gray icon tiles, and regular Builder Sans typography. The backdrop belongs to the story. Applications still control their own background, theme, materials, branding, and navigation.
 
-Grouped and horizontal navigation, touch resizing, the narrow portrait title row, and the landscape color editor remain available.
+Grouped and horizontal navigation, touch resizing, and the landscape color editor remain available. On mobile, rotate to landscape to use Monolith.

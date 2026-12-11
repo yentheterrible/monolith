@@ -91,3 +91,7 @@ Strict validation passed with 94 native renders. Inspected the original Appearan
 The compact drawer dropdown now sizes its visible rows to the larger available side of the trigger. The 320 × 568 native check verifies that the menu leaves its trigger visible and the canvas still scrolls. A separate touch replay selected Project 0984 and dismissed the menu. The 1920 × 1080 Appearance preview retained the original eight-pixel inset sidebar.
 
 The final strict suite passed all 94 native captures, formatting, lint, compilation, Luau LSP, source and distribution runtime checks, and lifecycle fixtures. Component behavior coverage spans all 40 registered constructors across the harnesses. Existing replay and engine checks cover window controls, visibility shortcuts, touch resizing, launcher stacking and cleanup, and style inheritance. The performance fixture remained at 445, 5,205 and 5,520 peak engine descendants with zero retained. See docs/release-verification.md for the real-client checklist and public release constraints.
+
+## Landscape-only mobile presentation
+
+Touch portrait now suppresses the Monolith window, overlays, and launcher. Rotating back preserves the logical open state and landscape geometry. The host experience still controls orientation. The strict suite passed with 83 native captures, including portrait suppression at 320 × 568 and 390 × 844, and the source and bundle rotation fixture passed.

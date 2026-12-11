@@ -7,7 +7,7 @@ Build the example place with `rojo build showcase.project.json -o MonolithShowca
 | Monolith Hub | Grouped tabs, server roster, local camera settings, theme presets, keybinds, and session-only configurations |
 | Compact Hub | Light theme, compact rows, text-only horizontal tabs, and no branding |
 | Minimal Window | One native Roblox button and optional hint, with navigation, branding, and sections disabled |
-| Mobile Hub | Tap the portrait drawer, use the landscape sidebar, and reopen the window from its custom launcher |
+| Mobile Hub | Use the landscape sidebar and reopen the window from its custom launcher |
 | Component Showcase | Browse controls, inputs, selection, data, media, feedback, and layout |
 
 ## Groups and categories
@@ -45,7 +45,7 @@ preferences:CreateTab({ Title = "Configurations", Icon = "lucide:folder-open" })
 | Group `Icon` | Optional catalog identifier or Roblox image ID. The group's heading can contain an icon without text. |
 | Group `Order`, `Hidden`, `Description` | Initial order, visibility, and optional search terms. A group with no matching visible descendants does not display a heading. |
 | `Navigation.IconLayout` | `Aligned` reserves an icon column when any visible tab or category has an icon. `Individual` reserves space only on rows with icons. `None` hides developer-supplied navigation icons. |
-| `Navigation.Mode` | `Auto` uses a desktop or landscape sidebar and a compact portrait drawer. `Sidebar`, `Compact`, and `Horizontal` select layouts explicitly. `None` hides built-in navigation. `Custom` calls `Render(container, window, scope)`. |
+| `Navigation.Mode` | `Auto` uses a sidebar on desktop and mobile landscape. Monolith hides in mobile portrait. `Sidebar`, `Compact`, and `Horizontal` select layouts explicitly. `None` hides built-in navigation. `Custom` calls `Render(container, window, scope)`. |
 | `Navigation.SidebarWidth` | Sets the full sidebar width. The landscape profile can narrow it to preserve the page's usable width. |
 | `Navigation.History` | Controls the Back and Forward buttons. Defaults off in `None` mode and on in other modes. |
 
@@ -90,13 +90,13 @@ Style precedence for built-in component rows runs from library defaults to the w
 
 ## Renderer and client coverage
 
-The native renderer exercises desktop, landscape and portrait layouts. The icon-provider stories resolve real Roblox IDs and atlas rectangles. The public Roblox asset endpoint can reject those textures for an unauthenticated renderer. Separately labeled artwork previews use the repository's pinned vectors and atlas thumbnails to show the intended imagery. They do not establish that a specific experience can load the Roblox assets.
+The native renderer exercises desktop and mobile landscape layouts, and suppression in mobile portrait. The icon-provider stories resolve real Roblox IDs and atlas rectangles. The public Roblox asset endpoint can reject those textures for an unauthenticated renderer. Separately labeled artwork previews use the repository's pinned vectors and atlas thumbnails to show the intended imagery. They do not establish that a specific experience can load the Roblox assets.
 
 ## Customization audit
 
 | Surface | Existing behavior and changes | Scope |
 | --- | --- | --- |
-| Navigation | Existing categories, search, order and focus now share a tree with optional passive headings, dividers and mixed-icon alignment. Group spacing and icon alignment use window settings with per-group overrides. | Desktop, touch landscape and the portrait drawer use the same entry order and ownership. Extremely short sidebars scroll. |
+| Navigation | Existing categories, search, order and focus now share a tree with optional passive headings, dividers and mixed-icon alignment. Group spacing and icon alignment use window settings with per-group overrides. | Desktop and touch landscape use the same entry order and ownership. Extremely short sidebars scroll. |
 | Glyphs and logos | Navigation, titlebar controls, section headers, button labels, dialog titles and notices use consistent 16–20 px glyph targets where the layout allows. Navigation and caption controls respond to theme and selection state. | Catalog artwork retains its style, proportions and layer data. Omitted icons allocate no glyph. An unrecognized optional icon leaves the text usable. Known Roblox IDs can fail asset delivery even when their mappings are valid. |
 | Sections | Headers and row separators are independent. Section style cascades through nested sections and generated controls. | Direct `Components` calls may still use the lower-level `Theme` token set. Generic appearance applies to built-in row layouts, while custom UI owns its layout and theme paint. |
 | Bare and custom content | Pages can mount arbitrary Roblox UI without a section or built-in navigation. Custom navigation and content receive an ownership scope. | Roblox instance constraints, safe areas, texture permissions, input routing and device resolution still apply. |

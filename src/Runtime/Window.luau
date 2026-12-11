@@ -377,6 +377,19 @@ function Window.new(parent, options)
     navToggle.ZIndex = 4
     window.NavToggle = navToggle
     local function layout(compact, landscape)
+        local viewport = (if geometry then geometry.Surface else surface).AbsoluteSize
+        local portrait = viewport.X <= viewport.Y
+            and (Mobile.IsTouch() or (geometry and geometry.TouchMode == "Portrait"))
+        if window.PortraitHidden ~= portrait then
+            window.PortraitHidden = portrait
+            surface.Visible = not portrait
+            if portrait and window.Keybinds then
+                window.Keybinds:Cancel()
+            end
+            if window.Launcher then
+                window.Launcher:Refresh()
+            end
+        end
         if not window.Closing then
             window.Motion:Cancel("WindowFrame")
             root.Visible = window.Visible
@@ -1152,7 +1165,7 @@ function Window:_closePopup()
 end
 
 function Window:IsVisible()
-    return self.Visible and not self.Closing and not self.Scope.closed
+    return self.Visible and not self.PortraitHidden and not self.Closing and not self.Scope.closed
 end
 
 function Window:SetVisible(visible)

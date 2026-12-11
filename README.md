@@ -418,9 +418,9 @@ Window:SetMaximized(false)
 Window:SetVisibilityKeybind("Ctrl+K")
 ```
 
-Windows support drag, resize, snapping, maximize, minimize, focus and geometry configuration. Automatic navigation keeps the left sidebar visible in landscape and uses a drawer in compact portrait. Set `Navigation.Mode = "Horizontal"` to opt into tabs across the top.
+Windows support drag, resize, snapping, maximize, minimize, focus and geometry configuration. Automatic navigation keeps the left sidebar visible in mobile landscape. Monolith hides its window and launcher in mobile portrait and resumes the previous open or minimized state in landscape. Set `Navigation.Mode = "Horizontal"` to opt into tabs across the top.
 
-On touch devices, drag the lower-right grip sideways to change the width or vertically to change the height. The window keeps separate sizes for portrait and landscape. If you supply `GeometryStorage`, those sizes are saved alongside desktop geometry. In short landscape windows, the sidebar reserves space for up to five tabs where the safe area permits. Swipe the sidebar to reach additional tabs.
+On touch devices, drag the lower-right grip sideways to change the width or vertically to change the height. The window remembers its landscape size across rotation. If you supply `GeometryStorage`, that size is saved alongside desktop geometry. In short landscape windows, the sidebar reserves space for up to five tabs where the safe area permits. Swipe the sidebar to reach additional tabs.
 
 Desktop windows toggle with `K` by default. Touch devices get a logo-only launcher in the Roblox topbar, with a floating restore button when the topbar is unavailable. Use `SetLauncher` to update launcher settings and `SetVisibilityKeybind` to change or disable the shortcut. Closing can hide or destroy a window, or delegate to a callback.
 

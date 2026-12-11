@@ -152,6 +152,7 @@ end
 
 function Launcher:_fallback(wanted, index)
     local window = self.Window
+    wanted = wanted and not window.PortraitHidden
     self.CanFloat = wanted
     if wanted and not self.Floating then
         local config = table.clone(self.Settings.Legacy or self.Settings.Floating)
@@ -248,7 +249,10 @@ function Launcher:Refresh()
         self:_fallback(enabled, 1)
         return
     end
-    local wantsTopbar = self.Enabled and inputMode.Enabled and inputMode.Style == "Topbar"
+    local wantsTopbar = self.Enabled
+        and not self.Window.PortraitHidden
+        and inputMode.Enabled
+        and inputMode.Style == "Topbar"
     if wantsTopbar and not self.Topbar then
         local parent = if self.Parent:IsA("PlayerGui")
             then self.Parent
