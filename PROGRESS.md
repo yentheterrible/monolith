@@ -113,3 +113,7 @@ The strict native suite passed with 85 captures. Additional input replays opened
 Refined the built-in sidebar glyphs with lighter strokes and round sun and gear centers while retaining their original tile treatment. Each glyph reuses precomputed segment geometry. The icons render from Roblox UI primitives without a texture download.
 
 Reviewed desktop Hub and Appearance, iPhone-sized landscape Hub and Appearance, and a 667 × 375 touch capture. The Hub sidebar went from 103 to 95 nodes in the renderer scene on desktop and mobile. Strict checks passed with 85 native captures. The existing emulator stress tests retained zero descendants after teardown. Frame time on low-end hardware remains unmeasured.
+
+### Sidebar pixel alignment
+
+The built-in tab glyphs now use a whole-pixel origin inside their original 25-pixel tiles. Vertical and horizontal segments use one-pixel edges at the default scale. Reviewed native captures at 1440 × 900, 956 × 440, and 667 × 375. The Hub retained 95 rendered icon nodes, with no texture downloads or per-frame alignment work. Strict checks passed with 85 captures. Frame time on physical low-end devices remains unmeasured.

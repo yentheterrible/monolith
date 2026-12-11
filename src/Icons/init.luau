@@ -278,7 +278,8 @@ function Registry.CreateInterface(
     parent: Instance,
     identifier: string | number,
     color: Color3,
-    size: number?
+    size: number?,
+    pixelAligned: boolean?
 ): GuiObject?
     if type(identifier) ~= "string" and type(identifier) ~= "number" then
         return nil
@@ -288,7 +289,7 @@ function Registry.CreateInterface(
         return nil
     end
     if catalogLoaders[descriptor.Pack] then
-        local native = drawSymbol(parent, descriptor.Id, color, size)
+        local native = drawSymbol(parent, descriptor.Id, color, size, pixelAligned)
         if native then
             return native
         end

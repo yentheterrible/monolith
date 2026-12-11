@@ -1461,7 +1461,7 @@ function Window:_createTab(options, parent)
         end
         local nextTile = UI.Frame(button, 10, 0, 25, 25, Color3.fromHex("313C4A"), 6)
         nextTile.Name = "NavigationIcon"
-        local nextIcon = self.Icons:CreateInterface(nextTile, identifier, C.Muted, 16)
+        local nextIcon = self.Icons:CreateInterface(nextTile, identifier, C.Muted, 16, true)
         if not nextIcon then
             nextTile:Destroy()
             return false, "Unknown navigation icon"

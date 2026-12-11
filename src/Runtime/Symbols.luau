@@ -186,12 +186,14 @@ for name, path in pairs(paths) do
             Y = (y1 + y2) / 2,
             Length = math.sqrt(dx * dx + dy * dy) + overlap,
             Rotation = math.deg(math.atan2(dy, dx)),
+            Horizontal = dy == 0,
+            Vertical = dx == 0,
         })
     end
     glyphs[name] = segments
 end
 
-return function(parent, name, color, size)
+return function(parent, name, color, size, pixelAligned)
     local path = glyphs[name]
     if not path then
         return nil
@@ -200,8 +202,10 @@ return function(parent, name, color, size)
     local factor = side / 16
     local symbol = UI.Frame(parent, 0, 0, side, side)
     symbol.Name = "Symbol"
-    symbol.AnchorPoint = Vector2.new(0.5, 0.5)
-    symbol.Position = UDim2.fromScale(0.5, 0.5)
+    local align = pixelAligned and side == 16 and refined[name]
+    -- Center the 16 px glyph within the 25 px tile using whole-pixel offsets.
+    symbol.AnchorPoint = if align then Vector2.zero else Vector2.new(0.5, 0.5)
+    symbol.Position = if align then UDim2.fromOffset(4, 4) else UDim2.fromScale(0.5, 0.5)
     local weight = math.max(1, factor * (if refined[name] then 1.3 else 1.7))
     local ring = rings[name]
     if ring then
@@ -215,9 +219,21 @@ return function(parent, name, color, size)
         })
     end
     for _, segment in ipairs(path) do
-        local stroke = UI.Frame(symbol, segment.X * factor, segment.Y * factor, segment.Length * factor, weight, color)
-        stroke.AnchorPoint = Vector2.new(0.5, 0.5)
-        stroke.Rotation = segment.Rotation
+        if align and (segment.Horizontal or segment.Vertical) then
+            local center = if segment.Horizontal then segment.X else segment.Y
+            local first = math.round(center - segment.Length / 2)
+            local length = math.max(1, math.round(center + segment.Length / 2) - first)
+            if segment.Horizontal then
+                UI.Frame(symbol, first, math.floor(segment.Y), length, 1, color)
+            else
+                UI.Frame(symbol, math.floor(segment.X), first, 1, length, color)
+            end
+        else
+            local stroke =
+                UI.Frame(symbol, segment.X * factor, segment.Y * factor, segment.Length * factor, weight, color)
+            stroke.AnchorPoint = Vector2.new(0.5, 0.5)
+            stroke.Rotation = segment.Rotation
+        end
     end
     return symbol
 end
