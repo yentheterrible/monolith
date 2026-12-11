@@ -72,9 +72,12 @@ function Dialog.Open(window, options)
             cover:Destroy()
         end)
         local body = options.Description or ""
+        local bodyWidth = 352
         local bodyHeight = if body == ""
             then 0
-            else math.ceil(TextService:GetTextSize(body, 15, Enum.Font.BuilderSans, Vector2.new(356, 10000)).Y) + 2
+            else math.ceil(
+                TextService:GetTextSize(body, 15, Enum.Font.BuilderSans, Vector2.new(bodyWidth, 10000)).Y
+            ) + 2
         local bodyVisible = math.min(128, bodyHeight)
         local footerY = 54 + bodyVisible + (if bodyHeight > 0 then 12 else 0)
         local panelHeight = footerY + 48
@@ -104,11 +107,12 @@ function Dialog.Open(window, options)
         local title = UI.Label(panel, options.Title, if icon then 46 else 18, 10, if icon then 328 else 356, 36, 21)
         title.FontFace = UI.Medium
         title.TextTruncate = Enum.TextTruncate.AtEnd
-        local description
+        local description, scrollBody
         if bodyHeight > 0 then
             local host = panel
             if bodyHeight > bodyVisible then
                 host = UI.New("ScrollingFrame", panel, {
+                    Name = "DialogDescriptionScroll",
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     Position = UDim2.fromOffset(18, 49),
@@ -117,13 +121,14 @@ function Dialog.Open(window, options)
                     ScrollingDirection = Enum.ScrollingDirection.Y,
                     ScrollBarThickness = 3,
                 })
+                scrollBody = host
             end
             description = UI.Label(
                 host,
                 body,
                 if host == panel then 18 else 0,
                 if host == panel then 49 else 0,
-                352,
+                bodyWidth,
                 bodyHeight,
                 15,
                 UI.Color.Muted
@@ -135,6 +140,9 @@ function Dialog.Open(window, options)
             title.TextColor3 = window.Theme:Color("Text", UI.Color.Text)
             if description then
                 description.TextColor3 = window.Theme:Color("Muted", UI.Color.Muted)
+            end
+            if scrollBody then
+                scrollBody.ScrollBarImageColor3 = description.TextColor3
             end
             UI.TintIcon(icon, window.Theme:Color("Icon", title.TextColor3))
         end
@@ -149,18 +157,48 @@ function Dialog.Open(window, options)
                     end
                 end
             end, 112, 34)
-            if #actions == 1 or action.Id == "ok" then
-                local theme = window.Theme
-                local accent = theme.Colors.Accent
-                button.TextColor3 = theme:Color("AccentForeground", UI.Color.Window)
-                UI.StyleButton(
-                    button,
-                    accent,
-                    theme:Color("AccentHover", accent),
-                    theme:Color("AccentPressed", accent),
-                    window.Motion
-                )
+            local theme = window.Theme
+            local primary = #actions == 1 or action.Id == "ok"
+            local function paintAction()
+                if primary then
+                    local accent = theme.Colors.Accent
+                    button.TextColor3 = theme:Color("AccentForeground", UI.Color.Window)
+                    UI.StyleButton(
+                        button,
+                        accent,
+                        theme:Color("AccentHover", accent),
+                        theme:Color("AccentPressed", accent),
+                        window.Motion
+                    )
+                else
+                    button.TextColor3 = theme:Color("Text", UI.Color.Text)
+                    UI.StyleButton(
+                        button,
+                        theme:Color("Control", UI.Color.Control),
+                        theme:Color("Hover", UI.Color.Hover),
+                        theme:Color("Pressed", UI.Color.Edge),
+                        window.Motion
+                    )
+                end
             end
+            theme:BindColors(
+                scope,
+                if primary
+                    then {
+                        Accent = true,
+                        AccentForeground = true,
+                        AccentHover = true,
+                        AccentPressed = true,
+                    }
+                    else {
+                        Text = true,
+                        Control = true,
+                        Hover = true,
+                        Pressed = true,
+                    },
+                paintAction
+            )
+            paintAction()
             button.TextTruncate = Enum.TextTruncate.AtEnd
             UI.ButtonIcon(window.Icons, button, action.Icon, button.TextColor3)
             button.Position = UDim2.fromOffset(374 - (#actions - i + 1) * 112 - (#actions - i) * 8, footerY)

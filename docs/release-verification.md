@@ -37,4 +37,4 @@ Version 0.1.0-dev is a development identifier, not a published release or a clai
 
 ## Visual refinement
 
-Responsive rows stack when the label and controls cannot fit. Collection widgets and charts use full-width rows. Searchable dropdowns share the standard dropdown visual treatment. Built-in navigation glyphs have native paths where available. Other interface image icons show a neutral placeholder until assets load. Notifications limit compact stacks and resize when progress is added or cleared.
+Responsive rows stack when the label and controls cannot fit. Collection widgets and charts use full-width rows. Searchable dropdowns share the standard dropdown visual treatment. Built-in navigation glyphs have native paths where available. Other interface image icons show a neutral placeholder until assets load. Notifications limit compact stacks, resize when progress is added or cleared, and pause their timers while hidden by the stack limit or touch portrait. Open dialogs follow theme changes. Long dialog descriptions scroll independently of the action buttons.

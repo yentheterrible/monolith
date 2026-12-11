@@ -54,6 +54,8 @@ try {
         @{ Story = 'NativeFoundation'; Size = '1920x1080' },
         @{ Story = 'NativeFoundation'; Size = '2560x1440' },
         @{ Story = 'NotificationResize'; Size = '1280x720'; Selected = 'Profile ready'; Time = '1.05' },
+        @{ Story = 'LongDialog'; Size = '1280x720'; Contained = 'Dialog'; Time = '0.5' },
+        @{ Story = 'LongDialog'; Size = '844x390'; Name = 'Landscape-Long-Dialog'; Contained = 'Dialog'; DialogScrolled = $true; Time = '1.6'; Play = $true; Device = 'touch'; Actions = 'tests/long-dialog-scroll.actions.json' },
         @{ Story = 'NativeFoundation'; Size = '956x440'; Name = 'iPhone-18-Pro-Max-Appearance'; Device = 'touch'; Play = $true; LandscapeFit = $true },
         @{ Story = 'Applications'; Size = '956x440'; Name = 'iPhone-18-Pro-Max-Hub'; Controls = @{ Application = 'Hub'; NativeClient = $true }; Device = 'touch'; Play = $true; LandscapeFit = $true },
         @{ Story = 'NativeShowcase'; Size = '1440x900' },
@@ -199,6 +201,15 @@ try {
         if ($capture.PortraitHidden) {
             $shown = $scene.nodes | Where-Object { $_.visible -and $_.name -in @('MonolithWindow', 'MonolithLauncher') }
             if ($shown) { throw "Expected portrait to hide Monolith in $destination" }
+        }
+        if ($capture.DialogScrolled) {
+            $body = $scene.nodes | Where-Object { $_.name -eq 'DialogDescriptionScroll' -and $_.visible }
+            $offset = $body.scroll.canvasPosition[1]
+            $apply = $scene.nodes | Where-Object { $_.path -like '*.Dialog.Apply' -and $_.visible }
+            if (!$body -or $offset -le 0 -or ($body.scroll.canvas[3] - $offset) -gt ($body.scroll.window[3] + 1) -or
+                !$apply -or $apply.rect[1] -lt ($body.rect[1] + $body.rect[3])) {
+                throw "Expected touch scrolling to reveal the full dialog body while keeping the footer accessible in $destination"
+            }
         }
         if ($capture.Launcher) {
             $sidebar = $scene.nodes | Where-Object { $_.name -eq 'WindowSidebar' -and $_.visible }

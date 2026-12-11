@@ -390,11 +390,19 @@ local function checkAdvanced(Monolith, target)
     local closed = 0
     local dialog = assert(window:Dialog({
         Title = "Confirm",
+        Actions = { { Id = "cancel", Title = "Cancel" }, { Id = "ok", Title = "Apply" } },
         OnClose = function()
             closed += 1
         end,
     }))
     assert(window.Modal and dialog.Root)
+    assert(window:SetReducedMotion(true))
+    local accent, control = Color3.fromHex("8CEFD0"), Color3.fromHex("D9E3EE")
+    local foreground, text = Color3.fromHex("15271F"), Color3.fromHex("182531")
+    assert(window:SetTheme({ Accent = accent, AccentForeground = foreground, Control = control, Text = text }))
+    local primary, secondary = dialog.Root:FindFirstChild("Apply"), dialog.Root:FindFirstChild("Cancel")
+    assert(primary.BackgroundColor3 == accent and primary.TextColor3 == foreground, "Open dialog lost its accent")
+    assert(secondary.BackgroundColor3 == control and secondary.TextColor3 == text, "Open dialog lost its theme")
     assert(dialog:Close() and not dialog:Close() and closed == 1 and not window.Modal)
     window:Destroy()
     assert(not progress:SetValue(0.2) and not multi:SetValue({}))
