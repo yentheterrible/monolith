@@ -11,12 +11,12 @@ return function(target)
         Kind = "Success",
         Duration = 0,
     }))
-    assert(window:Notify({
+    local loading = assert(window:Notify({
         Title = "Loading",
         Description = "Preparing the component catalog.",
-        Progress = 0.65,
         Duration = 0,
     }))
+    assert(loading:SetProgress(0.65))
     assert(window:Notify({
         Title = "Connection unavailable",
         Description = "Some assets could not be loaded.",

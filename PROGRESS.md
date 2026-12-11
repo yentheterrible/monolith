@@ -79,3 +79,9 @@ The ZIP at `.dev-tools/Monolith-Visual-Recovery-Previews.zip` contains 42 refres
 ## Original visual identity restoration
 
 The supplied Appearance reference matches the Native Foundation story introduced in `56654ee`. Restored the historical visual defaults and inset navigation while retaining grouped navigation, responsive resizing, the narrow portrait title row, and the landscape editor. Regenerated the 1120×760 appearance capture from Luau.
+
+## Release checkpoint 1
+
+The branch recovered at dc38589. Restored readable recovery instructions and fixed notification reflow when progress is added or cleared. The source/bundle assertion suite now exercises all 40 registered component constructors, including the TextInput alias. This establishes constructor and behavior coverage, with individual input-device and asset restrictions recorded in the release guide.
+
+Strict validation passed with 94 native renders. Inspected the original Appearance scene, desktop and compact notification stacks, mobile topbars, and the dense portrait settings page. The creation/destruction fixture peaked at 445, 5,205 and 5,520 descendants, with zero retained, matching the starting tip. The compact dropdown can overlap its own trigger at 320 pixels when all six rows are requested. The next cycle targets that placement.

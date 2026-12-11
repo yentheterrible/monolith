@@ -207,6 +207,16 @@ local function checkManagers(Monolith, target)
     window.Notifications:Clear()
     assert(#window.Notifications.Active == 0 and #window.Notifications.Queue == 0)
     assert(notices[4].Scope.closed)
+    local dynamic = assert(window:Notify({
+        Title = "Download",
+        Description = "A notice with a description and an optional progress bar.",
+        Duration = 0,
+    }))
+    local initialHeight = dynamic.Panel.Size.Y.Offset
+    assert(dynamic:SetProgress(0) and dynamic.Panel.Size.Y.Offset == initialHeight + 8)
+    assert(dynamic:SetProgress(0.5) and dynamic.Panel.Size.Y.Offset == initialHeight + 8)
+    assert(dynamic:SetProgress(nil) and dynamic.Panel.Size.Y.Offset == initialHeight)
+    dynamic:Dismiss()
     assert(not window:Notify({ Title = "Invalid", Duration = -1 }))
     assert(not window:Notify({ Title = "Invalid", Progress = 2 }))
     local temporary = assert(window:Notify({ Title = "Expires", Duration = 0.02 }))
@@ -218,6 +228,38 @@ local function checkManagers(Monolith, target)
     window:Destroy()
     assert(active.Scope.closed and not active.Panel and not palette.OpenScope)
     assert(not window:Notify({ Title = "Destroyed" }))
+end
+
+local function checkBasicControls(Monolith, target)
+    local window = Monolith.CreateWindow(target)
+    local section = window:CreateTab({ Title = "Controls" }):Section({ Title = "Inputs and text" })
+    local checkbox = section:Checkbox({ Title = "Hints" })
+    assert(checkbox:SetValue(true) and checkbox:GetValue() == true)
+    assert(not checkbox:SetValue("mixed") and checkbox:GetValue() == true)
+    local radio = section:RadioGroup({
+        Title = "Mode",
+        Options = { "Solo", "Duo", { Id = "locked", Title = "Locked", Disabled = true } },
+    })
+    assert(radio:SetValue("Duo") and radio:GetValue() == "Duo")
+    assert(not radio:SetValue("locked") and radio:GetValue() == "Duo")
+    local numeric = section:NumberInput({ Title = "Rounds", Min = 1, Max = 10 })
+    assert(numeric:SetValue(4) and numeric:GetValue() == 4)
+    assert(not numeric:SetValue(0) and numeric:GetValue() == 4)
+    local input = section:Input({ Title = "Name", MaxLength = 8 })
+    local alias = section:TextInput({ Title = "Alias", MaxLength = 8 })
+    for _, control in ipairs({ input, alias }) do
+        assert(control:SetValue("Scout") and control:GetValue() == "Scout")
+        assert(not control:SetValue("Longer than eight"))
+        assert(control.Root:FindFirstChildWhichIsA("TextBox", true).Text == "Scout")
+    end
+    local label = section:Label({ Title = "Game mode" })
+    local paragraph = section:Paragraph({ Title = "Settings apply to this window." })
+    local rich = section:RichText({ Title = "<b>Tip</b>" })
+    assert(label.Root:FindFirstChild("Title", true).Text == "Game mode")
+    assert(paragraph.Root:FindFirstChild("Title", true).Text == "Settings apply to this window.")
+    assert(rich.Root:FindFirstChild("Title", true).RichText)
+    window:Destroy()
+    assert(not input.Root.Parent and not rich.Root.Parent)
 end
 
 local function checkWindowOptions(Monolith, target)
@@ -407,6 +449,8 @@ return function(target)
     checkAdditionalManagers(require(storage.MonolithBundle), target)
     checkWindowOptions(require(storage.Monolith), target)
     checkWindowOptions(require(storage.MonolithBundle), target)
+    checkBasicControls(require(storage.Monolith), target)
+    checkBasicControls(require(storage.MonolithBundle), target)
     checkManagers(require(storage.Monolith), target)
     checkManagers(require(storage.MonolithBundle), target)
     checkProfileAutomation(require(storage.Monolith), target)

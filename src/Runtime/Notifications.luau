@@ -90,7 +90,8 @@ function Notifications:_mount(item)
             math.ceil(TextService:GetTextSize(item.Description, 14, Enum.Font.BuilderSans, Vector2.new(240, 1000)).Y)
                 + 3
         )
-    item.Height = math.max(52, 42 + body + (if item.Action then 38 else 0) + (if item.Progress then 8 else 0))
+    local contentHeight = 42 + body + (if item.Action then 38 else 0)
+    item.Height = math.max(52, contentHeight + (if item.Progress ~= nil then 8 else 0))
     local panel = UI.Frame(window.Overlay, 0, 0, 320, item.Height, C.Surface, 13)
     item.Panel = panel
     panel.Name = "MonolithNotification"
@@ -126,6 +127,7 @@ function Notifications:_mount(item)
     close.Position = UDim2.fromOffset(270, 0)
     close.BackgroundTransparency = 1
     local track = UI.Frame(panel, 26, item.Height - 13, 272, 4, C.Control, 2)
+    track.Position = UDim2.new(0, 26, 1, -13)
     local progress = UI.Frame(track, 0, 0, 0, 4, color, 2)
     local function paint()
         local tint =
@@ -152,6 +154,12 @@ function Notifications:_mount(item)
     paint()
     item.PaintProgress = function()
         track.Visible = item.Progress ~= nil
+        local height = math.max(52, contentHeight + (if track.Visible then 8 else 0))
+        if item.Height ~= height then
+            item.Height = height
+            panel.Size = UDim2.fromOffset(320, height)
+            self:_layout()
+        end
         window.Motion:Play(scope, "Controls", progress, { Size = UDim2.fromScale(item.Progress or 0, 1) })
     end
     item.PaintProgress()
