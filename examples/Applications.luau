@@ -139,7 +139,7 @@ local function sessionHeading(tab, window, player)
     tab:Content(function(host, scope)
         host.Name = "SessionHeading"
         host.AutomaticSize = Enum.AutomaticSize.None
-        host.Size = UDim2.new(1, 0, 0, 71)
+        host.Size = UDim2.new(1, 0, 0, 59)
         local title = Instance.new("TextLabel")
         title.Name = "SessionTitle"
         title.Text = "Game settings"
@@ -156,7 +156,7 @@ local function sessionHeading(tab, window, player)
         summary.Text = if player then string.format("%s  ·  @%s", player.DisplayName, player.Name) else "Local preview"
         summary.Font = Enum.Font.BuilderSans
         summary.TextSize = 15
-        summary.Position = UDim2.fromOffset(13, 41)
+        summary.Position = UDim2.fromOffset(13, 37)
         summary.Size = UDim2.new(1, -26, 0, 22)
         summary.BackgroundTransparency = 1
         summary.TextXAlignment = Enum.TextXAlignment.Left
@@ -186,7 +186,7 @@ function Applications.Hub(Monolith, parent, options)
     local utilities = gameGroup:CreateTab({ Title = "Utilities", Icon = "lucide:sliders-horizontal" })
     local settingsGroup = window:CreateGroup({ Title = "Preferences", Divider = true })
     local themes = settingsGroup:CreateTab({ Title = "Themes", Icon = "lucide:palette" })
-    local accessibility = settingsGroup:CreateTab({ Title = "Interface accessibility", Icon = "lucide:activity" })
+    local accessibility = settingsGroup:CreateTab({ Title = "Accessibility", Icon = "lucide:activity" })
     local presets = settingsGroup:CreateTab({ Title = "Configurations", Icon = "lucide:folder-open" })
     local settings = settingsGroup:CreateTab({ Title = "Settings", Icon = "lucide:settings" })
 

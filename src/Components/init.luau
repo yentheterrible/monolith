@@ -3,16 +3,17 @@
 local Icons = require(script.Parent.Icons)
 local Material = require(script.Parent.Runtime.Material)
 local UI = require(script.Parent.Runtime.UI)
+local drawSymbol = require(script.Parent.Runtime.Symbols)
 local Appearance = require(script.Parent.Runtime.Appearance)
 local Default = require(script.Tokens)
 local defaultIcons: Icons.Handle = Icons.new()
 local builder = "rbxasset://fonts/families/BuilderSans.json"
 local regular = Font.new(builder, Enum.FontWeight.Regular)
 local medium = Font.new(builder, Enum.FontWeight.Medium)
-local separators: { [Instance]: (Frame, Frame) -> () } = {}
+local separators: { [Instance]: (GuiObject, Frame) -> () } = {}
 
 local function groupSeparators(parent: Frame)
-    local byRow: { [Frame]: Frame } = {}
+    local byRow: { [GuiObject]: Frame } = {}
     local watchers: { [Instance]: { RBXScriptConnection } } = {}
     local scheduled: thread? = nil
     local function schedule()
@@ -50,7 +51,7 @@ local function groupSeparators(parent: Frame)
             connection:Disconnect()
         end
         watchers[child] = nil
-        if child:IsA("Frame") then
+        if child:IsA("GuiObject") then
             byRow[child] = nil
         end
     end
@@ -407,8 +408,31 @@ function Components.NavigationRow(parent: Instance, options: Options)
     button.BorderSizePixel = 0
     button.LayoutOrder = options.LayoutOrder or 0
     button.Activated:Connect(onActivated)
-    local item = Components.Row(button, options)
+    if parent:GetAttribute("MonolithGroupedRows") then
+        button.BackgroundTransparency = 1
+        button.MouseEnter:Connect(function()
+            button.BackgroundTransparency = 0.7
+        end)
+        button.MouseLeave:Connect(function()
+            button.BackgroundTransparency = 1
+        end)
+    end
+    local props = table.clone(options)
+    if props.Controls == nil then
+        local chevron = UI.Frame(nil, 0, 0, 20, 23)
+        drawSymbol(chevron, "Forward", theme.Muted, 14)
+        props.Controls = { chevron }
+        props.LabelFraction = props.LabelFraction or 1
+    end
+    local item = Components.Row(button, props)
     button.Parent = parent
+    local attachDivider = separators[parent]
+    if attachDivider then
+        local divider = UI.Frame(button, theme.Padding, 0, 0, 1, theme.Border)
+        divider.Size = UDim2.new(1, -2 * theme.Padding, 0, 1)
+        divider.BackgroundTransparency = 0.72
+        attachDivider(button, divider)
+    end
     return { Root = button, Controls = item.Controls }
 end
 

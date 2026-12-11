@@ -1,6 +1,7 @@
 local Scope = require(script.Parent.Scope)
 local UI = require(script.Parent.UI)
 local Material = require(script.Parent.Material)
+local Mobile = require(script.Parent.Mobile)
 local C = UI.Color
 local drawSymbol = require(script.Parent.Symbols)
 local TextService = game:GetService("TextService")
@@ -33,8 +34,11 @@ function Notifications.new(window)
 end
 
 function Notifications:_limit()
-    local width = self.Window.Overlay.AbsoluteSize.X
-    return if width > 0 and width < 640 then 2 else 3
+    local bounds = self.Window.Overlay.AbsoluteSize
+    if bounds.Y > 0 and bounds.Y < 560 and bounds.X > bounds.Y and Mobile.IsTouch() then
+        return 1
+    end
+    return if bounds.X > 0 and bounds.X < 640 then 2 else 3
 end
 
 function Notifications:_layout()
