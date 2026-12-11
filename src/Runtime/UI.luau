@@ -152,6 +152,8 @@ function UI.TintIcon(icon, color, transparency)
     for _, item in ipairs(icon:GetDescendants()) do
         if item:IsA("ImageLabel") then
             item.ImageColor3, item.ImageTransparency = color, alpha
+        elseif item:IsA("UIStroke") and item.Name == "SymbolOutline" then
+            item.Color, item.Transparency = color, alpha
         elseif item:IsA("Frame") and item.BackgroundTransparency < 1 then
             item.BackgroundColor3, item.BackgroundTransparency = color, alpha
         end

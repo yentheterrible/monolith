@@ -19402,10 +19402,6 @@ local paths = {
         { 2, 11, 1, 7 },
         { 1, 7, 4, 5 },
         { 4, 5, 6, 1 },
-        { 6, 6, 10, 6 },
-        { 10, 6, 10, 10 },
-        { 10, 10, 6, 10 },
-        { 6, 10, 6, 6 },
     },
     ["lucide:palette"] = {
         { 8, 1, 12, 2 },
@@ -19443,20 +19439,14 @@ local paths = {
     Back = { { 10, 3, 5, 8 }, { 5, 8, 10, 13 } },
     Forward = { { 6, 3, 11, 8 }, { 11, 8, 6, 13 } },
     ["lucide:sun"] = {
-        { 6, 5, 10, 5 },
-        { 10, 5, 12, 8 },
-        { 12, 8, 10, 11 },
-        { 10, 11, 6, 11 },
-        { 6, 11, 4, 8 },
-        { 4, 8, 6, 5 },
-        { 8, 0, 8, 2 },
-        { 8, 14, 8, 16 },
-        { 0, 8, 2, 8 },
-        { 14, 8, 16, 8 },
-        { 2, 2, 3, 3 },
-        { 13, 13, 14, 14 },
-        { 2, 14, 3, 13 },
-        { 13, 3, 14, 2 },
+        { 8, 1, 8, 2.5 },
+        { 8, 13.5, 8, 15 },
+        { 1, 8, 2.5, 8 },
+        { 13.5, 8, 15, 8 },
+        { 3, 3, 4, 4 },
+        { 12, 12, 13, 13 },
+        { 3, 13, 4, 12 },
+        { 12, 4, 13, 3 },
     },
     ["lucide:keyboard"] = {
         { 1, 4, 15, 4 },
@@ -19497,6 +19487,19 @@ local paths = {
     },
 }
 
+local refined = {
+    ["lucide:activity"] = true,
+    ["lucide:folder-open"] = true,
+    ["lucide:house"] = true,
+    ["lucide:keyboard"] = true,
+    ["lucide:list"] = true,
+    ["lucide:palette"] = true,
+    ["lucide:settings"] = true,
+    ["lucide:sliders-horizontal"] = true,
+    ["lucide:sun"] = true,
+}
+local rings = { ["lucide:settings"] = 4.5, ["lucide:sun"] = 6 }
+
 for name, outlines in pairs(lucide) do
     local segments = {}
     for _, outline in ipairs(outlines) do
@@ -19512,8 +19515,26 @@ for name, outlines in pairs(lucide) do
     paths["lucide:" .. name] = segments
 end
 
+-- Cache each glyph's segment geometry. Tabs reuse it when they create their own instances.
+local glyphs = {}
+for name, path in pairs(paths) do
+    local segments = {}
+    local overlap = if refined[name] then 0.7 else 1
+    for _, line in ipairs(path) do
+        local x1, y1, x2, y2 = table.unpack(line)
+        local dx, dy = x2 - x1, y2 - y1
+        table.insert(segments, {
+            X = (x1 + x2) / 2,
+            Y = (y1 + y2) / 2,
+            Length = math.sqrt(dx * dx + dy * dy) + overlap,
+            Rotation = math.deg(math.atan2(dy, dx)),
+        })
+    end
+    glyphs[name] = segments
+end
+
 return function(parent, name, color, size)
-    local path = paths[name]
+    local path = glyphs[name]
     if not path then
         return nil
     end
@@ -19523,19 +19544,22 @@ return function(parent, name, color, size)
     symbol.Name = "Symbol"
     symbol.AnchorPoint = Vector2.new(0.5, 0.5)
     symbol.Position = UDim2.fromScale(0.5, 0.5)
-    for _, line in ipairs(path) do
-        local x1, y1, x2, y2 = table.unpack(line)
-        local dx, dy = x2 - x1, y2 - y1
-        local stroke = UI.Frame(
-            symbol,
-            (x1 + x2) * factor / 2,
-            (y1 + y2) * factor / 2,
-            (math.sqrt(dx * dx + dy * dy) + 1) * factor,
-            math.max(1, factor * 1.7),
-            color
-        )
+    local weight = math.max(1, factor * (if refined[name] then 1.3 else 1.7))
+    local ring = rings[name]
+    if ring then
+        local diameter = ring * factor
+        local center = (side - diameter) / 2
+        local outline = UI.Frame(symbol, center, center, diameter, diameter, nil, diameter / 2)
+        UI.New("UIStroke", outline, {
+            Name = "SymbolOutline",
+            Color = color,
+            Thickness = weight,
+        })
+    end
+    for _, segment in ipairs(path) do
+        local stroke = UI.Frame(symbol, segment.X * factor, segment.Y * factor, segment.Length * factor, weight, color)
         stroke.AnchorPoint = Vector2.new(0.5, 0.5)
-        stroke.Rotation = math.deg(math.atan2(dy, dx))
+        stroke.Rotation = segment.Rotation
     end
     return symbol
 end
@@ -20473,6 +20497,8 @@ function UI.TintIcon(icon, color, transparency)
     for _, item in ipairs(icon:GetDescendants()) do
         if item:IsA("ImageLabel") then
             item.ImageColor3, item.ImageTransparency = color, alpha
+        elseif item:IsA("UIStroke") and item.Name == "SymbolOutline" then
+            item.Color, item.Transparency = color, alpha
         elseif item:IsA("Frame") and item.BackgroundTransparency < 1 then
             item.BackgroundColor3, item.BackgroundTransparency = color, alpha
         end

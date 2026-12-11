@@ -107,3 +107,9 @@ At 956 × 440, the Hub and Appearance windows start at y=82.5 with a simulated 5
 Reviewed the eleven desktop and mobile gallery states. The Hub uses a shorter accessibility label and a tighter session heading. Grouped navigation rows expose the section material and dividers, with the historical disclosure arrow by default. A supplied Controls list overrides the arrow. Short touch landscape viewports show one notification at a time through the existing queue.
 
 The strict native suite passed with 85 captures. Additional input replays opened Visuals from the setup row and dismissed two successive notifications to reveal the queued progress and warning states. The local ZIP contains fourteen reviewed PNGs. Physical device behavior remains unverified.
+
+## Sidebar icon refinement
+
+Refined the built-in sidebar glyphs with lighter strokes and round sun and gear centers while retaining their original tile treatment. Each glyph reuses precomputed segment geometry. The icons render from Roblox UI primitives without a texture download.
+
+Reviewed desktop Hub and Appearance, iPhone-sized landscape Hub and Appearance, and a 667 × 375 touch capture. The Hub sidebar went from 103 to 95 nodes in the renderer scene on desktop and mobile. Strict checks passed with 85 native captures. The existing emulator stress tests retained zero descendants after teardown. Frame time on low-end hardware remains unmeasured.
