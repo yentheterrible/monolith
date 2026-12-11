@@ -2,15 +2,18 @@
 
 local Icons = require(script.Parent.Icons)
 local Material = require(script.Parent.Runtime.Material)
+local UI = require(script.Parent.Runtime.UI)
+local drawSymbol = require(script.Parent.Runtime.Symbols)
+local Appearance = require(script.Parent.Runtime.Appearance)
 local Default = require(script.Tokens)
 local defaultIcons: Icons.Handle = Icons.new()
 local builder = "rbxasset://fonts/families/BuilderSans.json"
 local regular = Font.new(builder, Enum.FontWeight.Regular)
 local medium = Font.new(builder, Enum.FontWeight.Medium)
-local separators: { [Instance]: (Frame, Frame) -> () } = {}
+local separators: { [Instance]: (GuiObject, Frame) -> () } = {}
 
 local function groupSeparators(parent: Frame)
-    local byRow: { [Frame]: Frame } = {}
+    local byRow: { [GuiObject]: Frame } = {}
     local watchers: { [Instance]: { RBXScriptConnection } } = {}
     local scheduled: thread? = nil
     local function schedule()
@@ -48,7 +51,7 @@ local function groupSeparators(parent: Frame)
             connection:Disconnect()
         end
         watchers[child] = nil
-        if child:IsA("Frame") then
+        if child:IsA("GuiObject") then
             byRow[child] = nil
         end
     end
@@ -92,6 +95,8 @@ export type Options = {
     Actions: { GuiObject }?,
     LabelFraction: number?,
     FullWidth: boolean?,
+    Header: boolean?,
+    Dividers: boolean?,
     LayoutOrder: number?,
     OnActivated: (() -> ())?,
     Value: (string | number)?,
@@ -123,6 +128,7 @@ local function padding(parent: Instance, horizontal: number, vertical: number)
     inset.PaddingTop = UDim.new(0, vertical)
     inset.PaddingBottom = UDim.new(0, vertical)
     inset.Parent = parent
+    return inset
 end
 
 local function stack(parent: Instance, vertical: boolean, spacing: number, alignRight: boolean?)
@@ -161,12 +167,15 @@ local function copy(parent: Instance, options: Options, titleSize: number, width
     stack(slot, false, theme.Gap)
     local icon: GuiObject? = nil
     local iconSize = 0
+    local implicitTint = false
+    local currentIconColor = theme.Icon
     local words = frame(slot, "Copy", nil)
     words.LayoutOrder = 1
     stack(words, true, 3)
     local title = text(words, "Title", options.Title, titleSize, theme.Text, face or regular)
     local detail: TextLabel? = nil
     local detailColor = theme.Muted
+    local detailFont, detailSize = regular, theme.Detail
     local function setTextColors(primary: Color3?, secondary: Color3?)
         title.TextColor3 = primary or theme.Text
         detailColor = secondary or theme.Muted
@@ -174,12 +183,21 @@ local function copy(parent: Instance, options: Options, titleSize: number, width
             detail.TextColor3 = detailColor
         end
     end
+    local function setTypography(style)
+        title.FontFace = Appearance.Font(style, face or regular)
+        title.TextSize = (if titleSize == theme.Heading then style.HeadingSize else style.Size) or titleSize
+        detailFont = Appearance.Font(style, regular)
+        detailSize = style.DetailSize or theme.Detail
+        if detail then
+            detail.FontFace, detail.TextSize = detailFont, detailSize
+        end
+    end
     local function setDescription(description: string?)
         if description ~= nil then
             if detail then
                 detail.Text = description
             else
-                local created = text(words, "Description", description, theme.Detail, detailColor, regular)
+                local created = text(words, "Description", description, detailSize, detailColor, detailFont)
                 created.LayoutOrder = 1
                 detail = created
             end
@@ -213,12 +231,14 @@ local function copy(parent: Instance, options: Options, titleSize: number, width
         if icon then
             icon:Destroy()
         end
-        icon = nextIcon
+        icon, implicitTint = nextIcon, style == nil
+        if implicitTint then
+            UI.TintIcon(icon, currentIconColor)
+        end
         words.Size = UDim2.new(1, if icon then -iconSize - theme.Gap else 0, 0, 0)
         return true
     end
-    local accepted, reason = setIcon(options.Icon, options.IconStyle)
-    assert(accepted, reason)
+    setIcon(options.Icon, options.IconStyle)
     setDescription(options.Description)
     return {
         Root = slot,
@@ -226,6 +246,13 @@ local function copy(parent: Instance, options: Options, titleSize: number, width
         SetDescription = setDescription,
         SetIcon = setIcon,
         SetTextColors = setTextColors,
+        SetIconColor = function(color: Color3?)
+            currentIconColor = color or theme.Icon
+            if implicitTint then
+                UI.TintIcon(icon, currentIconColor)
+            end
+        end,
+        SetTypography = setTypography,
     }
 end
 
@@ -259,16 +286,21 @@ function Components.Section(parent: Instance, options: Options, material: Materi
     local section = frame(parent, options.Title, nil)
     section.LayoutOrder = options.LayoutOrder or 0
     stack(section, true, theme.Gap)
-    local header = frame(section, "Header", nil)
-    padding(header, theme.Padding, 0)
-    stack(header, false, theme.Gap)
-    local labelWidth = if options.Actions and #options.Actions > 0 then 0.62 else 1
-    local label = copy(header, options, theme.Heading, labelWidth, medium)
-    local actions = controls(header, options.Actions, 1 - labelWidth, theme.Gap)
+    local label, actions
+    if options.Header ~= false then
+        local header = frame(section, "Header", nil)
+        padding(header, theme.Padding, 0)
+        stack(header, false, theme.Gap)
+        local labelWidth = if options.Actions and #options.Actions > 0 then 0.62 else 1
+        label = copy(header, options, theme.Heading, labelWidth, medium)
+        actions = controls(header, options.Actions, 1 - labelWidth, theme.Gap)
+    end
     local body = frame(section, "Body", theme.Surface, theme.Radius)
     Material.apply(body, "Group", material or Material.Default, if options.Theme then theme.Surface else nil)
     body:SetAttribute("MonolithGroupedRows", true)
-    groupSeparators(body)
+    if options.Dividers ~= false then
+        groupSeparators(body)
+    end
     body.LayoutOrder = 1
     stack(body, true, 0)
     return { Root = section, Body = body, Actions = actions, Label = label }
@@ -297,7 +329,7 @@ function Components.Row(parent: Instance, options: Options)
         content = frame(root, "Content", nil)
         content.LayoutOrder = 1
     end
-    padding(content, theme.Padding, theme.Gap + 2)
+    local inset = padding(content, theme.Padding, theme.Gap + 2)
     local layout = stack(content, false, theme.Gap)
     local ok, label = pcall(copy, content, options, theme.Body, width)
     if not ok then
@@ -307,15 +339,16 @@ function Components.Row(parent: Instance, options: Options)
     local inline = controls(content, options.Controls, 1 - width, theme.Gap)
     local inlineLayout = assert(inline:FindFirstChildOfClass("UIListLayout"))
     local widgets = options.Controls or {}
-    local preferred = 0
-    for index, widget in ipairs(widgets) do
-        preferred += math.max(0, widget.Size.X.Offset) + (if index > 1 then theme.Gap else 0)
-    end
+    local rowPadding, gap = theme.Padding, theme.Gap
     local function fit()
-        local available = math.max(0, content.AbsoluteSize.X - 2 * theme.Padding)
+        local preferred = 0
+        for index, widget in ipairs(widgets) do
+            preferred += math.max(0, widget.Size.X.Offset) + (if index > 1 then gap else 0)
+        end
+        local available = math.max(0, content.AbsoluteSize.X - 2 * rowPadding)
         local hasControls = #widgets > 0
         local vertical = hasControls
-            and (options.FullWidth == true or (available > 0 and available < preferred + 120 + theme.Gap))
+            and (options.FullWidth == true or (available > 0 and available < preferred + 120 + gap))
         layout.FillDirection = if vertical then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
         layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
         inline.Visible = hasControls
@@ -331,9 +364,9 @@ function Components.Row(parent: Instance, options: Options)
         else
             local reserved = math.max(preferred, available * (1 - width))
             if available > 0 then
-                reserved = math.min(reserved, math.max(0, available - 120 - theme.Gap))
+                reserved = math.min(reserved, math.max(0, available - 120 - gap))
             end
-            label.Root.Size = UDim2.new(1, -reserved - theme.Gap, 0, 0)
+            label.Root.Size = UDim2.new(1, -reserved - gap, 0, 0)
             inline.Size = UDim2.fromOffset(reserved, 0)
             inlineLayout.FillDirection = Enum.FillDirection.Horizontal
             inlineLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
@@ -349,7 +382,18 @@ function Components.Row(parent: Instance, options: Options)
     if attachDivider and divider then
         attachDivider(root, divider)
     end
-    return { Root = root, Controls = inline, Label = label }
+    local function setMetrics(settings)
+        rowPadding = settings.Padding or theme.Padding
+        gap = settings.Gap or theme.Gap
+        inset.PaddingLeft, inset.PaddingRight = UDim.new(0, rowPadding), UDim.new(0, rowPadding)
+        inset.PaddingTop, inset.PaddingBottom = UDim.new(0, gap + 2), UDim.new(0, gap + 2)
+        layout.Padding, inlineLayout.Padding = UDim.new(0, gap), UDim.new(0, gap)
+        if divider then
+            divider.Size = UDim2.new(1, -2 * rowPadding, 0, 1)
+        end
+        fit()
+    end
+    return { Root = root, Controls = inline, Label = label, SetMetrics = setMetrics, Divider = divider }
 end
 
 function Components.NavigationRow(parent: Instance, options: Options)
@@ -364,9 +408,33 @@ function Components.NavigationRow(parent: Instance, options: Options)
     button.BorderSizePixel = 0
     button.LayoutOrder = options.LayoutOrder or 0
     button.Activated:Connect(onActivated)
-    local item = Components.Row(button, options)
+    if parent:GetAttribute("MonolithGroupedRows") then
+        button.BackgroundTransparency = 1
+        button.MouseEnter:Connect(function()
+            button.BackgroundTransparency = 0.7
+        end)
+        button.MouseLeave:Connect(function()
+            button.BackgroundTransparency = 1
+        end)
+    end
+    local props = table.clone(options)
+    local disclosure: GuiObject? = nil
+    if props.Controls == nil then
+        local chevron = UI.Frame(nil, 0, 0, 20, 23)
+        disclosure = drawSymbol(chevron, "Forward", theme.Muted, 14)
+        props.Controls = { chevron }
+        props.LabelFraction = props.LabelFraction or 1
+    end
+    local item = Components.Row(button, props)
     button.Parent = parent
-    return { Root = button, Controls = item.Controls }
+    local attachDivider = separators[parent]
+    if attachDivider then
+        local divider = UI.Frame(button, theme.Padding, 0, 0, 1, theme.Border)
+        divider.Size = UDim2.new(1, -2 * theme.Padding, 0, 1)
+        divider.BackgroundTransparency = 0.72
+        attachDivider(button, divider)
+    end
+    return { Root = button, Controls = item.Controls, Label = item.Label, Disclosure = disclosure }
 end
 
 function Components.Statistic(parent: Instance, options: Options)

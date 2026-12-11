@@ -16,9 +16,9 @@ Build anything from a compact settings panel to a complete multi-window applicat
 
 <br>
 
-<img src="docs/previews/desktop-dropdown.png" alt="Monolith in Graphite with a large selection menu open" width="900">
+<img src="docs/previews/Monolith-Hub.png" alt="Monolith Hub with session and game settings" width="900">
 
-<sub>Graphite appearance · <a href="docs/previews/mobile-dropdown.png">Mobile preview</a></sub>
+<sub><a href="docs/showcase.md">Showcase gallery</a> · <a href="docs/previews/Horizon.png">Mobile landscape</a> · <a href="docs/previews/Axiom.png">Light theme</a> · <a href="docs/previews/Obsidian.png">OLED theme</a></sub>
 
 </div>
 
@@ -68,9 +68,9 @@ local Window = Monolith.CreateWindow(Parent, {
     Subtitle = "Preferences",
     CloseBehavior = "Hide",
     ThemePreset = "Graphite",
-    MobileLauncher = {
-        Mode = "Auto",
-        Draggable = true,
+    Launcher = {
+        Desktop = { Keybind = "K" },
+        Mobile = { Style = "Topbar", Fallback = "Floating" },
     },
 })
 
@@ -398,6 +398,10 @@ The registry supports custom namespaces, numeric Roblox image IDs, sprite atlase
 
 [Icon reference, custom registration and attribution](docs/icons.md)
 
+## Native application showcases
+
+The Studio showcase opens **Monolith Hub**, with local display settings, a server roster, keybinds, and session-only presets. The application story also includes **Compact Hub** with horizontal tabs, **Minimal Window** with one custom control, **Mobile Hub** with touch layouts, and **Component Showcase** with seven component pages. [Run the examples](docs/navigation-and-appearance.md)
+
 ## Application features
 
 <details>
@@ -411,14 +415,18 @@ Window:RestoreWindow()
 Window:SetMaximized(true)
 Window:SetMaximized(false)
 
-Window:SetMobileLauncherMode("Auto")
+Window:SetVisibilityKeybind("Ctrl+K")
 ```
 
-Windows support drag, resize, snapping, maximize, minimize, focus and geometry configuration. Compact mode provides a collapsible navigation drawer; manual resizing is disabled in compact, maximized or scaled-down states.
+Windows support drag, resize, snapping, maximize, minimize, focus and geometry configuration. Automatic navigation keeps the left sidebar visible in mobile landscape. Monolith hides its window and launcher in mobile portrait and resumes the previous open or minimized state in landscape. Set `Navigation.Mode = "Horizontal"` to opt into tabs across the top.
 
-The launcher supports `Auto`, `On` and `Off` modes, configurable size and position, optional dragging and custom icons. Closing can hide or destroy a window, or delegate to a callback.
+On touch devices, drag the lower-right grip sideways to change the width or vertically to change the height. The window remembers its landscape size across rotation. If you supply `GeometryStorage`, that size is saved alongside desktop geometry. In short landscape windows, the sidebar reserves space for up to five tabs where the safe area permits. Swipe the sidebar to reach additional tabs.
 
-[Window example](examples/WindowManagement.story.luau) · [Mobile launcher example](examples/MobileLauncher.story.luau)
+Desktop windows toggle with `K` by default. Touch devices get a logo-only launcher in the Roblox topbar, with a floating restore button when the topbar is unavailable. Use `SetLauncher` to update launcher settings and `SetVisibilityKeybind` to change or disable the shortcut. Closing can hide or destroy a window, or delegate to a callback.
+
+[Window example](examples/WindowManagement.story.luau) · [Native topbar example](examples/TopbarLauncher.story.luau)
+
+[Navigation groups and appearance](docs/navigation-and-appearance.md) · [Complete application showcases](examples/Applications.story.luau)
 
 </details>
 
@@ -426,6 +434,8 @@ The launcher supports `Auto`, `On` and `Off` modes, configurable size and positi
 <summary><b>Command palette and notifications</b></summary>
 
 <br>
+
+Pass `CommandPalette = true` to `CreateWindow` to enable the optional palette.
 
 ```lua
 Window.CommandPalette:Register({

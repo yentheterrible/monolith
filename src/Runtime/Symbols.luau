@@ -13,6 +13,21 @@ local lucide = {
     },
     check = { { 20, 6, 9, 17, 4, 12 } },
     ["chevron-down"] = { { 6, 9, 12, 15, 18, 9 } },
+    radio = {
+        { 7, 5, 4, 8, 3, 12, 4, 16, 7, 19 },
+        { 17, 5, 20, 8, 21, 12, 20, 16, 17, 19 },
+        { 10, 8, 8, 10, 8, 14, 10, 16 },
+        { 14, 8, 16, 10, 16, 14, 14, 16 },
+        { 12, 11, 13, 12, 12, 13, 11, 12, 12, 11 },
+    },
+    search = { { 16, 16, 21, 21 }, { 18, 11, 17, 8, 14, 5, 10, 5, 6, 8, 5, 11, 6, 15, 9, 18, 13, 18, 16, 16, 18, 11 } },
+    house = { { 3, 11, 12, 3, 21, 11 }, { 5, 10, 5, 21, 19, 21, 19, 10 }, { 10, 21, 10, 15, 14, 15, 14, 21 } },
+    list = { { 9, 6, 21, 6 }, { 9, 12, 21, 12 }, { 9, 18, 21, 18 }, { 3, 6, 4, 6 }, { 3, 12, 4, 12 }, { 3, 18, 4, 18 } },
+    compass = {
+        { 21, 12, 19, 7, 15, 3, 9, 3, 5, 7, 3, 12, 5, 17, 9, 21, 15, 21, 19, 17, 21, 12 },
+        { 16, 8, 14, 14, 8, 16, 10, 10, 16, 8 },
+    },
+    bell = { { 5, 17, 7, 13, 7, 9, 9, 5, 12, 4, 15, 5, 17, 9, 17, 13, 19, 17, 5, 17 }, { 10, 20, 12, 21, 14, 20 } },
 }
 
 -- Native linework for the window chrome and fallback navigation marks.
@@ -45,10 +60,6 @@ local paths = {
         { 2, 11, 1, 7 },
         { 1, 7, 4, 5 },
         { 4, 5, 6, 1 },
-        { 6, 6, 10, 6 },
-        { 10, 6, 10, 10 },
-        { 10, 10, 6, 10 },
-        { 6, 10, 6, 6 },
     },
     ["lucide:palette"] = {
         { 8, 1, 12, 2 },
@@ -75,23 +86,25 @@ local paths = {
     Resize = { { 5, 12, 12, 5 }, { 9, 12, 12, 9 } },
     Menu = { { 2, 4, 14, 4 }, { 2, 8, 14, 8 }, { 2, 12, 10, 12 } },
     Maximize = { { 3, 3, 13, 3 }, { 13, 3, 13, 13 }, { 13, 13, 3, 13 }, { 3, 13, 3, 3 } },
+    Restore = {
+        { 3, 6, 10, 6 },
+        { 10, 6, 10, 13 },
+        { 10, 13, 3, 13 },
+        { 3, 13, 3, 6 },
+        { 6, 3, 13, 3 },
+        { 13, 3, 13, 10 },
+    },
     Back = { { 10, 3, 5, 8 }, { 5, 8, 10, 13 } },
     Forward = { { 6, 3, 11, 8 }, { 11, 8, 6, 13 } },
     ["lucide:sun"] = {
-        { 6, 5, 10, 5 },
-        { 10, 5, 12, 8 },
-        { 12, 8, 10, 11 },
-        { 10, 11, 6, 11 },
-        { 6, 11, 4, 8 },
-        { 4, 8, 6, 5 },
-        { 8, 0, 8, 2 },
-        { 8, 14, 8, 16 },
-        { 0, 8, 2, 8 },
-        { 14, 8, 16, 8 },
-        { 2, 2, 3, 3 },
-        { 13, 13, 14, 14 },
-        { 2, 14, 3, 13 },
-        { 13, 3, 14, 2 },
+        { 8, 1, 8, 2.5 },
+        { 8, 13.5, 8, 15 },
+        { 1, 8, 2.5, 8 },
+        { 13.5, 8, 15, 8 },
+        { 3, 3, 4, 4 },
+        { 12, 12, 13, 13 },
+        { 3, 13, 4, 12 },
+        { 12, 4, 13, 3 },
     },
     ["lucide:keyboard"] = {
         { 1, 4, 15, 4 },
@@ -132,6 +145,19 @@ local paths = {
     },
 }
 
+local refined = {
+    ["lucide:activity"] = true,
+    ["lucide:folder-open"] = true,
+    ["lucide:house"] = true,
+    ["lucide:keyboard"] = true,
+    ["lucide:list"] = true,
+    ["lucide:palette"] = true,
+    ["lucide:settings"] = true,
+    ["lucide:sliders-horizontal"] = true,
+    ["lucide:sun"] = true,
+}
+local rings = { ["lucide:settings"] = 4.5, ["lucide:sun"] = 6 }
+
 for name, outlines in pairs(lucide) do
     local segments = {}
     for _, outline in ipairs(outlines) do
@@ -147,21 +173,67 @@ for name, outlines in pairs(lucide) do
     paths["lucide:" .. name] = segments
 end
 
-return function(parent, name, color)
-    local path = paths[name]
-    if not path then
-        return nil
-    end
-    local symbol = UI.Frame(parent, 0, 0, 16, 16)
-    symbol.Name = "Symbol"
-    symbol.AnchorPoint = Vector2.new(0.5, 0.5)
-    symbol.Position = UDim2.fromScale(0.5, 0.5)
+-- Cache each glyph's segment geometry. Tabs reuse it when they create their own instances.
+local glyphs = {}
+for name, path in pairs(paths) do
+    local segments = {}
+    local overlap = if refined[name] then 0.7 else 1
     for _, line in ipairs(path) do
         local x1, y1, x2, y2 = table.unpack(line)
         local dx, dy = x2 - x1, y2 - y1
-        local stroke = UI.Frame(symbol, (x1 + x2) / 2, (y1 + y2) / 2, math.sqrt(dx * dx + dy * dy) + 1, 2, color)
-        stroke.AnchorPoint = Vector2.new(0.5, 0.5)
-        stroke.Rotation = math.deg(math.atan2(dy, dx))
+        table.insert(segments, {
+            X = (x1 + x2) / 2,
+            Y = (y1 + y2) / 2,
+            Length = math.sqrt(dx * dx + dy * dy) + overlap,
+            Rotation = math.deg(math.atan2(dy, dx)),
+            Horizontal = dy == 0,
+            Vertical = dx == 0,
+        })
+    end
+    glyphs[name] = segments
+end
+
+return function(parent, name, color, size, pixelAligned)
+    local path = glyphs[name]
+    if not path then
+        return nil
+    end
+    local side = size or 16
+    local factor = side / 16
+    local symbol = UI.Frame(parent, 0, 0, side, side)
+    symbol.Name = "Symbol"
+    local align = pixelAligned and side == 16 and refined[name]
+    -- Center the 16 px glyph within the 25 px tile using whole-pixel offsets.
+    symbol.AnchorPoint = if align then Vector2.zero else Vector2.new(0.5, 0.5)
+    symbol.Position = if align then UDim2.fromOffset(4, 4) else UDim2.fromScale(0.5, 0.5)
+    local weight = math.max(1, factor * (if refined[name] then 1.3 else 1.7))
+    local ring = rings[name]
+    if ring then
+        local diameter = ring * factor
+        local center = (side - diameter) / 2
+        local outline = UI.Frame(symbol, center, center, diameter, diameter, nil, diameter / 2)
+        UI.New("UIStroke", outline, {
+            Name = "SymbolOutline",
+            Color = color,
+            Thickness = weight,
+        })
+    end
+    for _, segment in ipairs(path) do
+        if align and (segment.Horizontal or segment.Vertical) then
+            local center = if segment.Horizontal then segment.X else segment.Y
+            local first = math.round(center - segment.Length / 2)
+            local length = math.max(1, math.round(center + segment.Length / 2) - first)
+            if segment.Horizontal then
+                UI.Frame(symbol, first, math.floor(segment.Y), length, 1, color)
+            else
+                UI.Frame(symbol, math.floor(segment.X), first, 1, length, color)
+            end
+        else
+            local stroke =
+                UI.Frame(symbol, segment.X * factor, segment.Y * factor, segment.Length * factor, weight, color)
+            stroke.AnchorPoint = Vector2.new(0.5, 0.5)
+            stroke.Rotation = segment.Rotation
+        end
     end
     return symbol
 end

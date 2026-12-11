@@ -13,6 +13,45 @@ local allowed = {
     Input = true,
     Placeholder = true,
     Focus = true,
+    Content = true,
+    Section = true,
+    Dialog = true,
+    Dropdown = true,
+    Control = true,
+    Titlebar = true,
+    Tooltip = true,
+    Notification = true,
+    Topbar = true,
+    Secondary = true,
+    DisabledText = true,
+    SelectedText = true,
+    Icon = true,
+    MutedIcon = true,
+    AccentForeground = true,
+    Inverted = true,
+    Hover = true,
+    Pressed = true,
+    Selected = true,
+    Disabled = true,
+    Active = true,
+    Inactive = true,
+    Checked = true,
+    Unchecked = true,
+    Primary = true,
+    Destructive = true,
+    AccentHover = true,
+    AccentPressed = true,
+    MutedAccent = true,
+    AccentSurface = true,
+    AccentBorder = true,
+    Border = true,
+    Separator = true,
+    Shadow = true,
+    Success = true,
+    Warning = true,
+    Error = true,
+    Info = true,
+    ContextMenu = true,
 }
 
 local presets = {
@@ -21,7 +60,75 @@ local presets = {
     Slate = { Accent = "90C5D6", Window = "24292E", Sidebar = "343E48", Group = "30383F", Popup = "303A45" },
     OLED = { Accent = "84BDF6", Window = "000000", Sidebar = "111111", Group = "141414", Popup = "161616" },
     HighContrastDark = { Accent = "A9DAFF", Window = "080808", Sidebar = "181818", Group = "101010", Popup = "181818" },
+    Light = {
+        Accent = "285FAD",
+        Window = "F0F2F5",
+        Sidebar = "E2E7EE",
+        Group = "F9FAFC",
+        Popup = "F7F9FC",
+        Text = "1C2635",
+        Muted = "4B5565",
+        Secondary = "3D495B",
+        Input = "E4EAF3",
+        Control = "E5EAF1",
+        Placeholder = "515D70",
+        Hover = "D5DFED",
+        Pressed = "C5D5EC",
+        Focus = "285FAD",
+        Icon = "233C5C",
+        Border = "A6B3C5",
+        Separator = "ADB9C9",
+        Inactive = "69788D",
+        Checked = "285FAD",
+        Unchecked = "68788D",
+        Success = "236846",
+        Warning = "805409",
+        Error = "A32C42",
+        Info = "285FAD",
+    },
 }
+
+Theme.Validate = function(colors)
+    if type(colors) ~= "table" then
+        return false, "Theme must be a table of Color3 values"
+    end
+    for role, color in pairs(colors) do
+        if not allowed[role] or typeof(color) ~= "Color3" then
+            return false, "Invalid theme color: " .. tostring(role)
+        end
+    end
+    return true
+end
+
+local function linear(channel)
+    return if channel <= 0.04045 then channel / 12.92 else ((channel + 0.055) / 1.055) ^ 2.4
+end
+
+function Theme.Foreground(color)
+    local luminance = linear(color.R) * 0.2126 + linear(color.G) * 0.7152 + linear(color.B) * 0.0722
+    return if luminance > 0.179 then Color3.new(0, 0, 0) else Color3.new(1, 1, 1)
+end
+
+function Theme:Color(role, fallback)
+    local colors = self.Colors
+    if colors[role] then
+        return colors[role]
+    end
+    local accent = colors.Accent
+    if role == "AccentForeground" then
+        return Theme.Foreground(accent)
+    elseif role == "AccentHover" then
+        return accent:Lerp(Color3.new(1, 1, 1), 0.14)
+    elseif role == "AccentPressed" then
+        return accent:Lerp(Color3.new(), 0.16)
+    elseif role == "AccentBorder" then
+        return accent:Lerp(colors.Border or fallback or accent, 0.18)
+    elseif role == "AccentSurface" or role == "MutedAccent" then
+        local surface = colors.Group or colors.Window or fallback or Color3.fromHex("292B33")
+        return surface:Lerp(accent, if role == "AccentSurface" then 0.22 else 0.42)
+    end
+    return fallback
+end
 
 function Theme.Presets(custom)
     local names = {}
@@ -54,17 +161,7 @@ function Theme.Resolve(name, overrides, custom)
     return result
 end
 
-local function validate(colors)
-    if type(colors) ~= "table" then
-        return false, "Theme must be a table of Color3 values"
-    end
-    for role, color in pairs(colors) do
-        if not allowed[role] or typeof(color) ~= "Color3" then
-            return false, "Invalid theme color: " .. tostring(role)
-        end
-    end
-    return true
-end
+local validate = Theme.Validate
 
 function Theme.new(colors, defaultAccent)
     colors = colors or {}
@@ -174,7 +271,7 @@ function Theme:Refresh(changed)
     for key, binding in pairs(table.clone(self.Bindings)) do
         if self.Bindings[key] == binding then
             for role in pairs(changed) do
-                if binding.Roles[role] then
+                if not binding.Roles or binding.Roles[role] then
                     local ok, reason = pcall(binding.Paint, self.Colors)
                     if not ok then
                         warn("[Monolith] Theme update: " .. tostring(reason))

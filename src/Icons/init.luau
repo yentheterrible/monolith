@@ -277,19 +277,24 @@ function Registry.CreateInterface(
     self: Handle,
     parent: Instance,
     identifier: string | number,
-    color: Color3
+    color: Color3,
+    size: number?,
+    pixelAligned: boolean?
 ): GuiObject?
+    if type(identifier) ~= "string" and type(identifier) ~= "number" then
+        return nil
+    end
     local descriptor = self:Resolve(identifier)
     if not descriptor then
         return nil
     end
     if catalogLoaders[descriptor.Pack] then
-        local native = drawSymbol(parent, descriptor.Id, color)
+        local native = drawSymbol(parent, descriptor.Id, color, size, pixelAligned)
         if native then
             return native
         end
     end
-    local icon = View.new(parent, descriptor.Layers, { Size = 16, Color = color })
+    local icon = View.new(parent, descriptor.Layers, { Size = size or 16, Color = color })
     icon.Frame.AnchorPoint = Vector2.new(0.5, 0.5)
     icon.Frame.Position = UDim2.fromScale(0.5, 0.5)
     local fallback = drawSymbol(icon.Frame, "Placeholder", color)

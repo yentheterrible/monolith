@@ -1,0 +1,162 @@
+[
+  {
+    "t": 0.2,
+    "type": "drag",
+    "from": {
+      "node": "MonolithWindow.Settings",
+      "anchor": {
+        "x": 0.04,
+        "y": 0.94
+      }
+    },
+    "to": {
+      "node": "MonolithWindow.Settings",
+      "anchor": {
+        "x": 0.04,
+        "y": 0.06
+      }
+    },
+    "duration": 0.36,
+    "steps": 14
+  },
+  {
+    "t": 0.72,
+    "type": "drag",
+    "from": {
+      "node": "MonolithWindow.Settings",
+      "anchor": {
+        "x": 0.04,
+        "y": 0.94
+      }
+    },
+    "to": {
+      "node": "MonolithWindow.Settings",
+      "anchor": {
+        "x": 0.04,
+        "y": 0.06
+      }
+    },
+    "duration": 0.36,
+    "steps": 14
+  },
+  {
+    "t": 1.24,
+    "type": "drag",
+    "from": {
+      "node": "MonolithWindow.Settings",
+      "anchor": {
+        "x": 0.04,
+        "y": 0.94
+      }
+    },
+    "to": {
+      "node": "MonolithWindow.Settings",
+      "anchor": {
+        "x": 0.04,
+        "y": 0.06
+      }
+    },
+    "duration": 0.36,
+    "steps": 14
+  },
+  {
+    "t": 1.76,
+    "type": "drag",
+    "from": {
+      "node": "MonolithWindow.Settings",
+      "anchor": {
+        "x": 0.04,
+        "y": 0.94
+      }
+    },
+    "to": {
+      "node": "MonolithWindow.Settings",
+      "anchor": {
+        "x": 0.04,
+        "y": 0.06
+      }
+    },
+    "duration": 0.36,
+    "steps": 14
+  },
+  {
+    "t": 2.28,
+    "type": "drag",
+    "from": {
+      "node": "MonolithWindow.Settings",
+      "anchor": {
+        "x": 0.04,
+        "y": 0.94
+      }
+    },
+    "to": {
+      "node": "MonolithWindow.Settings",
+      "anchor": {
+        "x": 0.04,
+        "y": 0.06
+      }
+    },
+    "duration": 0.36,
+    "steps": 14
+  },
+  {
+    "t": 2.8,
+    "type": "drag",
+    "from": {
+      "node": "MonolithWindow.Settings",
+      "anchor": {
+        "x": 0.04,
+        "y": 0.94
+      }
+    },
+    "to": {
+      "node": "MonolithWindow.Settings",
+      "anchor": {
+        "x": 0.04,
+        "y": 0.06
+      }
+    },
+    "duration": 0.36,
+    "steps": 14
+  },
+  {
+    "t": 3.32,
+    "type": "drag",
+    "from": {
+      "node": "MonolithWindow.Settings",
+      "anchor": {
+        "x": 0.04,
+        "y": 0.94
+      }
+    },
+    "to": {
+      "node": "MonolithWindow.Settings",
+      "anchor": {
+        "x": 0.04,
+        "y": 0.06
+      }
+    },
+    "duration": 0.36,
+    "steps": 14
+  },
+  {
+    "t": 3.84,
+    "type": "drag",
+    "from": {
+      "node": "MonolithWindow.Settings",
+      "anchor": {
+        "x": 0.04,
+        "y": 0.94
+      }
+    },
+    "to": {
+      "node": "MonolithWindow.Settings",
+      "anchor": {
+        "x": 0.04,
+        "y": 0.06
+      }
+    },
+    "duration": 0.36,
+    "steps": 14
+  }
+]

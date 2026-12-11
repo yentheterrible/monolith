@@ -1,0 +1,10 @@
+[
+  { "t": 0.25, "type": "click", "node": "ToggleNavigation" },
+  {
+    "t": 0.55, "type": "drag",
+    "from": { "node": "SidebarNavigation", "anchor": { "x": 0.5, "y": 0.83 } },
+    "to": { "node": "SidebarNavigation", "anchor": { "x": 0.5, "y": 0.2 } },
+    "duration": 0.4, "steps": 16
+  },
+  { "t": 1.2, "type": "click", "node": "SidebarNavigation.Settings" }
+]

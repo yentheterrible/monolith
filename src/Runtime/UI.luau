@@ -2,6 +2,7 @@ local Scope = require(script.Parent.Scope)
 local Material = require(script.Parent.Material)
 local Input = game:GetService("UserInputService")
 local UI = {}
+local buttonStyles = setmetatable({}, { __mode = "k" })
 
 UI.Color = table.freeze({
     Window = Color3.fromHex("1B1C20"),
@@ -73,14 +74,123 @@ function UI.Button(scope, parent, title, action, width, height)
         }),
         8
     )
-    scope:Connect(button.Activated, action)
+    local style = { Rest = UI.Color.Control, Hover = UI.Color.Hover, Pressed = UI.Color.Edge, Motion = nil }
+    local hovered, pressed = false, false
+    local function paint()
+        local color = if pressed then style.Pressed elseif hovered then style.Hover else style.Rest
+        if style.Motion and button.Parent then
+            style.Motion:Play(scope, "Controls", button, { BackgroundColor3 = color })
+        else
+            button.BackgroundColor3 = color
+        end
+    end
+    buttonStyles[button] = function(rest, hover, press, motion)
+        local first = style.Motion == nil
+        style.Rest, style.Hover, style.Pressed, style.Motion = rest, hover, press, motion
+        if first then
+            button.BackgroundColor3 = rest
+            scope:Connect(button.InputBegan, function(input)
+                if
+                    input.UserInputType == Enum.UserInputType.MouseButton1
+                    or input.UserInputType == Enum.UserInputType.Touch
+                then
+                    pressed = true
+                    paint()
+                end
+            end)
+            scope:Connect(button.InputEnded, function(input)
+                if
+                    pressed
+                    and (
+                        input.UserInputType == Enum.UserInputType.MouseButton1
+                        or input.UserInputType == Enum.UserInputType.Touch
+                    )
+                then
+                    pressed = false
+                    paint()
+                end
+            end)
+        else
+            paint()
+        end
+    end
+    scope:Give(function()
+        buttonStyles[button] = nil
+    end)
+    scope:Connect(button.Activated, function(...)
+        if pressed then
+            pressed = false
+            paint()
+        end
+        action(...)
+    end)
     scope:Connect(button.MouseEnter, function()
-        button.BackgroundColor3 = UI.Color.Hover
+        hovered = true
+        paint()
     end)
     scope:Connect(button.MouseLeave, function()
-        button.BackgroundColor3 = UI.Color.Control
+        hovered, pressed = false, false
+        paint()
     end)
     return button
+end
+
+function UI.StyleButton(button, rest, hover, pressed, motion)
+    local paint = buttonStyles[button]
+    if paint then
+        paint(rest, hover, pressed, motion)
+    else
+        button.BackgroundColor3 = rest
+    end
+end
+
+function UI.TintIcon(icon, color, transparency)
+    if not icon then
+        return
+    end
+    local alpha = transparency or 0
+    for _, item in ipairs(icon:GetDescendants()) do
+        if item:IsA("ImageLabel") then
+            item.ImageColor3, item.ImageTransparency = color, alpha
+        elseif item:IsA("UIStroke") and item.Name == "SymbolOutline" then
+            item.Color, item.Transparency = color, alpha
+        elseif item:IsA("Frame") and item.BackgroundTransparency < 1 then
+            item.BackgroundColor3, item.BackgroundTransparency = color, alpha
+        end
+    end
+end
+
+function UI.ButtonIcon(icons, button, identifier, color)
+    if identifier == nil then
+        return nil
+    end
+    local icon = icons:CreateInterface(button, identifier, color, 16)
+    if not icon then
+        return nil
+    end
+    local label
+    if button.Text ~= "" then
+        icon.Position = UDim2.new(0, 16, 0.5, 0)
+        label = UI.Label(button, button.Text, 28, 0, 0, 0, button.TextSize, button.TextColor3)
+        label.Name = "ButtonLabel"
+        label.Size = UDim2.new(1, -34, 1, 0)
+        label.TextTruncate = Enum.TextTruncate.AtEnd
+        button.TextTransparency = 1
+    end
+    local function paint()
+        local alpha = if button.Interactable then 0 else 0.42
+        UI.TintIcon(icon, button.TextColor3, alpha)
+        if label then
+            label.Text, label.TextColor3 = button.Text, button.TextColor3
+            label.FontFace, label.TextSize = button.FontFace, button.TextSize
+            label.TextTransparency = alpha
+        end
+    end
+    for _, property in ipairs({ "Text", "TextColor3", "FontFace", "TextSize", "Interactable" }) do
+        button:GetPropertyChangedSignal(property):Connect(paint)
+    end
+    paint()
+    return icon
 end
 
 function UI.Entry(parent, initial, x, y, w, h)
@@ -223,7 +333,7 @@ function UI.PointerGesture(scope, target, begin)
     end)
 end
 
-function UI.Popup(host, anchor, width, height, close, material)
+function UI.Popup(host, anchor, width, height, close, material, role, motion)
     local scope = Scope.new()
     local cover = UI.New("TextButton", host, {
         Name = "PopupShield",
@@ -233,7 +343,7 @@ function UI.Popup(host, anchor, width, height, close, material)
         BackgroundTransparency = 1,
     })
     local panel = UI.Frame(cover, 0, 0, width, height, UI.Color.Surface, 15)
-    Material.apply(panel, "Popup", material or Material.Default)
+    Material.apply(panel, role or "Popup", material or Material.Default)
     panel.Active = true
     local scale = UI.New("UIScale", panel, {})
     local function position()
@@ -265,6 +375,19 @@ function UI.Popup(host, anchor, width, height, close, material)
         )
     end
     position()
+    if motion then
+        motion:Enter(scope, "Overlay", panel, UDim2.fromOffset(0, 4))
+    end
+    local function dismiss(animated)
+        if animated and motion and motion:Enabled("Overlay") and cover.Parent then
+            cover.Interactable = false
+            motion:Play(scope, "Overlay", scale, { Scale = scale.Scale * 0.96 }, function()
+                scope:Destroy()
+            end)
+        else
+            scope:Destroy()
+        end
+    end
     scope:Connect(cover:GetPropertyChangedSignal("AbsoluteSize"), position)
     scope:Connect(anchor:GetPropertyChangedSignal("AbsolutePosition"), position)
     scope:Connect(anchor:GetPropertyChangedSignal("AbsoluteSize"), position)
@@ -288,7 +411,7 @@ function UI.Popup(host, anchor, width, height, close, material)
     scope:Give(function()
         cover:Destroy()
     end)
-    return panel, scope
+    return panel, scope, dismiss
 end
 
 return UI

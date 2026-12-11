@@ -1,0 +1,103 @@
+# Navigation and appearance
+
+Build the example place with `rojo build showcase.project.json -o MonolithShowcase.rbxlx`, then open it in Studio and select Play. It launches Monolith Hub. Use the `Application` control in the native story to switch examples. [Application story](../examples/Applications.story.luau)
+
+| Example | What to try |
+| --- | --- |
+| Monolith Hub | Grouped tabs, server roster, local camera settings, theme presets, keybinds, and session-only configurations |
+| Compact Hub | Light theme, compact rows, text-only horizontal tabs, and no branding |
+| Minimal Window | One native Roblox button and optional hint, with navigation, branding, and sections disabled |
+| Mobile Hub | Use the landscape sidebar and reopen the window from its custom launcher |
+| Component Showcase | Browse controls, inputs, selection, data, media, feedback, and layout |
+
+## Groups and categories
+
+Create tabs directly on the window for a flat sidebar. Use `CreateGroup` for a visual group that preserves the normal tab indentation. Use `CreateCategory` for an expandable tree entry. Both can contain tabs, groups, and categories. Groups and categories return handles with `SetVisible`, `SetOrder`, and `Destroy`. Categories also support `SetCollapsed`.
+
+```luau
+local window = Monolith.CreateWindow(playerGui, {
+    Title = "Monolith Hub",
+    Navigation = { GroupSpacing = 8, IconLayout = "Aligned" },
+    Branding = {
+        Icon = "lucide:compass",
+        Subtitle = "Game settings",
+        BackgroundColor = Color3.fromHex("2B4763"),
+    },
+})
+
+local main = window:CreateGroup({ Title = "Game", Spacing = 0 })
+local settings = main:CreateTab({ Title = "Main", Icon = "lucide:house" })
+local players = main:CreateTab({ Title = "Players" })
+
+local appearance = window:CreateGroup({ Title = "Appearance", Divider = true })
+appearance:CreateTab({ Title = "Themes", Icon = "lucide:palette" })
+
+local preferences = window:CreateGroup({ Title = "Preferences", Divider = true })
+preferences:CreateTab({ Title = "Configurations", Icon = "lucide:folder-open" })
+```
+
+| Option | Behavior |
+| --- | --- |
+| Group `Title` | Optional text. Also participates in sidebar search. |
+| Group `Label` | Set to `false` to hide the title while keeping the group. |
+| Group `Divider` | Defaults off. Adds a thin divider above the group in a sidebar and a vertical separator in horizontal navigation. |
+| Group `Spacing` | Overrides the window's `Navigation.GroupSpacing`, which defaults to 9. Accepts 0–48 logical pixels. Short landscape layouts reduce this space. |
+| Group `Icon` | Optional catalog identifier or Roblox image ID. The group's heading can contain an icon without text. |
+| Group `Order`, `Hidden`, `Description` | Initial order, visibility, and optional search terms. A group with no matching visible descendants does not display a heading. |
+| `Navigation.IconLayout` | `Aligned` reserves an icon column when any visible tab or category has an icon. `Individual` reserves space only on rows with icons. `None` hides developer-supplied navigation icons. |
+| `Navigation.Mode` | `Auto` uses a sidebar on desktop and mobile landscape. Monolith hides in mobile portrait. `Sidebar`, `Compact`, and `Horizontal` select layouts explicitly. `None` hides built-in navigation. `Custom` calls `Render(container, window, scope)`. |
+| `Navigation.SidebarWidth` | Sets the full sidebar width. The landscape profile can narrow it to preserve the page's usable width. |
+| `Navigation.History` | Controls the Back and Forward buttons. Defaults off in `None` mode and on in other modes. |
+
+Group labels and dividers scroll with the tabs. Scroll and touch swipe reach entries beyond the visible sidebar. The compact landscape window prioritizes tabs and may condense branding and group spacing. `Tab:SetIcon(identifier)` replaces an icon in place, `Tab:SetIcon(false)` removes it, and an invalid replacement returns `false` with the existing icon intact.
+
+## Branding, controls, and icons
+
+- `Branding.Enabled = false` hides the mark and reclaims its space. `Branding.Title` and `Branding.Subtitle` accept text or `false` independently. Disable all three to start sidebar navigation directly below any window controls. `Icon`, `IconColor`, `Size`, `IconSize`, `BackgroundColor`, and `BackgroundTransparency` control the mark. The default mark is the Monolith stone.
+- `SetBranding(options)` applies a new branding configuration. Use `SetLogo(identifier, color)` for a logo-only update, or `SetLogo(false)` to remove the mark.
+- The topbar is independent. Set `Launcher.Topbar.Icon` for a separate app icon, or disable the launcher with `Launcher.Mobile.Enabled = false`. Keep an appropriate restore path if the UI can be minimized on touch.
+- Section headers and rows accept `Icon` and `IconStyle`. `ButtonIcon` puts a glyph inside a section button. Dialogs accept `Icon` on the heading or action, and notifications accept `Icon` on the notice. Omit these fields for text-only content.
+- `WindowControls.Style` offers `TrafficLights`, `Minimal`, `Windows`, `Custom`, and `None`. Custom icons, colors, sizes and ordering are available per action. Roblox image permissions remain governed by the experience and the account.
+
+[Icon identifiers, providers, and style properties](icons.md)
+
+[Default visual tokens and surface behavior](visual-system.md)
+
+## Bare content and style inheritance
+
+```luau
+local window = Monolith.CreateWindow(playerGui, {
+    Navigation = { Mode = "None" },
+    Branding = { Enabled = false, Title = false, Subtitle = false },
+    WindowControls = { Style = "None" },
+    Launcher = { Mobile = { Enabled = false } },
+})
+
+local tab = window:CreateTab({ Title = "Minimal Window" })
+tab:Content(function(host, scope)
+    local entry = Instance.new("TextBox")
+    entry.Size = UDim2.new(1, 0, 0, 120)
+    entry.Parent = host
+    window:BindTheme(scope, function(colors)
+        entry.TextColor3 = colors.Text or Color3.fromHex("EDEEF0")
+    end)
+end)
+```
+
+`Tab:Content` gives the renderer a transparent, ordered container. The optional returned cleanup function and connections registered with the supplied scope are released when the tab is destroyed. Use `Section:Container` to mount custom children inside an existing section. Native Roblox layout, clipping, input, and image permissions apply to both extension points.
+
+Style precedence for built-in component rows runs from library defaults to the window, component family, containing sections, and individual component. Use `Monolith.SetAppearanceDefaults(options)` before creating windows to set application-wide defaults. Nested sections inherit the enclosing section's style. Section `Appearance` uses the same typography, geometry and colors shape as component `Appearance`. `Header = false` removes the header and its actions. `Dividers = false` removes the automatic row separators. Set a window's theme or appearance at runtime with `SetTheme` or `SetAppearance`.
+
+## Renderer and client coverage
+
+The native renderer exercises desktop and mobile landscape layouts, and suppression in mobile portrait. The icon-provider stories resolve real Roblox IDs and atlas rectangles. The public Roblox asset endpoint can reject those textures for an unauthenticated renderer. Separately labeled artwork previews use the repository's pinned vectors and atlas thumbnails to show the intended imagery. They do not establish that a specific experience can load the Roblox assets.
+
+## Customization audit
+
+| Surface | Existing behavior and changes | Scope |
+| --- | --- | --- |
+| Navigation | Existing categories, search, order and focus now share a tree with optional passive headings, dividers and mixed-icon alignment. Group spacing and icon alignment use window settings with per-group overrides. | Desktop and touch landscape use the same entry order and ownership. Extremely short sidebars scroll. |
+| Glyphs and logos | Navigation, titlebar controls, section headers, button labels, dialog titles and notices use consistent 16–20 px glyph targets where the layout allows. Navigation and caption controls respond to theme and selection state. | Catalog artwork retains its style, proportions and layer data. Omitted icons allocate no glyph. An unrecognized optional icon leaves the text usable. Known Roblox IDs can fail asset delivery even when their mappings are valid. |
+| Sections | Headers and row separators are independent. Section style cascades through nested sections and generated controls. | Direct `Components` calls may still use the lower-level `Theme` token set. Generic appearance applies to built-in row layouts, while custom UI owns its layout and theme paint. |
+| Bare and custom content | Pages can mount arbitrary Roblox UI without a section or built-in navigation. Custom navigation and content receive an ownership scope. | Roblox instance constraints, safe areas, texture permissions, input routing and device resolution still apply. |
+| Performance | Groups reuse the existing tree and scroller. An anonymous group with zero spacing and no presentation has no header instance. Icon and theme bindings are removed with the owning scope. | The instance count fixture measures retained descendants in the emulator. It cannot measure physical-device memory, frame timing or network asset access. |

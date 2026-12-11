@@ -1,0 +1,9 @@
+[
+  {
+    "t": 0.2, "type": "drag",
+    "from": { "node": "WindowResizeGrip" },
+    "to": { "node": "WindowResizeGrip", "offset": { "x": -98, "y": -80 } },
+    "duration": 0.3, "steps": 12
+  },
+  { "t": 0.68, "type": "click", "node": "SidebarNavigation.About" }
+]

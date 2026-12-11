@@ -160,7 +160,7 @@ local function check(Monolith, target)
 end
 
 local function checkManagers(Monolith, target)
-    local window = Monolith.CreateWindow(target, { Title = "Manager fixture" })
+    local window = Monolith.CreateWindow(target, { Title = "Manager fixture", CommandPalette = true })
     local tab = window:CreateTab({ Title = "Appearance" })
     local section = tab:Section({ Title = "Display" })
     local toggle = section:Toggle({ Title = "Keyboard hints", Id = "hints", SearchKeywords = "shortcuts" })
@@ -207,6 +207,16 @@ local function checkManagers(Monolith, target)
     window.Notifications:Clear()
     assert(#window.Notifications.Active == 0 and #window.Notifications.Queue == 0)
     assert(notices[4].Scope.closed)
+    local dynamic = assert(window:Notify({
+        Title = "Download",
+        Description = "A notice with a description and an optional progress bar.",
+        Duration = 0,
+    }))
+    local initialHeight = dynamic.Panel.Size.Y.Offset
+    assert(dynamic:SetProgress(0) and dynamic.Panel.Size.Y.Offset == initialHeight + 8)
+    assert(dynamic:SetProgress(0.5) and dynamic.Panel.Size.Y.Offset == initialHeight + 8)
+    assert(dynamic:SetProgress(nil) and dynamic.Panel.Size.Y.Offset == initialHeight)
+    dynamic:Dismiss()
     assert(not window:Notify({ Title = "Invalid", Duration = -1 }))
     assert(not window:Notify({ Title = "Invalid", Progress = 2 }))
     local temporary = assert(window:Notify({ Title = "Expires", Duration = 0.02 }))
@@ -220,9 +230,43 @@ local function checkManagers(Monolith, target)
     assert(not window:Notify({ Title = "Destroyed" }))
 end
 
+local function checkBasicControls(Monolith, target)
+    local window = Monolith.CreateWindow(target)
+    local section = window:CreateTab({ Title = "Controls" }):Section({ Title = "Inputs and text" })
+    local checkbox = section:Checkbox({ Title = "Hints" })
+    assert(checkbox:SetValue(true) and checkbox:GetValue() == true)
+    assert(not checkbox:SetValue("mixed") and checkbox:GetValue() == true)
+    local radio = section:RadioGroup({
+        Title = "Mode",
+        Options = { "Solo", "Duo", { Id = "locked", Title = "Locked", Disabled = true } },
+    })
+    assert(radio:SetValue("Duo") and radio:GetValue() == "Duo")
+    assert(not radio:SetValue("locked") and radio:GetValue() == "Duo")
+    local numeric = section:NumberInput({ Title = "Rounds", Min = 1, Max = 10 })
+    assert(numeric:SetValue(4) and numeric:GetValue() == 4)
+    assert(not numeric:SetValue(0) and numeric:GetValue() == 4)
+    local input = section:Input({ Title = "Name", MaxLength = 8 })
+    local alias = section:TextInput({ Title = "Alias", MaxLength = 8 })
+    for _, control in ipairs({ input, alias }) do
+        assert(control:SetValue("Scout") and control:GetValue() == "Scout")
+        assert(not control:SetValue("Longer than eight"))
+        assert(control.Root:FindFirstChildWhichIsA("TextBox", true).Text == "Scout")
+    end
+    local label = section:Label({ Title = "Game mode" })
+    local paragraph = section:Paragraph({ Title = "Settings apply to this window." })
+    local rich = section:RichText({ Title = "<b>Tip</b>" })
+    assert(label.Root:FindFirstChild("Title", true).Text == "Game mode")
+    assert(paragraph.Root:FindFirstChild("Title", true).Text == "Settings apply to this window.")
+    assert(rich.Root:FindFirstChild("Title", true).RichText)
+    window:Destroy()
+    assert(not input.Root.Parent and not rich.Root.Parent)
+end
+
 local function checkWindowOptions(Monolith, target)
     local window = Monolith.CreateWindow(target, {
         CloseBehavior = "Hide",
+        CommandPalette = true,
+        ReducedMotion = true,
         Logo = "lucide:settings",
         Theme = { Accent = Color3.fromHex("9D82DC"), Window = Color3.fromHex("191629") },
         MobileLauncher = { Mode = "On", ShowWhenOpen = true, Size = 52 },
@@ -235,10 +279,10 @@ local function checkWindowOptions(Monolith, target)
     assert(window.CommandPalette:Open())
     assert(window:Minimize() and not window.Root.Visible and not window.Overlay.Visible)
     assert(not window.Modal and not window.CommandPalette.OpenScope)
-    assert(window.MobileLauncher.Button.Visible and not window.Restore.Visible)
-    assert(window:SetMobileLauncherMode("Off") and window.Restore.Visible)
-    assert(not window.MobileLauncher.Button.Visible)
-    assert(window:RestoreWindow() and window.Root.Visible and window.Overlay.Visible and not window.Restore.Visible)
+    assert(window.MobileLauncher.Button.Visible and not window.Surface:FindFirstChild("RestoreWindow"))
+    assert(window:SetMobileLauncherMode("Off") and window.VisibilityKey == "K")
+    assert(not window.MobileLauncher.Button or not window.MobileLauncher.Button.Visible)
+    assert(window:RestoreWindow() and window.Root.Visible and window.Overlay.Visible)
     assert(window:SetMaximized(true) and window:GetGeometry().Maximized)
     assert(window:SetMaximized(false) and not window:GetGeometry().Maximized)
     assert(window:SetTheme({ Accent = Color3.fromHex("60CDA0"), Sidebar = Color3.fromHex("252437") }))
@@ -258,7 +302,7 @@ local function checkWindowOptions(Monolith, target)
     window:Destroy()
     window:Destroy()
     assert(not window:SetMaximized(true))
-    assert(not window.MobileLauncher.Button.Parent)
+    assert(not window.MobileLauncher.Button or not window.MobileLauncher.Button.Parent)
     assert(next(window.Theme.Bindings) == nil and next(window.Material.Targets) == nil)
     local denied = Monolith.CreateWindow(target, {
         CloseBehavior = "Destroy",
@@ -269,7 +313,7 @@ local function checkWindowOptions(Monolith, target)
     })
     assert(not denied:RequestClose() and denied.Root.Visible)
     denied:Destroy()
-    local destroyed = Monolith.CreateWindow(target, { MobileLauncher = { Mode = "Off" } })
+    local destroyed = Monolith.CreateWindow(target, { MobileLauncher = { Mode = "Off" }, ReducedMotion = true })
     assert(destroyed:RequestClose() and destroyed.Scope.closed)
 end
 
@@ -346,11 +390,25 @@ local function checkAdvanced(Monolith, target)
     local closed = 0
     local dialog = assert(window:Dialog({
         Title = "Confirm",
+        Actions = { { Id = "cancel", Title = "Cancel" }, { Id = "ok", Title = "Apply" } },
         OnClose = function()
             closed += 1
         end,
     }))
     assert(window.Modal and dialog.Root)
+    local link = section:NavigationRow({
+        Title = "Open display",
+        Description = "Display settings",
+        OnActivated = function() end,
+    })
+    assert(window:SetReducedMotion(true))
+    local accent, control = Color3.fromHex("8CEFD0"), Color3.fromHex("D9E3EE")
+    local foreground, text = Color3.fromHex("15271F"), Color3.fromHex("182531")
+    assert(window:SetTheme({ Accent = accent, AccentForeground = foreground, Control = control, Text = text }))
+    local primary, secondary = dialog.Root:FindFirstChild("Apply"), dialog.Root:FindFirstChild("Cancel")
+    assert(primary.BackgroundColor3 == accent and primary.TextColor3 == foreground, "Open dialog lost its accent")
+    assert(secondary.BackgroundColor3 == control and secondary.TextColor3 == text, "Open dialog lost its theme")
+    assert(link.Label.Title.TextColor3 == text, "Navigation row kept stale text after a theme change")
     assert(dialog:Close() and not dialog:Close() and closed == 1 and not window.Modal)
     window:Destroy()
     assert(not progress:SetValue(0.2) and not multi:SetValue({}))
@@ -405,6 +463,8 @@ return function(target)
     checkAdditionalManagers(require(storage.MonolithBundle), target)
     checkWindowOptions(require(storage.Monolith), target)
     checkWindowOptions(require(storage.MonolithBundle), target)
+    checkBasicControls(require(storage.Monolith), target)
+    checkBasicControls(require(storage.MonolithBundle), target)
     checkManagers(require(storage.Monolith), target)
     checkManagers(require(storage.MonolithBundle), target)
     checkProfileAutomation(require(storage.Monolith), target)

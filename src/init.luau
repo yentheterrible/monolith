@@ -6,4 +6,5 @@ return table.freeze({
     Components = require(script.Components),
     CreateWindow = require(script.Runtime.Window).new,
     MemoryStorage = require(script.Runtime.Profiles).Memory,
+    SetAppearanceDefaults = require(script.Runtime.Appearance).SetDefaults,
 })

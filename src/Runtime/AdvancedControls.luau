@@ -118,7 +118,12 @@ return function(Controls, row, make)
         local number = UI.Label(nil, "", 0, 0, 48, 28, 14, C.Muted)
         number.TextXAlignment = Enum.TextXAlignment.Right
         handle.Paint = function(value)
-            fill.Size = UDim2.fromScale(value, 1)
+            local size = UDim2.fromScale(value, 1)
+            if fill.Size.X.Scale == 0 and number.Text == "" then
+                fill.Size = size
+            else
+                section.Window.Motion:Play(handle.Scope, "Controls", fill, { Size = size })
+            end
             number.Text = tostring(math.round(value * 100)) .. "%"
         end
         row(section, options, { track, number }, handle.Scope, handle)

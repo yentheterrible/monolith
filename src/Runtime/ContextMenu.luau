@@ -5,7 +5,7 @@ local UI = require(script.Parent.UI)
 local ContextMenu = {}
 
 function ContextMenu.Open(window, anchor, options)
-    if window.Scope.closed or window.Destroying or not window.Root.Visible then
+    if window.Scope.closed or window.Destroying or not window:IsVisible() then
         return nil, "Expected a visible window"
     end
     if typeof(anchor) ~= "Instance" or not anchor:IsA("GuiObject") or not anchor:IsDescendantOf(window.Root) then
@@ -31,21 +31,26 @@ function ContextMenu.Open(window, anchor, options)
     end
 
     local previouslySelected = Gui.SelectedObject
-    local panel, scope
-    local function close()
-        if scope.closed then
+    local panel, scope, finish
+    local closing = false
+    local function close(animated)
+        if scope.closed or closing then
             return
         end
+        closing = true
         local selection = Gui.SelectedObject
         local restore = selection and selection:IsDescendantOf(panel)
         window:UntrackPopup(close)
-        scope:Destroy()
+        finish(animated)
         if restore and previouslySelected and previouslySelected.Parent and window:IsFocused() then
             Gui.SelectedObject = previouslySelected
         end
     end
     local height = if window.Compact or Input.TouchEnabled then 44 else 36
-    panel, scope = UI.Popup(window.Overlay, anchor, 224, #actions * height + 12, close, window.Material)
+    panel, scope, finish = UI.Popup(window.Overlay, anchor, 224, #actions * height + 12, function()
+        close(true)
+    end, window.Material, "ContextMenu", window.Motion)
+    window.Scope:Own(scope)
     panel.Name = "MonolithContextMenu"
     if not window:TrackPopup(close) then
         close()
@@ -61,10 +66,10 @@ function ContextMenu.Open(window, anchor, options)
     local handlers = {}
     for index, action in ipairs(actions) do
         local function activate()
-            if scope.closed or action.Disabled then
+            if scope.closed or closing or action.Disabled then
                 return
             end
-            close()
+            close(true)
             local ok, reason = pcall(action.Callback)
             if not ok then
                 warn("[Monolith] Context action: " .. tostring(reason))
@@ -111,7 +116,7 @@ function ContextMenu.Open(window, anchor, options)
     return {
         Close = close,
         IsOpen = function()
-            return not scope.closed
+            return not scope.closed and not closing
         end,
     }
 end

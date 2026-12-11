@@ -1,4 +1,5 @@
 local Input = game:GetService("UserInputService")
+local Gui = game:GetService("GuiService")
 local UI = require(script.Parent.UI)
 local Material = require(script.Parent.Material)
 local Branding = require(script.Parent.Branding)
@@ -10,9 +11,12 @@ local function validMode(mode)
     return mode == "Auto" or mode == "On" or mode == "Off"
 end
 
-local function isTouch()
+function Mobile.IsTouch()
     if not Input.TouchEnabled then
         return false
+    end
+    if not Input.KeyboardEnabled then
+        return true
     end
     local ok, preferred = pcall(function()
         return Input.PreferredInput
@@ -21,6 +25,36 @@ local function isTouch()
         return preferred.Name == "Touch"
     end
     return not Input.KeyboardEnabled
+end
+
+function Mobile.FitLandscapeSurface(surface, owner, screen)
+    local position, size = UDim2.fromScale(0, 0), UDim2.fromScale(1, 1)
+    local screenSize = screen.AbsoluteSize
+    local ownerSize = owner.AbsoluteSize
+    if
+        Mobile.IsTouch()
+        and screenSize.X > screenSize.Y
+        and ownerSize.X > 0
+        and ownerSize.Y > 0
+        and screen.ScreenInsets ~= Enum.ScreenInsets.CoreUISafeInsets
+    then
+        local ok, hostArea, safeArea = pcall(function()
+            return Gui:GetInsetArea(screen.ScreenInsets), Gui:GetInsetArea(Enum.ScreenInsets.CoreUISafeInsets)
+        end)
+        if ok and typeof(hostArea) == "Rect" and typeof(safeArea) == "Rect" then
+            local origin = hostArea.Min + (owner.AbsolutePosition - screen.AbsolutePosition)
+            local start = safeArea.Min - origin
+            local finish = safeArea.Max - origin
+            local left, top = math.max(0, start.X), math.max(0, start.Y)
+            local right, bottom = math.min(ownerSize.X, finish.X), math.min(ownerSize.Y, finish.Y)
+            if right > left and bottom > top then
+                position = UDim2.fromScale(left / ownerSize.X, top / ownerSize.Y)
+                size = UDim2.fromScale((right - left) / ownerSize.X, (bottom - top) / ownerSize.Y)
+            end
+        end
+    end
+    surface.Position = position
+    surface.Size = size
 end
 
 function Mobile.Validate(settings)
@@ -51,8 +85,9 @@ function Mobile.Validate(settings)
     }
 end
 
-function Mobile.new(window, surface, settings)
+function Mobile.new(window, surface, settings, ownerScope, activate)
     local self = setmetatable({ Window = window, Settings = settings, Mode = settings.Mode }, Mobile)
+    local scope = ownerScope or window.Scope
     local button = UI.New("TextButton", surface, {
         Name = "MobileLauncher",
         Text = "",
@@ -77,7 +112,7 @@ function Mobile.new(window, surface, settings)
         warn("[Monolith] Mobile launcher: " .. tostring(reason))
     end
     if settings.Draggable then
-        UI.PointerGesture(window.Scope, button, function()
+        UI.PointerGesture(scope, button, function()
             self.SuppressActivation = false
             local start = button.AbsolutePosition - surface.AbsolutePosition + button.AbsoluteSize * button.AnchorPoint
             return function(delta)
@@ -101,7 +136,7 @@ function Mobile.new(window, surface, settings)
             end
         end)
     end
-    window.Scope:Connect(button.Activated, function(input)
+    scope:Connect(button.Activated, function(input)
         local pointer = input
             and (
                 input.UserInputType == Enum.UserInputType.Touch
@@ -111,21 +146,19 @@ function Mobile.new(window, surface, settings)
             self.SuppressActivation = false
             return
         end
-        if not window.Modal then
-            window:SetVisible(not window.Root.Visible)
-        end
+        activate(input)
     end)
-    for _, property in ipairs({ "TouchEnabled", "KeyboardEnabled", "PreferredInput" }) do
+    for _, property in ipairs(if settings.Managed then {} else { "TouchEnabled", "KeyboardEnabled", "PreferredInput" }) do
         local available, signal = pcall(function()
             return Input:GetPropertyChangedSignal(property)
         end)
         if available and signal then
-            window.Scope:Connect(signal, function()
+            scope:Connect(signal, function()
                 self:Refresh()
             end)
         end
     end
-    window.Scope:Give(function()
+    scope:Give(function()
         if self.Brand.Icon then
             self.Brand.Icon:Destroy()
             self.Brand.Icon = nil
@@ -137,16 +170,17 @@ end
 
 function Mobile:RefreshLogo()
     local settings = self.Settings
-    return Branding.Set(
-        self.Window,
-        self.Brand,
-        settings.Icon or self.Window.LogoIdentifier,
-        settings.IconColor or self.Window.LogoColor
-    )
+    local identifier = settings.Icon
+    if identifier == "Monolith" then
+        identifier = nil
+    elseif identifier == nil and not settings.Managed then
+        identifier = self.Window.LogoIdentifier
+    end
+    return Branding.Set(self.Window, self.Brand, identifier, settings.IconColor or self.Window.LogoColor)
 end
 
 function Mobile:IsEnabled()
-    return self.Mode == "On" or (self.Mode == "Auto" and isTouch())
+    return self.Mode == "On" or (self.Mode == "Auto" and Mobile.IsTouch())
 end
 
 function Mobile:Refresh()
@@ -154,9 +188,8 @@ function Mobile:Refresh()
         return
     end
     local enabled = self:IsEnabled()
-    local open = self.Window.Root.Visible
+    local open = self.Window:IsVisible()
     self.Button.Visible = enabled and (not open or self.Settings.ShowWhenOpen)
-    self.Window.Restore.Visible = not open and not enabled
 end
 
 function Mobile:SetMode(mode)

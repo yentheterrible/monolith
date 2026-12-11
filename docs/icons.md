@@ -49,6 +49,8 @@ icon:SetTheme({ Icon = Color3.fromRGB(114, 180, 241), Surface = Color3.fromRGB(3
 - `Create` returns an icon handle with `Frame`, `SetTheme`, and `Destroy`. Configure `LayerColors` and `LayerTransparency` by index. Entries can be literal values or keys from the supplied theme.
 - `Components.Section` accepts an optional icon, description, and header action objects. `Row` accepts an optional icon and multiple inline control objects. `NavigationRow` adds an activation callback. `Container` and `Statistic` can be placed inside a section body.
 
+Preview the provider mappings with the [native icon-provider story](../examples/IconProviders.story.luau). Optional navigation glyphs use a shared size and placement, with text alignment controlled by `Navigation.IconLayout`. You can independently omit row icons, button glyphs, notification icons, and branding. [Navigation and appearance options](navigation-and-appearance.md)
+
 ## Preview and refresh
 
 ```powershell
@@ -56,6 +58,6 @@ node tools/serve-preview.mjs
 node tools/build-icon-catalogs.mjs
 ```
 
-The preview defaults to `http://127.0.0.1:4173/`. Search supports catalog prefixes, names, and aliases. Choose a result to inspect its Roblox asset or alias target. Save and load profiles in the browser demo to test component compositions. The native layout example mounts through [default.project.json](../default.project.json). [Components capture](previews/components-browser.png) · [Catalog capture](previews/icon-catalog-browser.png) · [Native layout example](../examples/Components.story.luau)
+The preview defaults to `http://127.0.0.1:4173/`. Search supports catalog prefixes, names, and aliases. Choose a result to inspect its Roblox asset or alias target. Save and load profiles in the browser demo to test component compositions. The native layout example mounts through [default.project.json](../default.project.json). [Showcase gallery](showcase.md) · [Native layout example](../examples/Components.story.luau)
 
 The generator parses data without executing upstream Lua. It pins Footagesus data at `46d30c19ba7bc601d6ec794a48dc3a89568b1eec` and browser vectors at `2ae16bb229ca3e980fc6568310ffdeb2e7d5d63d`. It queries Roblox for Craft atlas thumbnails and records available images for the browser. Native code uses the registered Roblox image IDs without downloading source code or using an SVG renderer. In the browser, only the 74 Solar entries with no matching local vector request a remote thumbnail.
