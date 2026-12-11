@@ -550,16 +550,37 @@ function Window.new(parent, options)
     end
     geometry = Geometry.new(scope, root, surface, scale, initialGeometry, layout)
     window.Geometry = geometry
+    local screen = if owner:IsA("ScreenGui") then owner else owner:FindFirstAncestorWhichIsA("ScreenGui")
+    local function fitLandscapeSurface()
+        if owner == parent and screen then
+            Mobile.FitLandscapeSurface(surface, owner, screen)
+        end
+    end
+    if owner == parent and screen then
+        scope:Connect(owner:GetPropertyChangedSignal("AbsoluteSize"), fitLandscapeSurface)
+        scope:Connect(owner:GetPropertyChangedSignal("AbsolutePosition"), fitLandscapeSurface)
+        if screen ~= owner then
+            scope:Connect(screen:GetPropertyChangedSignal("AbsoluteSize"), fitLandscapeSurface)
+            scope:Connect(screen:GetPropertyChangedSignal("AbsolutePosition"), fitLandscapeSurface)
+        end
+        scope:Connect(screen:GetPropertyChangedSignal("ScreenInsets"), fitLandscapeSurface)
+        local ok, signal = pcall(GuiService.GetPropertyChangedSignal, GuiService, "TopbarInset")
+        if ok then
+            scope:Connect(signal, fitLandscapeSurface)
+        end
+        fitLandscapeSurface()
+    end
     geometry:Layout()
     scope:Connect(window.Nav:GetPropertyChangedSignal("AbsoluteWindowSize"), function()
         if window.LandscapeSidebar then
             window.Navigation:Reveal(window.Active)
         end
     end)
-    for _, property in ipairs({ "TouchEnabled", "PreferredInput" }) do
+    for _, property in ipairs({ "TouchEnabled", "KeyboardEnabled", "PreferredInput" }) do
         local ok, signal = pcall(Input.GetPropertyChangedSignal, Input, property)
         if ok then
             scope:Connect(signal, function()
+                fitLandscapeSurface()
                 geometry:Layout()
             end)
         end

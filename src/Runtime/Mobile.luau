@@ -1,4 +1,5 @@
 local Input = game:GetService("UserInputService")
+local Gui = game:GetService("GuiService")
 local UI = require(script.Parent.UI)
 local Material = require(script.Parent.Material)
 local Branding = require(script.Parent.Branding)
@@ -24,6 +25,36 @@ function Mobile.IsTouch()
         return preferred.Name == "Touch"
     end
     return not Input.KeyboardEnabled
+end
+
+function Mobile.FitLandscapeSurface(surface, owner, screen)
+    local position, size = UDim2.fromScale(0, 0), UDim2.fromScale(1, 1)
+    local screenSize = screen.AbsoluteSize
+    local ownerSize = owner.AbsoluteSize
+    if
+        Mobile.IsTouch()
+        and screenSize.X > screenSize.Y
+        and ownerSize.X > 0
+        and ownerSize.Y > 0
+        and screen.ScreenInsets ~= Enum.ScreenInsets.CoreUISafeInsets
+    then
+        local ok, hostArea, safeArea = pcall(function()
+            return Gui:GetInsetArea(screen.ScreenInsets), Gui:GetInsetArea(Enum.ScreenInsets.CoreUISafeInsets)
+        end)
+        if ok and typeof(hostArea) == "Rect" and typeof(safeArea) == "Rect" then
+            local origin = hostArea.Min + (owner.AbsolutePosition - screen.AbsolutePosition)
+            local start = safeArea.Min - origin
+            local finish = safeArea.Max - origin
+            local left, top = math.max(0, start.X), math.max(0, start.Y)
+            local right, bottom = math.min(ownerSize.X, finish.X), math.min(ownerSize.Y, finish.Y)
+            if right > left and bottom > top then
+                position = UDim2.fromScale(left / ownerSize.X, top / ownerSize.Y)
+                size = UDim2.fromScale((right - left) / ownerSize.X, (bottom - top) / ownerSize.Y)
+            end
+        end
+    end
+    surface.Position = position
+    surface.Size = size
 end
 
 function Mobile.Validate(settings)

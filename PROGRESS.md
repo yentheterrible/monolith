@@ -95,3 +95,9 @@ The final strict suite passed all 94 native captures, formatting, lint, compilat
 ## Landscape-only mobile presentation
 
 Touch portrait now suppresses the Monolith window, overlays, and launcher. Rotating back preserves the logical open state and landscape geometry. The host experience still controls orientation. The strict suite passed with 83 native captures, including portrait suppression at 320 × 568 and 390 × 844, and the source and bundle rotation fixture passed.
+
+## Landscape top bar clearance
+
+Embedded touch landscape windows fit the Roblox core UI safe area even when their parent extends behind the top bar. Taller landscape viewports show more content at the original control sizes and keep the eight-pixel inset sidebar.
+
+At 956 × 440, the Hub and Appearance windows start at y=82.5 with a simulated 58-pixel top bar. The Hub gains 31 pixels of height, and a touch replay brought the final Appearance row fully into view. Strict verification passed with 85 native captures, including both iPhone-sized windows. Physical iPhone behavior remains unverified.

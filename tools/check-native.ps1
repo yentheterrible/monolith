@@ -50,6 +50,8 @@ try {
     $captures = @(
         @{ Story = 'NativeFoundation'; Size = '1120x760' },
         @{ Story = 'NativeFoundation'; Size = '1024x768' },
+        @{ Story = 'NativeFoundation'; Size = '956x440'; Name = 'iPhone-18-Pro-Max-Appearance'; Device = 'touch'; Play = $true; LandscapeFit = $true },
+        @{ Story = 'Applications'; Size = '956x440'; Name = 'iPhone-18-Pro-Max-Hub'; Controls = @{ Application = 'Hub'; NativeClient = $true }; Device = 'touch'; Play = $true; LandscapeFit = $true },
         @{ Story = 'NativeShowcase'; Size = '1440x900' },
         @{ Story = 'NativeColorEditor'; Size = '1440x900' },
         @{ Story = 'NativeColorEditor'; Size = '480x720' },
@@ -175,8 +177,19 @@ try {
         $artifact = if ($SceneOnly) { 'scene.json' } else { 'render.png' }
         if ($renderStatus -or !(Test-Path (Join-Path $destination $artifact))) { throw "Render failed for $destination" }
         $report | Set-Content -Encoding UTF8 (Join-Path $destination 'check-output.json')
-        if ($capture.Selected -or $capture.Contained -or $capture.Preset -or $capture.Camera -or $capture.Launcher -or $capture.Tabs -or $capture.AppNode -or $capture.PortraitHidden) {
+        if ($capture.Selected -or $capture.Contained -or $capture.Preset -or $capture.Camera -or $capture.Launcher -or $capture.Tabs -or $capture.AppNode -or $capture.PortraitHidden -or $capture.LandscapeFit) {
             $scene = Get-Content -Raw (Join-Path $destination 'scene.json') | ConvertFrom-Json
+        }
+        if ($capture.LandscapeFit) {
+            $window = $scene.nodes | Where-Object { $_.name -eq 'MonolithWindow' -and $_.visible } | Select-Object -First 1
+            $sidebar = $scene.nodes | Where-Object { $_.name -eq 'WindowSidebar' -and $_.visible } | Select-Object -First 1
+            $rect = $window.rect
+            if (!$window -or !$sidebar -or $rect[1] -lt 70 -or $rect[3] -lt 330 -or ($rect[1] + $rect[3]) -gt ($scene.viewport.height - 12)) {
+                throw "Expected a taller landscape window below the top bar with a visible sidebar in $destination"
+            }
+            if ([math]::Abs($sidebar.rect[0] - $rect[0] - 8) -gt 1 -or [math]::Abs($sidebar.rect[1] - $rect[1] - 8) -gt 1) {
+                throw "Expected the original sidebar inset in $destination"
+            }
         }
         if ($capture.PortraitHidden) {
             $shown = $scene.nodes | Where-Object { $_.visible -and $_.name -in @('MonolithWindow', 'MonolithLauncher') }

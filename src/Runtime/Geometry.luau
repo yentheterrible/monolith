@@ -126,10 +126,12 @@ function Geometry:Layout()
         local lower = Vector2.new(math.min(upper.X, profile.Minimum.X), math.min(upper.Y, minimumHeight))
         self.TouchMinimum, self.TouchMaximum = lower, upper
         if not self.Maximized then
+            -- Use more of the taller landscape safe area without shrinking controls on short screens.
+            local extraHeight = if landscape then math.max(0, viewport.Y - 340) * 0.75 else 0
             wanted = self.TouchSizes[touchMode]
                 or Vector2.new(
                     math.min(self.Size.X, math.round(viewport.X * profile.Default.X / scaleLimit)),
-                    math.min(self.Size.Y, math.round(viewport.Y * profile.Default.Y / scaleLimit))
+                    math.min(self.Size.Y, math.round((viewport.Y * profile.Default.Y + extraHeight) / scaleLimit))
                 )
         else
             wanted = maximum

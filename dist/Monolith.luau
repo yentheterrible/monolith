@@ -15443,10 +15443,12 @@ function Geometry:Layout()
         local lower = Vector2.new(math.min(upper.X, profile.Minimum.X), math.min(upper.Y, minimumHeight))
         self.TouchMinimum, self.TouchMaximum = lower, upper
         if not self.Maximized then
+            -- Use more of the taller landscape safe area without shrinking controls on short screens.
+            local extraHeight = if landscape then math.max(0, viewport.Y - 340) * 0.75 else 0
             wanted = self.TouchSizes[touchMode]
                 or Vector2.new(
                     math.min(self.Size.X, math.round(viewport.X * profile.Default.X / scaleLimit)),
-                    math.min(self.Size.Y, math.round(viewport.Y * profile.Default.Y / scaleLimit))
+                    math.min(self.Size.Y, math.round((viewport.Y * profile.Default.Y + extraHeight) / scaleLimit))
                 )
         else
             wanted = maximum
@@ -16699,6 +16701,7 @@ end
 
 factories["Runtime/Mobile"] = function()
 local Input = game:GetService("UserInputService")
+local Gui = game:GetService("GuiService")
 local UI = requireModule("Runtime/UI")
 local Material = requireModule("Runtime/Material")
 local Branding = requireModule("Runtime/Branding")
@@ -16724,6 +16727,36 @@ function Mobile.IsTouch()
         return preferred.Name == "Touch"
     end
     return not Input.KeyboardEnabled
+end
+
+function Mobile.FitLandscapeSurface(surface, owner, screen)
+    local position, size = UDim2.fromScale(0, 0), UDim2.fromScale(1, 1)
+    local screenSize = screen.AbsoluteSize
+    local ownerSize = owner.AbsoluteSize
+    if
+        Mobile.IsTouch()
+        and screenSize.X > screenSize.Y
+        and ownerSize.X > 0
+        and ownerSize.Y > 0
+        and screen.ScreenInsets ~= Enum.ScreenInsets.CoreUISafeInsets
+    then
+        local ok, hostArea, safeArea = pcall(function()
+            return Gui:GetInsetArea(screen.ScreenInsets), Gui:GetInsetArea(Enum.ScreenInsets.CoreUISafeInsets)
+        end)
+        if ok and typeof(hostArea) == "Rect" and typeof(safeArea) == "Rect" then
+            local origin = hostArea.Min + (owner.AbsolutePosition - screen.AbsolutePosition)
+            local start = safeArea.Min - origin
+            local finish = safeArea.Max - origin
+            local left, top = math.max(0, start.X), math.max(0, start.Y)
+            local right, bottom = math.min(ownerSize.X, finish.X), math.min(ownerSize.Y, finish.Y)
+            if right > left and bottom > top then
+                position = UDim2.fromScale(left / ownerSize.X, top / ownerSize.Y)
+                size = UDim2.fromScale((right - left) / ownerSize.X, (bottom - top) / ownerSize.Y)
+            end
+        end
+    end
+    surface.Position = position
+    surface.Size = size
 end
 
 function Mobile.Validate(settings)
@@ -21531,16 +21564,37 @@ function Window.new(parent, options)
     end
     geometry = Geometry.new(scope, root, surface, scale, initialGeometry, layout)
     window.Geometry = geometry
+    local screen = if owner:IsA("ScreenGui") then owner else owner:FindFirstAncestorWhichIsA("ScreenGui")
+    local function fitLandscapeSurface()
+        if owner == parent and screen then
+            Mobile.FitLandscapeSurface(surface, owner, screen)
+        end
+    end
+    if owner == parent and screen then
+        scope:Connect(owner:GetPropertyChangedSignal("AbsoluteSize"), fitLandscapeSurface)
+        scope:Connect(owner:GetPropertyChangedSignal("AbsolutePosition"), fitLandscapeSurface)
+        if screen ~= owner then
+            scope:Connect(screen:GetPropertyChangedSignal("AbsoluteSize"), fitLandscapeSurface)
+            scope:Connect(screen:GetPropertyChangedSignal("AbsolutePosition"), fitLandscapeSurface)
+        end
+        scope:Connect(screen:GetPropertyChangedSignal("ScreenInsets"), fitLandscapeSurface)
+        local ok, signal = pcall(GuiService.GetPropertyChangedSignal, GuiService, "TopbarInset")
+        if ok then
+            scope:Connect(signal, fitLandscapeSurface)
+        end
+        fitLandscapeSurface()
+    end
     geometry:Layout()
     scope:Connect(window.Nav:GetPropertyChangedSignal("AbsoluteWindowSize"), function()
         if window.LandscapeSidebar then
             window.Navigation:Reveal(window.Active)
         end
     end)
-    for _, property in ipairs({ "TouchEnabled", "PreferredInput" }) do
+    for _, property in ipairs({ "TouchEnabled", "KeyboardEnabled", "PreferredInput" }) do
         local ok, signal = pcall(Input.GetPropertyChangedSignal, Input, property)
         if ok then
             scope:Connect(signal, function()
+                fitLandscapeSurface()
                 geometry:Layout()
             end)
         end
