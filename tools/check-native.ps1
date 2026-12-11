@@ -193,6 +193,13 @@ try {
             if (!$window -or !$launcher -or !$stone -or [bool]$sidebar -ne $capture.ExpectSidebar) {
                 throw "Incorrect navigation or launcher for $destination"
             }
+            if ($capture.Size -eq '320x568' -and !$capture.Resize) {
+                $trigger = $scene.nodes | Where-Object { $_.visible -and $_.class -eq 'TextButton' -and $_.path -like '*Active project.Content.InlineControls.*' } | Select-Object -First 1
+                $menu = $scene.nodes | Where-Object { $_.visible -and $_.name -eq 'DropdownOptions' } | Select-Object -First 1
+                if (!$trigger -or !$menu -or !($menu.rect[1] -ge ($trigger.rect[1] + $trigger.rect[3]) -or ($menu.rect[1] + $menu.rect[3]) -le $trigger.rect[1]) -or $menu.scroll.canvas[3] -le $menu.rect[3]) {
+                    throw "Expected the compact menu to leave its trigger uncovered and retain scrolling in $destination"
+                }
+            }
             $button, $icon = $launcher.rect, $stone.rect
             if ($launcher.props.text -or [math]::Abs(($button[0] + $button[2] / 2) - ($icon[0] + $icon[2] / 2)) -gt 1 -or
                 [math]::Abs(($button[1] + $button[3] / 2) - ($icon[1] + $icon[3] / 2)) -gt 1) {

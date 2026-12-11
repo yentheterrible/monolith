@@ -523,6 +523,13 @@ function Controls.Dropdown(section, options)
             if rowsBelow >= 2 then
                 visibleRows = math.min(visibleRows, rowsBelow)
             end
+        elseif window.UseDrawer then
+            local top = control.AbsolutePosition.Y - window.Overlay.AbsolutePosition.Y
+            local bottom = window.Overlay.AbsoluteSize.Y - top - control.AbsoluteSize.Y
+            local availableRows = math.floor((math.max(top, bottom) - 27) / rowHeight)
+            if availableRows >= 2 then
+                visibleRows = math.min(visibleRows, availableRows)
+            end
         end
         local panel, scope, finish = UI.Popup(window.Overlay, control, 170, visibleRows * rowHeight + 12, function()
             if close then

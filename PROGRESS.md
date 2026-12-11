@@ -85,3 +85,9 @@ The supplied Appearance reference matches the Native Foundation story introduced
 The branch recovered at dc38589. Restored readable recovery instructions and fixed notification reflow when progress is added or cleared. The source/bundle assertion suite now exercises all 40 registered component constructors, including the TextInput alias. This establishes constructor and behavior coverage, with individual input-device and asset restrictions recorded in the release guide.
 
 Strict validation passed with 94 native renders. Inspected the original Appearance scene, desktop and compact notification stacks, mobile topbars, and the dense portrait settings page. The creation/destruction fixture peaked at 445, 5,205 and 5,520 descendants, with zero retained, matching the starting tip. The compact dropdown can overlap its own trigger at 320 pixels when all six rows are requested. The next cycle targets that placement.
+
+## Release checkpoint 2
+
+The compact drawer dropdown now sizes its visible rows to the larger available side of the trigger. The 320 × 568 native check verifies that the menu leaves its trigger visible and the canvas still scrolls. A separate touch replay selected Project 0984 and dismissed the menu. The 1920 × 1080 Appearance preview retained the original eight-pixel inset sidebar.
+
+The final strict suite passed all 94 native captures, formatting, lint, compilation, Luau LSP, source and distribution runtime checks, and lifecycle fixtures. Component behavior coverage spans all 40 registered constructors across the harnesses. Existing replay and engine checks cover window controls, visibility shortcuts, touch resizing, launcher stacking and cleanup, and style inheritance. The performance fixture remained at 445, 5,205 and 5,520 peak engine descendants with zero retained. See docs/release-verification.md for the real-client checklist and public release constraints.
