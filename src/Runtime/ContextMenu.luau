@@ -89,6 +89,7 @@ function ContextMenu.Open(window, anchor, options)
             handlers[button] = activate
         end
     end
+    UI.BindOverlay(scope, panel, window)
     if #enabled > 0 then
         local cursor
         local function focus(index)

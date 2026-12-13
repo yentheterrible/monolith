@@ -14,6 +14,15 @@ local Theme = require(script.Parent.Theme)
 local C = UI.Color
 local Controls = {}
 
+local bySurface = {
+    [C.Window:ToHex()] = "Window",
+    [C.Surface:ToHex()] = "Group",
+    [C.Hover:ToHex()] = "Hover",
+    [C.Control:ToHex()] = "Control",
+    [C.Rule:ToHex()] = "Border",
+    [C.Edge:ToHex()] = "Border",
+    [C.Text:ToHex()] = "Text",
+}
 local function row(section, options, widgets, scope, handle)
     local props = table.clone(options)
     props.Icons = section.Window.Icons
@@ -36,14 +45,6 @@ local function row(section, options, widgets, scope, handle)
     local family = options.AppearanceFamily or ""
     local raw = options.ItemAppearance
     local visuals, corners, borders = {}, {}, {}
-    local bySurface = {
-        [C.Window:ToHex()] = "Window",
-        [C.Surface:ToHex()] = "Group",
-        [C.Hover:ToHex()] = "Hover",
-        [C.Control:ToHex()] = "Control",
-        [C.Rule:ToHex()] = "Border",
-        [C.Edge:ToHex()] = "Border",
-    }
     local function capture(item)
         if item:IsA("UIStroke") then
             table.insert(
@@ -53,7 +54,13 @@ local function row(section, options, widgets, scope, handle)
         elseif item:IsA("UICorner") and item.Parent.Parent == composition.Controls then
             table.insert(corners, { Object = item, Radius = item.CornerRadius })
         elseif item:IsA("GuiObject") then
-            local fill = if item.BackgroundTransparency < 1 and family ~= "Toggle"
+            local managed = family == "Checkbox"
+                or family == "TriStateCheckbox"
+                or family == "SegmentedControl"
+                or family == "RadioGroup"
+            local fill = if item.BackgroundTransparency < 1
+                    and family ~= "Toggle"
+                    and not (managed and (item:IsA("TextButton") or item.BackgroundColor3 == C.Window))
                 then bySurface[item.BackgroundColor3:ToHex()]
                 else nil
             local isText = item:IsA("TextButton") or item:IsA("TextLabel") or item:IsA("TextBox")
@@ -61,8 +68,9 @@ local function row(section, options, widgets, scope, handle)
                 fill = "Input"
             end
             if fill or isText then
-                local foreground = if isText and item.TextColor3 == C.Text
-                    then "Text"
+                local foreground = if managed
+                    then nil
+                    elseif isText and item.TextColor3 == C.Text then "Text"
                     elseif isText and item.TextColor3 == C.Muted then "Muted"
                     else nil
                 table.insert(visuals, {
@@ -87,12 +95,14 @@ local function row(section, options, widgets, scope, handle)
         Muted = true,
         Icon = true,
         Secondary = true,
+        DisabledText = true,
         Window = true,
         Group = true,
         Hover = true,
         Pressed = true,
         Control = true,
         Input = true,
+        Placeholder = true,
         Border = true,
         Separator = true,
         Primary = true,
@@ -108,14 +118,28 @@ local function row(section, options, widgets, scope, handle)
         local function color(role, fallback)
             return overrides.Colors[role] or theme:Color(role, fallback)
         end
-        composition.Label.SetTextColors(color("Text"), color("Secondary") or color("Muted"))
+        composition.Label.SetTextColors(
+            if handle and handle.Disabled then color("DisabledText", color("Text")) else color("Text"),
+            color("Secondary") or color("Muted")
+        )
         composition.Label.SetIconColor(color("Icon"))
         composition.Label.SetTypography(style.Typography)
+        if family == "Heading" or family == "Paragraph" then
+            local title = composition.Label.Title
+            if family == "Heading" then
+                title.TextSize = style.Typography.HeadingSize or 20
+                title.FontFace = Appearance.Font(style.Typography, UI.Medium)
+            else
+                title.TextSize = style.Typography.DetailSize or 15
+                title.TextColor3 = color("Muted", C.Muted)
+            end
+        end
         if style.Geometry.ControlHeight and (family == "Button" or family == "Input") then
             local item = widgets[1]
             item.Size = UDim2.new(item.Size.X.Scale, item.Size.X.Offset, 0, style.Geometry.ControlHeight)
         end
         composition.SetMetrics(style.Geometry)
+
         if composition.Divider then
             composition.Divider.BackgroundColor3 = color("Separator", C.Rule)
         end
@@ -125,11 +149,15 @@ local function row(section, options, widgets, scope, handle)
                 else corner.Radius
         end
         for _, border in ipairs(borders) do
+            border.Object.Color = color("Border", border.Color)
             border.Object.Thickness = style.Geometry.BorderThickness or border.Size
             border.Object.Transparency = style.Geometry.BorderTransparency or border.Alpha
         end
         for _, entry in ipairs(visuals) do
             local item = entry.Object
+            if item:IsA("TextBox") and family == "DataTable" then
+                item.PlaceholderColor3 = color("Placeholder", C.Muted)
+            end
             if entry.Face then
                 item.FontFace = Appearance.Font(style.Typography, entry.Face)
                 if entry.Foreground then
@@ -219,7 +247,8 @@ local function row(section, options, widgets, scope, handle)
                 return false, "Expected a disabled flag on a live component"
             end
             handle.Disabled = disabled
-            composition.Label.Title.TextTransparency = if disabled then 0.34 else 0
+            paintAppearance()
+            composition.Label.Title.TextTransparency = if disabled then 0.27 else 0
             for item, initial in pairs(original) do
                 if item.Parent then
                     item.Interactable = not disabled and initial.Interactable
@@ -377,7 +406,7 @@ function Controls.Toggle(section, options)
         control.BackgroundColor3 = if hovered then track:Lerp(C.Text, 0.16) else track
         dot.BackgroundColor3 = if value
             then colors.AccentForeground or window.Theme.Colors.AccentForeground or Color3.fromHex("F2F5FA")
-            else colors.Text or window.Theme:Color("Text", C.Text)
+            else colors.Text or Color3.fromHex("EDEEF0")
         local position = UDim2.fromOffset(if value then 21 else 3, 3)
         if painted == nil then
             dot.Position = position
@@ -550,7 +579,7 @@ function Controls.Dropdown(section, options)
             if restoreFocus and window.PageVisible(section) and handle.Root.Visible and not handle.Disabled then
                 Gui.SelectedObject = control
             end
-            edge.Color = if focused then focusColor else C.Rule
+            edge.Color = if focused then focusColor else window.Theme:Color("Border", C.Rule)
             edge.Transparency = if focused then 0.32 else 0.15
             chevron.Rotation = 0
         end
@@ -574,9 +603,14 @@ function Controls.Dropdown(section, options)
             ScrollingDirection = Enum.ScrollingDirection.Y,
         })
         local entries = {}
+        -- Exactly one value can be selected, even as rows recycle.
+        local mark = UI.Frame(panel, 132, 0, 20, rowHeight)
+        mark.Name = "SelectionMark"
+        mark.Visible = false
+        local check = icons:CreateInterface(mark, "lucide:check", C.Text)
         local activeIndex = indices[handle:GetValue()]
         for slot = 1, math.min(#choices, visibleRows + 1) do
-            local entry = { Index = 0, Hovered = false }
+            local entry = { Index = 0, Hovered = false, Selected = false }
             local button = UI.Button(scope, scroll, "", function()
                 local choice = choices[entry.Index]
                 if choice then
@@ -588,19 +622,20 @@ function Controls.Dropdown(section, options)
             button.Selectable = false
             local label = UI.Label(button, "", 10, 0, 115, rowHeight, 16)
             label.TextTruncate = Enum.TextTruncate.AtEnd
-            local mark = UI.Frame(button, 132, 0, 20, rowHeight)
-            icons:CreateInterface(mark, "lucide:check", C.Text)
             local function paint()
                 local active = entry.Hovered or entry.Index == activeIndex
-                button.BackgroundColor3 = if mark.Visible
+                button.BackgroundColor3 = if entry.Selected
                     then window.Theme:Color("Selected", window.Theme:Color("AccentSurface", C.Control))
                     elseif active then window.Theme:Color("Hover", C.Hover)
                     else window.Theme:Color("Control", C.Control)
                 label.TextColor3 = window.Theme:Color(
-                    if mark.Visible then "SelectedText" else "Text",
+                    if entry.Selected then "SelectedText" else "Text",
                     window.Theme:Color("Text", C.Text)
                 )
-                button.BackgroundTransparency = if active then 0 elseif mark.Visible then 0.45 else 1
+                if entry.Selected then
+                    UI.TintIcon(check, label.TextColor3)
+                end
+                button.BackgroundTransparency = if active then 0 elseif entry.Selected then 0.45 else 1
             end
             scope:Connect(button.MouseEnter, function()
                 entry.Hovered = true
@@ -610,12 +645,13 @@ function Controls.Dropdown(section, options)
                 entry.Hovered = false
                 paint()
             end)
-            entry.Button, entry.Label, entry.Mark, entry.Paint = button, label, mark, paint
+            entry.Button, entry.Label, entry.Paint = button, label, paint
             entries[slot] = entry
         end
         local function repaint()
             local first = math.floor(scroll.CanvasPosition.Y / rowHeight) + 1
             local selected = handle:GetValue()
+            local target
             for slot, entry in ipairs(entries) do
                 local index = first + slot - 1
                 local choice = choices[index]
@@ -628,10 +664,17 @@ function Controls.Dropdown(section, options)
                     entry.Button.Text = choice
                     entry.Label.Text = choice
                     entry.Label.FontFace = if choice == selected then UI.Medium else UI.Font
-                    entry.Mark.Visible = choice == selected
+                    entry.Selected = choice == selected
+                    if entry.Selected then
+                        target = entry.Button
+                    end
                     entry.Paint()
                 end
             end
+            if target and mark.Parent ~= target then
+                mark.Parent = target
+            end
+            mark.Visible = target ~= nil
         end
         local function reveal(index)
             local top = (index - 1) * rowHeight
@@ -645,7 +688,7 @@ function Controls.Dropdown(section, options)
             repaint()
         end
         repaintPopup = repaint
-        window.Theme:Bind(scope, repaint)
+        window.Theme:BindColors(scope, nil, repaint)
         scope:Connect(scroll:GetPropertyChangedSignal("CanvasPosition"), repaint)
         scope:Connect(Input.InputBegan, function(input)
             if close ~= dismiss or input.UserInputType ~= Enum.UserInputType.Keyboard or Input:GetFocusedTextBox() then
@@ -685,10 +728,11 @@ function Controls.Dropdown(section, options)
         edge.Transparency = 0.32
     end)
     local function paintDropdown(colors)
+        edge.Color = if focused or close then focusColor else colors.Border or C.Rule
         valueLabel.TextColor3 = colors.Text or C.Text
         UI.TintIcon(chevron, colors.MutedIcon or colors.Muted or C.Muted, if handle.Disabled then 0.42 else 0)
     end
-    window.Theme:BindColors(handle.Scope, { Text = true, Muted = true, MutedIcon = true }, paintDropdown)
+    window.Theme:BindColors(handle.Scope, { Text = true, Muted = true, MutedIcon = true, Border = true }, paintDropdown)
     paintDropdown(window.Theme.Colors)
     window.Theme:BindColors(handle.Scope, { Focus = true }, function(colors)
         focusColor = colors.Focus or C.Focus
@@ -699,7 +743,7 @@ function Controls.Dropdown(section, options)
     handle.Scope:Connect(control.SelectionLost, function()
         focused = false
         if not close then
-            edge.Color = C.Rule
+            edge.Color = window.Theme:Color("Border", C.Rule)
             edge.Transparency = 0.15
         end
     end)
@@ -756,9 +800,10 @@ local function textInput(section, options, search)
         handle:GetValue(),
         0,
         0,
-        options.Width or (if search then 188 else 146),
+        options.Width or (if options.Multiline then 244 elseif search then 196 else 170),
         if search then 36 elseif options.Multiline then (options.Height or 78) else nil
     )
+    control.TextSize = 15
     control.MultiLine = not search and options.Multiline == true
     if control.MultiLine then
         control.TextWrapped = true
@@ -773,7 +818,7 @@ local function textInput(section, options, search)
     end
     control.PlaceholderText = options.Placeholder or (if search then "Search" else "")
     local theme = section.Window.Theme
-    local placeholder = control.PlaceholderColor3
+    local placeholder = Color3.fromHex("AAB1C0")
     local function paintInput(colors)
         control.PlaceholderColor3 = section.Window.Appearance:Overrides(
             options.AppearanceFamily,
@@ -794,7 +839,12 @@ local function textInput(section, options, search)
         control.TextXAlignment = Enum.TextXAlignment.Left
         local iconSlot = UI.Frame(widget, 8, 0, 16, widget.Size.Y.Offset)
         iconSlot.ZIndex = control.ZIndex + 1
-        section.Window.Icons:CreateInterface(iconSlot, "lucide:search", C.Muted)
+        local searchIcon = section.Window.Icons:CreateInterface(iconSlot, "lucide:search", C.Muted)
+        local function tint(colors)
+            UI.TintIcon(searchIcon, colors.MutedIcon or colors.Muted or C.Muted)
+        end
+        theme:BindColors(handle.Scope, { MutedIcon = true, Muted = true }, tint)
+        tint(theme.Colors)
         local padding = UI.New("UIPadding", control)
         padding.PaddingLeft = UDim.new(0, 30)
         padding.PaddingRight = UDim.new(0, 9)
@@ -913,6 +963,7 @@ function Controls.ColorPicker(section, options)
         local settings = table.clone(options)
         settings.Icons = section.Window.Icons
         settings.Material = section.Window.Material
+        settings.Window = section.Window
         settings.Motion = section.Window.Motion
         settings.OnPreview = function(value)
             paint(value)

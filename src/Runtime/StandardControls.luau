@@ -1,3 +1,4 @@
+local Theme = require(script.Parent.Theme)
 local Scope = require(script.Parent.Scope)
 local UI = require(script.Parent.UI)
 local C = UI.Color
@@ -137,6 +138,9 @@ return function(Controls, row, make)
                 elseif hovered then theme:Color("Hover", C.Hover)
                 else theme:Color("Unchecked", theme:Color("Control", C.Control))
             window.Motion:Play(scope, "Controls", button, { BackgroundColor3 = fill })
+            local ink = theme.Colors.AccentForeground or Theme.Foreground(fill)
+            UI.TintIcon(tick, ink)
+            mixed.BackgroundColor3 = ink
             border.Enabled = value == false
         end
         scope:Connect(button.MouseEnter, function()
@@ -149,7 +153,7 @@ return function(Controls, row, make)
         end)
         row(section, options, { button }, scope, handle)
         handle.Paint(handle:GetValue())
-        section.Window.Theme:Bind(scope, function()
+        section.Window.Theme:BindColors(scope, nil, function()
             handle.Paint(handle:GetValue())
         end)
         return handle
@@ -249,7 +253,7 @@ return function(Controls, row, make)
                 hover = false
                 render()
             end)
-            section.Window.Theme:Bind(scope, render)
+            section.Window.Theme:BindColors(scope, nil, render)
             table.insert(states, render)
         end
         handle.Paint = function()
@@ -417,19 +421,12 @@ return function(Controls, row, make)
         return Controls.Input(section, settings)
     end
 
-    local function textRow(section, options, kind)
+    local function textRow(section, options)
         assert(type(options.Title) == "string", "Text control requires a Title")
         local scope = Scope.new()
         local handle = {}
         local root = row(section, options, {}, scope, handle)
         local title = root:FindFirstChild("Title", true)
-        if kind == "heading" then
-            title.TextSize = 20
-            title.FontFace = UI.Medium
-        elseif kind == "paragraph" then
-            title.TextSize = 15
-            title.TextColor3 = C.Muted
-        end
         if options.RichText then
             title.RichText = true
         end
@@ -444,20 +441,20 @@ return function(Controls, row, make)
     end
 
     function Controls.Label(section, options)
-        return textRow(section, options, "label")
+        return textRow(section, options)
     end
 
     function Controls.Heading(section, options)
-        return textRow(section, options, "heading")
+        return textRow(section, options)
     end
 
     function Controls.Paragraph(section, options)
-        return textRow(section, options, "paragraph")
+        return textRow(section, options)
     end
 
     function Controls.RichText(section, options)
         local settings = table.clone(options)
         settings.RichText = true
-        return textRow(section, settings, "label")
+        return textRow(section, settings)
     end
 end

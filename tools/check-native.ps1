@@ -36,6 +36,7 @@ try {
         @{ File = 'standard-components'; Marker = 'StandardComponentsPassed'; Seconds = 3 },
         @{ File = 'core-experience'; Marker = 'CoreExperiencePassed'; Seconds = 3 },
         @{ File = 'navigation-groups'; Marker = 'NavigationGroupsPassed'; Seconds = 2 },
+        @{ File = 'stability'; Marker = 'StabilityPassed'; Seconds = 63 },
         @{ File = 'performance'; Marker = 'PerformancePassed'; Seconds = 5 }
     )) {
         $fixtureResult = & "$cache/ree/ree.exe" run --offline --seconds $fixture.Seconds --rojo tests/runtime.project.json --harness "tests/$($fixture.File).harness.luau"
@@ -144,7 +145,7 @@ try {
     }
     $resizeBaselines = @{}
     foreach ($preset in @('Graphite', 'Midnight', 'Slate', 'OLED', 'HighContrastDark', 'Light')) {
-        $captures += @{ Story = 'ThemePresets'; Size = '1120x760'; Name = "Theme-$preset"; Preset = $preset }
+        $captures += @{ Story = 'NativeFoundation'; Size = '1120x760'; Name = "Theme-$preset"; Preset = $preset }
     }
     foreach ($capture in $captures) {
         $name = if ($capture.Name) { $capture.Name } else { "$($capture.Story)-$($capture.Size)" }

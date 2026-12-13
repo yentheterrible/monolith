@@ -396,6 +396,11 @@ local function checkAdvanced(Monolith, target)
         end,
     }))
     assert(window.Modal and dialog.Root)
+    local link = section:NavigationRow({
+        Title = "Open display",
+        Description = "Display settings",
+        OnActivated = function() end,
+    })
     assert(window:SetReducedMotion(true))
     local accent, control = Color3.fromHex("8CEFD0"), Color3.fromHex("D9E3EE")
     local foreground, text = Color3.fromHex("15271F"), Color3.fromHex("182531")
@@ -403,6 +408,7 @@ local function checkAdvanced(Monolith, target)
     local primary, secondary = dialog.Root:FindFirstChild("Apply"), dialog.Root:FindFirstChild("Cancel")
     assert(primary.BackgroundColor3 == accent and primary.TextColor3 == foreground, "Open dialog lost its accent")
     assert(secondary.BackgroundColor3 == control and secondary.TextColor3 == text, "Open dialog lost its theme")
+    assert(link.Label.Title.TextColor3 == text, "Navigation row kept stale text after a theme change")
     assert(dialog:Close() and not dialog:Close() and closed == 1 and not window.Modal)
     window:Destroy()
     assert(not progress:SetValue(0.2) and not multi:SetValue({}))

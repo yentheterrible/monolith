@@ -56,6 +56,7 @@ local function mount(props)
     local window = Monolith.CreateWindow(target, {
         Title = "Monolith",
         Subtitle = "Preferences",
+        ThemePreset = controls.Preset or "Graphite",
         Material = { Opaque = controls.Opaque, Lighting = controls.Effects, Shadows = controls.Effects },
     })
     local appearance = window:CreateTab({ Title = "Appearance", Icon = "lucide:sun" })
@@ -70,9 +71,13 @@ local function mount(props)
         Id = "theme",
         Title = "Theme",
         Description = "The palette used by this workspace.",
-        Options = { "Graphite", "Midnight", "Slate" },
+        Options = window:GetThemePresets(),
+        Default = controls.Preset or "Graphite",
+        Callback = function(value)
+            window:UseTheme(value)
+        end,
     })
-    display:ColorPicker({ Id = "accent", Title = "Accent color", Default = Color3.fromHex("72B4F1") })
+    display:ColorPicker({ Id = "accent", Title = "Accent color", Default = window:GetTheme().Accent })
     display:Slider({ Id = "textSize", Title = "Text size", Min = 13, Max = 22, Default = 16 })
 
     local navigation = appearance:Section({ Title = "Navigation" })
@@ -114,6 +119,13 @@ local function mount(props)
 end
 
 return {
-    controls = { Bright = false, Busy = false, Plain = false, Opaque = false, Effects = true },
+    controls = {
+        Preset = { "Graphite", "Midnight", "Slate", "OLED", "HighContrastDark", "Light" },
+        Bright = false,
+        Busy = false,
+        Plain = false,
+        Opaque = false,
+        Effects = true,
+    },
     story = mount,
 }

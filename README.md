@@ -1,11 +1,10 @@
 <div align="center">
 
-# M O N O L I T H
+# Monolith
 
-**A refined interface framework for Luau.**
+**A Luau UI library.**
 
-Inspired by the precision of Raycast and the familiar interaction patterns of macOS.<br>
-Build anything from a compact settings panel to a complete multi-window application.
+Inspired by macOS and Raycast. Built for small settings panels and larger applications.
 
 [![Version](https://img.shields.io/badge/version-0.1.0--dev-313640?style=flat-square&labelColor=17191e)](CHANGELOG.md)
 [![Language](https://img.shields.io/badge/language-Luau-313640?style=flat-square&labelColor=17191e)](src)
@@ -16,9 +15,16 @@ Build anything from a compact settings panel to a complete multi-window applicat
 
 <br>
 
-<img src="docs/previews/NativeFoundation.png" alt="Monolith Appearance window in the original Graphite style" width="900">
+<img src="docs/previews/Monolith-Hub.png" alt="Monolith Hub with session and game settings" width="900">
 
-<sub>Monolith Hub · <a href="docs/previews/MobileHub.png">Mobile landscape</a> · <a href="docs/previews/CompactHub.png">Compact Hub</a></sub>
+<sub><a href="docs/showcase.md">Showcase gallery</a> · <a href="docs/previews/Horizon.png">Mobile landscape</a> · <a href="docs/previews/Axiom.png">Light theme</a> · <a href="docs/previews/Obsidian.png">OLED theme</a></sub>
+
+<details>
+<summary>All native previews · desktop, mobile, overlays and six themes</summary>
+
+[Monolith · Session and display settings](docs/previews/Monolith-Hub.png) · [Encore · Audio, camera and profile actions](docs/previews/Encore.png) · [Axiom · Party loadout and keybinds](docs/previews/Axiom.png) · [Obsidian · Loadouts, gear tree and inventory](docs/previews/Obsidian.png) · [Nexus · Matchmaking and player colors](docs/previews/Nexus.png) · [Solstice · Session profiles](docs/previews/Solstice.png) · [Drift · Lap times and top speed](docs/previews/Drift.png) · [Vanta · Search, grouped settings and tabs](docs/previews/Vanta.png) · [Compact Hub · Horizontal navigation](docs/previews/Compact-Hub.png) · [Summit · Region selection](docs/previews/Summit.png) · [Color editor · Channels, transparency and presets](docs/previews/Color-Editor.png) · [Command palette · Commands and settings](docs/previews/Command-Palette.png) · [Notifications · Session update](docs/previews/Notifications.png) · [Dialog · Server details](docs/previews/Dialog.png) · [Horizon · Touch controls and launcher](docs/previews/Horizon.png) · [Landscape · Two-column color editor](docs/previews/Landscape-Color.png) · [Landscape · Compact tabs](docs/previews/Mobile-Horizontal.png) · [Graphite](docs/previews/Theme-Graphite.png) · [Midnight](docs/previews/Theme-Midnight.png) · [Slate](docs/previews/Theme-Slate.png) · [OLED](docs/previews/Theme-OLED.png) · [HighContrastDark](docs/previews/Theme-HighContrastDark.png) · [Light](docs/previews/Theme-Light.png)
+
+</details>
 
 </div>
 
@@ -26,9 +32,7 @@ Build anything from a compact settings panel to a complete multi-window applicat
 
 ## Overview
 
-Monolith is a standalone, component-based Luau UI library. It combines a consistent visual system with structured navigation, reusable controls, configurable appearance and application-level utilities.
-
-The focus is on **cohesion, flexibility and maintainability** rather than simply accumulating widgets. Windows, sections, controls, profiles and overlays are designed to work together under a single framework.
+Monolith is a standalone Luau UI library with reusable components, window management, themes, profiles and overlays. The goal is to keep the API consistent without sacrificing control over how the interface looks and behaves.
 
 | Interface | Application |
 | :--- | :--- |
@@ -253,7 +257,7 @@ local Table = Section:DataTable({
     },
     Rows = {
         { name = "Profiles", count = 12 },
-        { name = "Themes", count = 5 },
+        { name = "Themes", count = 6 },
         { name = "Controls", count = 24 },
     },
 })
@@ -318,7 +322,7 @@ Extras:DependsOn(Automatic)
 ## Appearance
 
 <div align="center">
-<img src="https://monolith.yentheterrible.workers.dev/assets/color.webp" alt="Monolith color editor showing color, transparency and preset controls" width="720">
+<img src="docs/previews/Color-Editor.png" alt="Monolith color editor showing color, transparency and preset controls" width="720">
 <br>
 <sub>Color editor · RGB, HSV, HEX and transparency</sub>
 </div>
@@ -334,6 +338,7 @@ Monolith's appearance is built around layered graphite materials, restrained acc
 | `Slate` | Neutral slate surfaces and a soft cyan accent |
 | `OLED` | Near-black surfaces |
 | `HighContrastDark` | Stronger dark-theme contrast |
+| `Light` | Pale layered surfaces and dark text |
 
 ```lua
 Window:UseTheme("Midnight")
@@ -554,7 +559,7 @@ The development build passed offline runtime and native visual verification. The
 [Explore the visual gallery ↗](https://monolith.yentheterrible.workers.dev/docs/gallery/)
 
 <div align="center">
-<img src="https://monolith.yentheterrible.workers.dev/assets/advanced.webp" alt="Monolith advanced controls showing progress, badges, selection and gradient editing" width="720">
+<img src="docs/previews/Encore.png" alt="Encore audio settings with a range slider, mixed checkbox and profile actions" width="720">
 <br>
 <sub>Advanced controls · Status, selection and gradients</sub>
 </div>
@@ -612,7 +617,7 @@ Refer to the [icon reference](docs/icons.md) and [third-party notices](licenses/
 
 **Monolith**
 
-<sub>Built for developers who care about the interface as much as the functionality.</sub>
+<sub>Luau interface framework · in development</sub>
 
 [Documentation](https://monolith.yentheterrible.workers.dev/docs/) · [Source](src) · [Distribution](dist/Monolith.luau) · [Changelog](CHANGELOG.md) · [Issues](https://github.com/yentheterrible/monolith/issues)
 

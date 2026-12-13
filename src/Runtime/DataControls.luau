@@ -18,7 +18,7 @@ local function fullWidth(options, panel, width)
     -- Leave vertical hit targets and font sizes in pixels.
     local function stretch(parent, designWidth)
         for _, child in ipairs(parent:GetChildren()) do
-            if child:IsA("GuiObject") then
+            if child:IsA("GuiObject") and child.Name ~= "TreeDisclosure" then
                 local position, size = child.Position, child.Size
                 local childWidth = size.X.Offset
                 if childWidth > 0 and size.X.Scale == 0 then
@@ -392,6 +392,7 @@ return function(Controls, row, make)
         local panel = UI.Frame(nil, 0, 0, width, 204)
         local nodes, lookup, expanded, visible = {}, {}, {}, {}
         local slots, refresh, selected = {}, nil, nil
+        local arrows = {}
         local function flatten(list, depth)
             for _, node in ipairs(list) do
                 table.insert(visible, { Node = node, Depth = depth })
@@ -438,8 +439,27 @@ return function(Controls, row, make)
                 button.Visible = record ~= nil
                 if record then
                     local node = record.Node
-                    local symbol = if #node.Children > 0 then (if expanded[node.Id] then "⌄ " else "› ") else "  "
-                    button.Text = string.rep("  ", record.Depth) .. symbol .. node.Title
+                    local arrow = arrows[index]
+                    local branch = #node.Children > 0
+                    if branch and not arrow then
+                        arrow = section.Window.Icons:CreateInterface(button, "lucide:chevron-down", C.Muted, 16)
+                        if arrow then
+                            arrow.Name = "TreeDisclosure"
+                            arrow.Position = UDim2.new(0, -12, 0.5, 0)
+                            arrows[index] = arrow
+                            local function tint(colors)
+                                UI.TintIcon(arrow, colors.MutedIcon or colors.Muted or C.Muted)
+                            end
+                            section.Window.Theme:BindColors(scope, { Muted = true, MutedIcon = true }, tint)
+                            tint(section.Window.Theme.Colors)
+                        end
+                    end
+                    if arrow then
+                        arrow.Visible = branch
+                        arrow.Rotation = if expanded[node.Id] then 0 else -90
+                    end
+                    button.UIPadding.PaddingLeft = UDim.new(0, 31 + math.min(84, record.Depth * 14))
+                    button.Text = node.Title
                     button.BackgroundTransparency = if selected == node.Id then 0.1 else 0.65
                 end
             end
@@ -748,6 +768,13 @@ return function(Controls, row, make)
             if isError then Color3.fromHex("E89A9C") else C.Muted
         )
         label.TextWrapped = true
+        if isError then
+            local function paintError(colors)
+                label.TextColor3 = colors.Error or Color3.fromHex("E89A9C")
+            end
+            section.Window.Theme:BindColors(scope, { Error = true }, paintError)
+            paintError(section.Window.Theme.Colors)
+        end
         function handle:SetText(text)
             if scope.closed or type(text) ~= "string" then
                 return false
@@ -811,7 +838,7 @@ return function(Controls, row, make)
             if scope.closed then
                 return false
             end
-            local replacement = icons:CreateInterface(button, id, C.Text)
+            local replacement = icons:CreateInterface(button, id, section.Window.Theme:Color("Icon", C.Text))
             if not replacement then
                 return false, "Unknown icon"
             end
@@ -822,6 +849,9 @@ return function(Controls, row, make)
             return true
         end
         assert(handle:SetButtonIcon(options.ButtonIcon))
+        section.Window.Theme:BindColors(scope, { Icon = true, Text = true }, function(colors)
+            UI.TintIcon(icon, colors.Icon or colors.Text or C.Text)
+        end)
         return own(section, row, options, button, scope, handle)
     end
 end

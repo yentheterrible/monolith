@@ -1,5 +1,4 @@
 local UI = require(script.Parent.UI)
-local Theme = require(script.Parent.Theme)
 local drawSymbol = require(script.Parent.Symbols)
 local Editor = {}
 local C = UI.Color
@@ -207,7 +206,12 @@ function Editor.Open(host, anchor, current, options, recent, finish)
     local function clipboardIcon(button, identifier, label)
         button.Name = label
         button.TextTransparency = 1
-        options.Icons:CreateInterface(button, identifier, C.Text)
+        local icon = options.Icons:CreateInterface(button, identifier, C.Text)
+        local function tintClipboard(colors)
+            UI.TintIcon(icon, colors.Icon or colors.Text or C.Text)
+        end
+        options.Window.Theme:BindColors(scope, { Icon = true, Text = true }, tintClipboard)
+        tintClipboard(options.Window.Theme.Colors)
         local tooltip = UI.Frame(panel, 246, 314, 120, 23, C.Control, 6)
         tooltip.ZIndex = 5
         tooltip.Visible = false
@@ -317,25 +321,12 @@ function Editor.Open(host, anchor, current, options, recent, finish)
         close(true)
     end, 92, 36)
     apply.Position = UDim2.fromOffset(274, 494)
-    local colors = options.Material and options.Material.Colors or {}
-    local accent = colors.Accent or C.Accent
-    for _, item in ipairs(panel:GetDescendants()) do
-        if item:IsA("TextLabel") or item:IsA("TextButton") or item:IsA("TextBox") then
-            item.TextColor3 = if item.TextColor3 == C.Muted then colors.Muted or C.Muted else colors.Text or C.Text
-            if item:IsA("TextBox") then
-                item.BackgroundColor3 = colors.Input or C.Control
-            end
-        end
+    UI.BindOverlay(scope, panel, options.Window, apply)
+    local function tintClose(colors)
+        UI.TintIcon(closeIcon, colors.MutedIcon or colors.Muted or C.Muted)
     end
-    UI.TintIcon(closeIcon, colors.MutedIcon or colors.Muted or C.Muted)
-    apply.TextColor3 = Theme.Foreground(accent)
-    UI.StyleButton(
-        apply,
-        accent,
-        colors.AccentHover or accent:Lerp(white, 0.12),
-        colors.AccentPressed or accent:Lerp(black, 0.12),
-        options.Motion
-    )
+    options.Window.Theme:BindColors(scope, { MutedIcon = true, Muted = true }, tintClose)
+    tintClose(options.Window.Theme.Colors)
     paint(false)
     return function()
         close(false)

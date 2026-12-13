@@ -319,9 +319,11 @@ return function(Controls, row, make)
             end, 94, 28)
             done.Position = UDim2.fromOffset(218, 304)
             scope:Connect(search:GetPropertyChangedSignal("Text"), filter)
+            UI.BindOverlay(scope, panel, section.Window, done)
+            section.Window.Theme:Bind(scope, paint)
             filter()
         end
-        control = UI.Button(handle.Scope, nil, "", open, options.Width or 174, 32)
+        control = UI.Button(handle.Scope, nil, "", open, options.Width or 170, 32)
         control.BackgroundTransparency = 0.4
         control.TextTransparency = 1
         UI.New("UIStroke", control, {
@@ -329,13 +331,18 @@ return function(Controls, row, make)
             Color = C.Rule,
             Transparency = 0.15,
         })
-        local valueLabel = UI.Label(control, "", 12, 0, 1, 32, 15)
+        local valueLabel = UI.Label(control, "", 14, 0, 1, 32, 16)
         valueLabel.Size = UDim2.new(1, -46, 0, 32)
         valueLabel.FontFace = UI.Medium
         valueLabel.TextTruncate = Enum.TextTruncate.AtEnd
         local slot = UI.Frame(control, 0, 0, 26, 32)
         slot.Position = UDim2.new(1, -30, 0, 0)
-        section.Window.Icons:CreateInterface(slot, "lucide:chevron-down", C.Muted)
+        local glyph = section.Window.Icons:CreateInterface(slot, "lucide:chevron-down", C.Muted)
+        local function tint(colors)
+            UI.TintIcon(glyph, colors.MutedIcon or colors.Muted or C.Muted)
+        end
+        section.Window.Theme:BindColors(handle.Scope, { MutedIcon = true, Muted = true }, tint)
+        tint(section.Window.Theme.Colors)
         handle.Paint = function()
             control.Text = summary()
             valueLabel.Text = control.Text
@@ -504,6 +511,7 @@ return function(Controls, row, make)
                 end
             end, 86, 28)
             apply.Position = UDim2.fromOffset(254, 344)
+            UI.BindOverlay(scope, panel, section.Window, apply)
             sync()
         end
         control = UI.Button(handle.Scope, nil, "", open, options.Width or 170, 32)

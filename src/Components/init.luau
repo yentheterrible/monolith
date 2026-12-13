@@ -383,6 +383,9 @@ function Components.Row(parent: Instance, options: Options)
         attachDivider(root, divider)
     end
     local function setMetrics(settings)
+        if rowPadding == (settings.Padding or theme.Padding) and gap == (settings.Gap or theme.Gap) then
+            return
+        end
         rowPadding = settings.Padding or theme.Padding
         gap = settings.Gap or theme.Gap
         inset.PaddingLeft, inset.PaddingRight = UDim.new(0, rowPadding), UDim.new(0, rowPadding)
@@ -418,9 +421,10 @@ function Components.NavigationRow(parent: Instance, options: Options)
         end)
     end
     local props = table.clone(options)
+    local disclosure: GuiObject? = nil
     if props.Controls == nil then
         local chevron = UI.Frame(nil, 0, 0, 20, 23)
-        drawSymbol(chevron, "Forward", theme.Muted, 14)
+        disclosure = drawSymbol(chevron, "Forward", theme.Muted, 14)
         props.Controls = { chevron }
         props.LabelFraction = props.LabelFraction or 1
     end
@@ -433,7 +437,7 @@ function Components.NavigationRow(parent: Instance, options: Options)
         divider.BackgroundTransparency = 0.72
         attachDivider(button, divider)
     end
-    return { Root = button, Controls = item.Controls }
+    return { Root = button, Controls = item.Controls, Label = item.Label, Disclosure = disclosure }
 end
 
 function Components.Statistic(parent: Instance, options: Options)
@@ -442,10 +446,10 @@ function Components.Statistic(parent: Instance, options: Options)
     stat.LayoutOrder = options.LayoutOrder or 0
     stack(stat, true, 5)
     padding(stat, theme.Padding, theme.Padding)
-    copy(stat, options, theme.Detail, 1)
+    local label = copy(stat, options, theme.Detail, 1)
     local value = text(stat, "Value", tostring(options.Value or 0), theme.Statistic, theme.Text, medium)
     value.LayoutOrder = 1
-    return { Root = stat, Value = value }
+    return { Root = stat, Value = value, Label = label }
 end
 
 Components.Tokens = Default

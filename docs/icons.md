@@ -1,5 +1,11 @@
 # Monolith icons
 
+## Interface artwork
+
+The native interface uses 21 Lucide masks generated from the licensed paths in `preview/data/lucide.json`. Run `node tools/build-symbols.mjs` with Playwright and Chromium available when the paths change. The generated module ships in the standalone bundle. It needs no browser at runtime.
+
+The first use of a supported interface symbol decodes its mask into an editable image. If allocation fails or permissions are unavailable, Monolith uses its catalog and local fallback. Explicit catalog icons, custom mappings and sprite sheets remain supported. Verify permissions, loading and memory limits on the target device. See [third-party notices](../licenses/).
+
 ## Catalog research
 
 The Footagesus snapshot has two data formats. Lucide, Solar, Gravity UI and the original SF Symbols map attach a Roblox image ID to each name. Craft and Geist use numbered sprite sheets, pixel offsets, and pixel sizes. Craft cells are 96 × 96, and Geist cells are 128 × 128. Geist also stores ordered `Parts` references within the same namespace. Each part reuses the normal sprite lookup. [Footagesus manifest snapshot](https://github.com/Footagesus/Icons/tree/46d30c19ba7bc601d6ec794a48dc3a89568b1eec)
@@ -58,6 +64,6 @@ node tools/serve-preview.mjs
 node tools/build-icon-catalogs.mjs
 ```
 
-The preview defaults to `http://127.0.0.1:4173/`. Search supports catalog prefixes, names, and aliases. Choose a result to inspect its Roblox asset or alias target. Save and load profiles in the browser demo to test component compositions. The native layout example mounts through [default.project.json](../default.project.json). [Components capture](previews/components-browser.png) · [Catalog capture](previews/icon-catalog-browser.png) · [Native layout example](../examples/Components.story.luau)
+The browser sandbox opens the icon catalog. Its HTML controls and local vectors serve as a lookup and profile demo. Use the native gallery for layout review and Roblox for asset delivery tests. The server defaults to `http://127.0.0.1:4173/`. Search supports catalog prefixes, names, and aliases. Choose a result to inspect its Roblox asset or alias target. Save and load profiles in the browser demo to test component compositions. The native layout example mounts through [default.project.json](../default.project.json). [Showcase gallery](showcase.md) · [Native layout example](../examples/Components.story.luau)
 
 The generator parses data without executing upstream Lua. It pins Footagesus data at `46d30c19ba7bc601d6ec794a48dc3a89568b1eec` and browser vectors at `2ae16bb229ca3e980fc6568310ffdeb2e7d5d63d`. It queries Roblox for Craft atlas thumbnails and records available images for the browser. Native code uses the registered Roblox image IDs without downloading source code or using an SVG renderer. In the browser, only the 74 Solar entries with no matching local vector request a remote thumbnail.

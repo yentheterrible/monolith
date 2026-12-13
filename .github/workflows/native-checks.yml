@@ -1,6 +1,8 @@
 name: Native checks
 
 on:
+  push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -24,4 +26,15 @@ jobs:
         run: ./tools/install-native-tools.ps1
       - name: Verify standalone bundle and offline GUI scenes
         shell: pwsh
-        run: ./tools/check-native.ps1 -StrictTypes -SceneOnly
+        run: ./tools/check-native.ps1 -StrictTypes
+      - name: Render and compare native gallery
+        shell: pwsh
+        run: node tools/gallery.mjs check
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: native-gallery
+          include-hidden-files: true
+          path: |
+            .dev-tools/gallery/*/render.png
+            .dev-tools/gallery/*/scene.json

@@ -1,7 +1,0 @@
-# Monolith recovery
-
-Use the existing checkout on `development/core-experience`. The original recovery checkpoint is `e268df5`, and `194d42b` restored the original visual identity. Use the current branch tip and [PROGRESS.md](PROGRESS.md) for the latest implementation and verification state.
-
-Read [AGENTS.md](AGENTS.md) for the workspace layout and installed tools. [HANDOFF.md](HANDOFF.md) preserves the original overhaul brief. Run `pwsh -File tools/check-native.ps1 -StrictTypes` from the project checkout and rebuild `dist/Monolith.luau` with `node tools/bundle.mjs` after runtime edits.
-
-Keep checkpoint commits on the development branch. Record real-client checks separately from the emulator and native renderer.

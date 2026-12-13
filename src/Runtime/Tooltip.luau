@@ -74,7 +74,7 @@ function Tooltip.Attach(window, anchor, options)
         local function paint()
             label.TextColor3 = window.Theme:Color("Text", UI.Color.Text)
         end
-        window.Theme:Bind(owner, paint)
+        window.Theme:BindColors(owner, { Text = true }, paint)
         paint()
         label.TextWrapped = true
         label.AutomaticSize = Enum.AutomaticSize.Y

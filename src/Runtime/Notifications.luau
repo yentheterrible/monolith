@@ -140,7 +140,19 @@ function Notifications:_mount(item)
     local track = UI.Frame(panel, 26, item.Height - 13, 272, 4, C.Control, 2)
     track.Position = UDim2.new(0, 26, 1, -13)
     local progress = UI.Frame(track, 0, 0, 0, 4, color, 2)
+    local action
     local function paint()
+        track.BackgroundColor3 = window.Theme:Color("Control", C.Control)
+        if action then
+            action.TextColor3 = window.Theme:Color("Text", C.Text)
+            UI.StyleButton(
+                action,
+                track.BackgroundColor3,
+                window.Theme:Color("Hover", C.Hover),
+                window.Theme:Color("Pressed", C.Edge),
+                window.Motion
+            )
+        end
         local tint =
             window.Theme:Color(item.Kind, if item.Kind == "Info" then window.Theme.Colors.Accent else colors[item.Kind])
         if indicator then
@@ -155,6 +167,9 @@ function Notifications:_mount(item)
     window.Theme:BindColors(scope, {
         Accent = true,
         Info = true,
+        Control = true,
+        Hover = true,
+        Pressed = true,
         Success = true,
         Warning = true,
         Error = true,
@@ -175,7 +190,7 @@ function Notifications:_mount(item)
     end
     item.PaintProgress()
     if item.Action then
-        local action = UI.Button(scope, panel, item.Action.Text, function()
+        action = UI.Button(scope, panel, item.Action.Text, function()
             local callback = item.Action.Callback
             item:Dismiss()
             local ok, reason = pcall(callback)
@@ -184,6 +199,7 @@ function Notifications:_mount(item)
             end
         end, 132, 32)
         action.Position = UDim2.fromOffset(166, 36 + body)
+        paint()
     end
     table.insert(self.Active, item)
     if item.Duration > 0 then

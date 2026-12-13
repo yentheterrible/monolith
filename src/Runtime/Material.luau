@@ -96,7 +96,10 @@ local baseRoles: { [Role]: BaseRole } = {
 
 function Material.new(options: Options?, colors: { [string]: Color3 }?): Settings
     local supplied: Options = options or {}
-    local opacity = supplied.Opacity or 0.87
+    for _, flag in pairs({ supplied.Opaque, supplied.Lighting, supplied.Shadows, supplied.Borders }) do
+        assert(type(flag) == "boolean", "Expected boolean material switches")
+    end
+    local opacity = if supplied.Opacity == nil then 0.87 else supplied.Opacity
     assert(type(opacity) == "number" and opacity == opacity, "Material.Opacity must be a number")
     local function surfaceOpacity(value: number?, minimum: number): number?
         if supplied.Opaque then
@@ -128,7 +131,7 @@ Material.Default = Material.new()
 function Material.apply(target: GuiObject, role: Role, settings: Settings, customColor: Color3?)
     local baseRole = baseRoles[role]
     local profile = profiles[baseRole]
-    if settings.Targets then
+    if settings.Targets and not settings.Targets[target] then
         settings.Targets[target] = { Role = role, CustomColor = customColor }
     end
     local chosen = customColor or (settings.Colors and (settings.Colors[role] or settings.Colors[baseRole]))
@@ -153,7 +156,7 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
     target.BackgroundTransparency = transmission
 
     if settings.Lighting then
-        local light = Instance.new("UIGradient")
+        local light = (target:FindFirstChild("MaterialLight") :: UIGradient?) or Instance.new("UIGradient")
         light.Name = "MaterialLight"
         light.Rotation = profile.Angle
         target.BackgroundColor3 = Color3.new(1, 1, 1)
@@ -174,12 +177,12 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
     end
 
     if profile.Rim and settings.Borders then
-        local rim = Instance.new("UIStroke")
+        local rim = (target:FindFirstChild("MaterialRim") :: UIStroke?) or Instance.new("UIStroke")
         rim.Name = "MaterialRim"
         rim.Color = (settings.Colors and settings.Colors.Border) or Color3.fromHex("B9C2D7")
         rim.Thickness = 1
         rim.Transparency = profile.Rim
-        if settings.Lighting then
+        if settings.Lighting and not rim:FindFirstChildOfClass("UIGradient") then
             local falloff = Instance.new("UIGradient")
             falloff.Rotation = profile.Angle
             falloff.Transparency = NumberSequence.new(0.05, 0.6)
@@ -191,7 +194,7 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
     local shadowProfile = profile.Shadow
     if settings.Shadows and shadowProfile then
         local supported, shadow = pcall(function()
-            return Instance.new("UIShadow")
+            return (target:FindFirstChild("MaterialShadow") :: UIShadow?) or Instance.new("UIShadow")
         end)
         if supported then
             shadow.BlurRadius = UDim.new(0, shadowProfile[1])
@@ -218,19 +221,27 @@ function Material.refresh(settings: Settings, changed: { [string]: boolean })
     if not targets then
         return
     end
-    for target, binding in pairs(table.clone(targets)) do
+    if not (changed.Border or changed.Shadow) then
+        local relevant = false
+        for role in pairs(baseRoles) do
+            if changed[role] then
+                relevant = true
+                break
+            end
+        end
+        if not relevant then
+            return
+        end
+    end
+    for target, binding in pairs(targets) do
         if target.Parent == nil then
             targets[target] = nil
         elseif
-            (changed[binding.Role] or changed[baseRoles[binding.Role]] or changed.Border or changed.Shadow)
-            and binding.CustomColor == nil
+            changed.Border
+            or changed.Shadow
+            or (not binding.CustomColor and (changed[binding.Role] or changed[baseRoles[binding.Role]]))
         then
-            for _, child in ipairs(target:GetChildren()) do
-                if child.Name == "MaterialLight" or child.Name == "MaterialRim" or child.Name == "MaterialShadow" then
-                    child:Destroy()
-                end
-            end
-            Material.apply(target, binding.Role, settings)
+            Material.apply(target, binding.Role, settings, binding.CustomColor)
         end
     end
 end

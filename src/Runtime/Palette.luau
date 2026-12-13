@@ -407,6 +407,7 @@ function Palette:Open()
                 self:Close()
             end
         end)
+        UI.BindOverlay(scope, panel, window)
         refresh()
         task.defer(function()
             if not scope.closed and not (Input.TouchEnabled and not Input.KeyboardEnabled) then
