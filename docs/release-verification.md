@@ -25,6 +25,23 @@ The offline suite verifies window controls, launcher layout and fallback, resize
 
 The local Studio playtest rendered the Components and Configuration screens and showed navigation between them. This smoke check preceded the final viewport and profile example changes. The latest full branch is covered by the offline runtime and native capture suite.
 
+## Component checks
+
+The stability harness mounts the Components example against source and bundle. All 39 constructors share the same preset cycle and profile round trip. It checks GUI counts and cleanup, including hidden pages. Individual assertions and captures cover complementary cases.
+
+| Area | Constructors | Review focus |
+| --- | --- | --- |
+| Actions | Button, IconButton, Toggle, Checkbox, TriStateCheckbox | Primary, destructive, disabled, mixed and icon-only states |
+| Values | Slider, RangeSlider, NumberInput, Stepper, Keybind | Alignment, value bounds, reset and callback behavior |
+| Text | Input, MultilineInput, SearchField, Label, Heading, Paragraph, RichText | Placeholder contrast, wrapping, available width and hierarchy |
+| Selection | Dropdown, SearchableDropdown, MultiSelect, RadioGroup, SegmentedControl | Selection state, pooled rows, scrolling, keyboard and focus |
+| Color | ColorPicker, GradientEditor | Editor positions, channel fields and presets |
+| Collections | ListBox, DataTable, TreeView, LineChart, BarChart | Paging, filter visibility, tree disclosure and plot width |
+| Media | CodeViewer, Console, Image, ImageGallery, Viewport | Ownership and teardown. Check delivered assets and orbit input in Roblox. |
+| Feedback | Badge, Progress, Spinner, EmptyState, ErrorState | State changes, reduced motion and lifecycle |
+
+The catalog modules total about 704 KB of the 1.19 MB bundle. Removing them would break arbitrary icon names and fallback behavior. Keep lazy catalog loading and one full build. Console already shares CodeViewer, and specialized controls allocate their widgets on use. The browser sandbox remains useful for icon lookup and browser profile experiments. Only Luau renders supply the public gallery.
+
 ## Outstanding
 
 - Complete foreground, control-color, and typography coverage across override combinations. Verify gamepad navigation and text scaling in the client.
@@ -37,4 +54,10 @@ Version 0.1.0-dev is a development identifier, not a published release or a clai
 
 ## Visual refinement
 
-Responsive rows stack when the label and controls cannot fit. Collection widgets and charts use full-width rows. Searchable dropdowns share the standard dropdown visual treatment. Built-in navigation glyphs have native paths where available. Other interface image icons show a neutral placeholder until assets load. Notifications limit compact stacks, resize when progress is added or cleared, and pause their timers while hidden by the stack limit or touch portrait. Open dialogs follow theme changes. Long dialog descriptions scroll independently of the action buttons.
+Responsive rows stack when the label and controls cannot fit. Collection widgets and charts use full-width rows. Searchable dropdowns share the standard dropdown visual treatment. Essential Lucide interface marks use shared 64 px masks (32 px for the check and chevron). If editable images are unavailable the catalog renderer uses a local fallback while loading. See [icons](icons.md). Notifications limit compact stacks, resize when progress is added or cleared, and pause their timers while hidden by the stack limit or touch portrait. Open dialogs follow theme changes. Long dialog descriptions scroll independently of the action buttons.
+
+## Native gallery checks
+
+Run `node tools/gallery.mjs check` on Windows after the strict suite. The renderer checks text bounds, overlay placement and the eight Hub icon textures. The PNG comparison rejects changed dimensions or baseline hashes. A channel difference above 20 counts as a changed pixel. More than 0.3% of the image or 100 pixels in a 32 × 32 tile fails the comparison.
+
+For intentional changes, run `node tools/gallery.mjs render` and inspect every staged PNG under `.dev-tools/gallery`. Review differences against the committed images before running `node tools/gallery.mjs publish-reviewed`. Run the check again, then `node tools/gallery.mjs sync-docs ../monolith-docs` with the actual website checkout path. Commit both manifests with their PNGs. CI never updates the references.

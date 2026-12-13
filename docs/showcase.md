@@ -1,105 +1,103 @@
-# Monolith showcase
+# Native gallery
 
-Native captures from Monolith. The examples use demonstration data for Roblox sessions, loadouts, and display preferences.
+These 2× PNGs come from the Luau stories rendered offline at revision 19c6930. Each theme uses the same Preferences window. Game values are sample data. Open an image to inspect the original resolution. [Verification and regeneration](release-verification.md)
 
-### Monolith Hub
+## Application layouts
 
-[![Monolith-Hub](previews/Monolith-Hub.png)](previews/Monolith-Hub.png)
+### Monolith · Session and display settings
 
-### NativeFoundation 1120x760
+[![Monolith · Session and display settings](previews/Monolith-Hub.png)](previews/Monolith-Hub.png)
 
-[![NativeFoundation-1120x760](previews/NativeFoundation-1120x760.png)](previews/NativeFoundation-1120x760.png)
+### Encore · Audio, camera and profile actions
 
-### Compact Hub
+[![Encore · Audio, camera and profile actions](previews/Encore.png)](previews/Encore.png)
 
-[![Compact-Hub](previews/Compact-Hub.png)](previews/Compact-Hub.png)
+### Axiom · Party loadout and keybinds
 
-### iPhone 18 Pro Max Hub
+[![Axiom · Party loadout and keybinds](previews/Axiom.png)](previews/Axiom.png)
 
-[![iPhone-18-Pro-Max-Hub](previews/iPhone-18-Pro-Max-Hub.png)](previews/iPhone-18-Pro-Max-Hub.png)
+### Obsidian · Loadouts, gear tree and inventory
 
-### Mobile Dense Landscape
+[![Obsidian · Loadouts, gear tree and inventory](previews/Obsidian.png)](previews/Obsidian.png)
 
-[![Mobile-Dense-Landscape](previews/Mobile-Dense-Landscape.png)](previews/Mobile-Dense-Landscape.png)
+### Nexus · Matchmaking and player colors
 
-### Mobile Horizontal
+[![Nexus · Matchmaking and player colors](previews/Nexus.png)](previews/Nexus.png)
 
-[![Mobile-Horizontal](previews/Mobile-Horizontal.png)](previews/Mobile-Horizontal.png)
+### Solstice · Session profiles
 
-### Component Selection
+[![Solstice · Session profiles](previews/Solstice.png)](previews/Solstice.png)
 
-[![Component-Selection](previews/Component-Selection.png)](previews/Component-Selection.png)
+### Drift · Lap times and top speed
 
-### Component Inputs
+[![Drift · Lap times and top speed](previews/Drift.png)](previews/Drift.png)
 
-[![Component-Inputs](previews/Component-Inputs.png)](previews/Component-Inputs.png)
+### Vanta · Search, grouped settings and tabs
 
-### Component Controls
+[![Vanta · Search, grouped settings and tabs](previews/Vanta.png)](previews/Vanta.png)
 
-[![Component-Controls](previews/Component-Controls.png)](previews/Component-Controls.png)
+### Compact Hub · Horizontal navigation
 
-### Component Data
+[![Compact Hub · Horizontal navigation](previews/Compact-Hub.png)](previews/Compact-Hub.png)
 
-[![Component-Data](previews/Component-Data.png)](previews/Component-Data.png)
+## Open controls and overlays
 
-### Landscape Color
+### Summit · Region selection
 
-[![Landscape-Color](previews/Landscape-Color.png)](previews/Landscape-Color.png)
+[![Summit · Region selection](previews/Summit.png)](previews/Summit.png)
 
-### Landscape Long Dialog
+### Color editor · Channels, transparency and presets
 
-[![Landscape-Long-Dialog](previews/Landscape-Long-Dialog.png)](previews/Landscape-Long-Dialog.png)
+[![Color editor · Channels, transparency and presets](previews/Color-Editor.png)](previews/Color-Editor.png)
 
-### LargeDropdown 1440x900
+### Command palette · Commands and settings
 
-[![LargeDropdown-1440x900](previews/LargeDropdown-1440x900.png)](previews/LargeDropdown-1440x900.png)
+[![Command palette · Commands and settings](previews/Command-Palette.png)](previews/Command-Palette.png)
 
-### LargeDropdown 390x844
+### Notifications · Session update
 
-[![LargeDropdown-390x844](previews/LargeDropdown-390x844.png)](previews/LargeDropdown-390x844.png)
+[![Notifications · Session update](previews/Notifications.png)](previews/Notifications.png)
 
-### Notifications 1120x760
+### Dialog · Server details
 
-[![Notifications-1120x760](previews/Notifications-1120x760.png)](previews/Notifications-1120x760.png)
+[![Dialog · Server details](previews/Dialog.png)](previews/Dialog.png)
 
-### CommandPalette 1120x760
+## Touch landscape
 
-[![CommandPalette-1120x760](previews/CommandPalette-1120x760.png)](previews/CommandPalette-1120x760.png)
+### Horizon · Touch controls and launcher
 
-### Hub Configurations
+[![Horizon · Touch controls and launcher](previews/Horizon.png)](previews/Horizon.png)
 
-[![Hub-Configurations](previews/Hub-Configurations.png)](previews/Hub-Configurations.png)
+### Landscape · Two-column color editor
 
-### ChartDetails 1120x760
+[![Landscape · Two-column color editor](previews/Landscape-Color.png)](previews/Landscape-Color.png)
 
-[![ChartDetails-1120x760](previews/ChartDetails-1120x760.png)](previews/ChartDetails-1120x760.png)
+### Landscape · Compact tabs
 
-### WindowManagement 1120x760
+[![Landscape · Compact tabs](previews/Mobile-Horizontal.png)](previews/Mobile-Horizontal.png)
 
-[![WindowManagement-1120x760](previews/WindowManagement-1120x760.png)](previews/WindowManagement-1120x760.png)
+## Theme comparison
 
-### Axiom
+### Graphite
 
-Light interface and emerald accent
+[![Graphite](previews/Theme-Graphite.png)](previews/Theme-Graphite.png)
 
-[![Axiom](previews/Axiom.png)](previews/Axiom.png)
+### Midnight
 
-### Obsidian
+[![Midnight](previews/Theme-Midnight.png)](previews/Theme-Midnight.png)
 
-OLED inventory with a custom mark
+### Slate
 
-[![Obsidian](previews/Obsidian.png)](previews/Obsidian.png)
+[![Slate](previews/Theme-Slate.png)](previews/Theme-Slate.png)
 
-### Horizon
+### OLED
 
-Midnight touch layout and compass launcher
+[![OLED](previews/Theme-OLED.png)](previews/Theme-OLED.png)
 
-[![Horizon](previews/Horizon.png)](previews/Horizon.png)
+### HighContrastDark
 
-### Solstice
+[![HighContrastDark](previews/Theme-HighContrastDark.png)](previews/Theme-HighContrastDark.png)
 
-Warm accent, configuration controls, and Windows-style chrome
+### Light
 
-[![Solstice](previews/Solstice.png)](previews/Solstice.png)
-
-The tall, narrow dropdown capture uses pointer input to demonstrate a compact layout. The mobile launcher and touch captures use landscape. Verify physical touch, native keyboards, Roblox asset delivery, and device performance in the Roblox client.
+[![Light](previews/Theme-Light.png)](previews/Theme-Light.png)

@@ -67,6 +67,17 @@ local function check(library)
     assert(#host:GetDescendants() == idle, "Idle GUI descendant count changed")
     window:Destroy()
     assert(#host:GetDescendants() == 0)
+    -- Exercise all component constructors in the shared story, including hidden pages.
+    local all = require(storage.MonolithApplications).Components(library, host, {})
+    local initial = #host:GetDescendants()
+    for _, preset in ipairs(presets) do
+        assert(all:UseTheme(preset))
+        assert(all.Profiles:Save("Full"))
+        assert(all.Profiles:Load("Full"))
+        assert(#host:GetDescendants() == initial, "Component count changed on " .. preset)
+    end
+    all:Destroy()
+    assert(#host:GetDescendants() == 0)
     host:Destroy()
 end
 

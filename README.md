@@ -19,6 +19,13 @@ Inspired by macOS and Raycast. Built for small settings panels and larger applic
 
 <sub><a href="docs/showcase.md">Showcase gallery</a> · <a href="docs/previews/Horizon.png">Mobile landscape</a> · <a href="docs/previews/Axiom.png">Light theme</a> · <a href="docs/previews/Obsidian.png">OLED theme</a></sub>
 
+<details>
+<summary>All native previews · desktop, mobile, overlays and six themes</summary>
+
+[Monolith · Session and display settings](docs/previews/Monolith-Hub.png) · [Encore · Audio, camera and profile actions](docs/previews/Encore.png) · [Axiom · Party loadout and keybinds](docs/previews/Axiom.png) · [Obsidian · Loadouts, gear tree and inventory](docs/previews/Obsidian.png) · [Nexus · Matchmaking and player colors](docs/previews/Nexus.png) · [Solstice · Session profiles](docs/previews/Solstice.png) · [Drift · Lap times and top speed](docs/previews/Drift.png) · [Vanta · Search, grouped settings and tabs](docs/previews/Vanta.png) · [Compact Hub · Horizontal navigation](docs/previews/Compact-Hub.png) · [Summit · Region selection](docs/previews/Summit.png) · [Color editor · Channels, transparency and presets](docs/previews/Color-Editor.png) · [Command palette · Commands and settings](docs/previews/Command-Palette.png) · [Notifications · Session update](docs/previews/Notifications.png) · [Dialog · Server details](docs/previews/Dialog.png) · [Horizon · Touch controls and launcher](docs/previews/Horizon.png) · [Landscape · Two-column color editor](docs/previews/Landscape-Color.png) · [Landscape · Compact tabs](docs/previews/Mobile-Horizontal.png) · [Graphite](docs/previews/Theme-Graphite.png) · [Midnight](docs/previews/Theme-Midnight.png) · [Slate](docs/previews/Theme-Slate.png) · [OLED](docs/previews/Theme-OLED.png) · [HighContrastDark](docs/previews/Theme-HighContrastDark.png) · [Light](docs/previews/Theme-Light.png)
+
+</details>
+
 </div>
 
 ---
@@ -250,7 +257,7 @@ local Table = Section:DataTable({
     },
     Rows = {
         { name = "Profiles", count = 12 },
-        { name = "Themes", count = 5 },
+        { name = "Themes", count = 6 },
         { name = "Controls", count = 24 },
     },
 })
@@ -315,7 +322,7 @@ Extras:DependsOn(Automatic)
 ## Appearance
 
 <div align="center">
-<img src="https://monolith.yentheterrible.workers.dev/assets/color.webp" alt="Monolith color editor showing color, transparency and preset controls" width="720">
+<img src="docs/previews/Color-Editor.png" alt="Monolith color editor showing color, transparency and preset controls" width="720">
 <br>
 <sub>Color editor · RGB, HSV, HEX and transparency</sub>
 </div>
@@ -331,6 +338,7 @@ Monolith's appearance is built around layered graphite materials, restrained acc
 | `Slate` | Neutral slate surfaces and a soft cyan accent |
 | `OLED` | Near-black surfaces |
 | `HighContrastDark` | Stronger dark-theme contrast |
+| `Light` | Pale layered surfaces and dark text |
 
 ```lua
 Window:UseTheme("Midnight")
@@ -551,7 +559,7 @@ The development build passed offline runtime and native visual verification. The
 [Explore the visual gallery ↗](https://monolith.yentheterrible.workers.dev/docs/gallery/)
 
 <div align="center">
-<img src="https://monolith.yentheterrible.workers.dev/assets/advanced.webp" alt="Monolith advanced controls showing progress, badges, selection and gradient editing" width="720">
+<img src="docs/previews/Encore.png" alt="Encore audio settings with a range slider, mixed checkbox and profile actions" width="720">
 <br>
 <sub>Advanced controls · Status, selection and gradients</sub>
 </div>

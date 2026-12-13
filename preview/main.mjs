@@ -33,7 +33,7 @@ let activeProfile = 'Default profile';
 let catalogCount = 0;
 let recordFinish;
 let toastTimer;
-let pageHistory = ['components'];
+let pageHistory = ['icons'];
 let historyIndex = 0;
 const app = document.querySelector('#app');
 const page = el('main', { class: 'page', id: 'page', tabindex: '-1' });
@@ -66,7 +66,7 @@ function initializeWindow() {
     el('span', { class: 'wordmark' }, 'Monolith'));
   const profile = el('div', { class: 'profile' },
     el('span', { class: 'monolith-mark', 'aria-hidden': 'true' }, el('i'), el('i'), el('i')),
-    el('div', { class: 'profile-text' }, profileLabel, el('small', {}, 'Workspace settings')));
+    el('div', { class: 'profile-text' }, profileLabel, el('small', {}, 'Browser sandbox')));
   const anchors = [
     ['Appearance', 'palette', 'appearance'],
     ['Input & navigation', 'keyboard', 'input-controls'],

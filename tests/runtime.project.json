@@ -5,6 +5,7 @@
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
       "Monolith": { "$path": "../src" },
+      "MonolithApplications": { "$path": "../examples/Applications.luau" },
       "MonolithBundle": { "$path": "../dist/Monolith.luau" }
     }
   }
