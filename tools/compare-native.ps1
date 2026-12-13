@@ -7,6 +7,7 @@ $ErrorActionPreference = 'Stop'
 $candidate = (Resolve-Path -LiteralPath $WindUI).Path
 Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
+    $emulator = if ($IsLinux) { '.dev-tools/ree/ree' } else { '.dev-tools/ree/ree.exe' }
     $output = '.dev-tools/comparison'
     New-Item -ItemType Directory -Path $output -Force | Out-Null
     $rows = foreach ($count in @(0, 25, 100, 300)) {
@@ -15,7 +16,7 @@ try {
             foreach ($library in $order) {
                 $context = @{ Library = $library; Controls = $count } | ConvertTo-Json -Compress
                 $clock = [Diagnostics.Stopwatch]::StartNew()
-                $result = & .dev-tools/ree/ree.exe run --offline --seconds 3 --rojo tests/runtime.project.json --mount "ReplicatedStorage/WindUI=$candidate" --context $context --harness tests/comparison.harness.luau
+                $result = & $emulator run --offline --seconds 3 --rojo tests/runtime.project.json --mount "ReplicatedStorage/WindUI=$candidate" --context $context --harness tests/comparison.harness.luau
                 $exitCode = $LASTEXITCODE
                 $clock.Stop()
                 $result | Set-Content -Encoding utf8 (Join-Path $output "$library-$count-$sample.json")
