@@ -173,9 +173,13 @@ for name, outlines in pairs(lucide) do
     paths["lucide:" .. name] = segments
 end
 
--- Cache each glyph's segment geometry. Tabs reuse it when they create their own instances.
+-- Defer legacy geometry until a glyph actually needs a non-image fallback.
 local glyphs = {}
-for name, path in pairs(paths) do
+local function geometry(name)
+    local path = paths[name]
+    if not path then
+        return nil
+    end
     local segments = {}
     local overlap = if refined[name] then 0.7 else 1
     for _, line in ipairs(path) do
@@ -191,10 +195,11 @@ for name, path in pairs(paths) do
         })
     end
     glyphs[name] = segments
+    return segments
 end
 
 return function(parent, name, color, size, pixelAligned)
-    local path = glyphs[name]
+    local path = glyphs[name] or geometry(name)
     if not path then
         return nil
     end

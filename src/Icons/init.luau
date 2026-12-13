@@ -2,6 +2,7 @@
 
 local aliases: { [string]: string } = require(script.Packs.Aliases)
 local View = require(script.View)
+local raster = require(script.Raster)
 local drawSymbol = require(script.Parent.Runtime.Symbols)
 local compactAliases: { [string]: string } = {}
 for name, target in pairs(aliases) do
@@ -288,8 +289,8 @@ function Registry.CreateInterface(
     if not descriptor then
         return nil
     end
-    if catalogLoaders[descriptor.Pack] then
-        local native = drawSymbol(parent, descriptor.Id, color, size, pixelAligned)
+    if descriptor.Pack == "lucide" then
+        local native = raster(parent, descriptor.Id, color, size or 16, pixelAligned)
         if native then
             return native
         end
@@ -297,7 +298,8 @@ function Registry.CreateInterface(
     local icon = View.new(parent, descriptor.Layers, { Size = size or 16, Color = color })
     icon.Frame.AnchorPoint = Vector2.new(0.5, 0.5)
     icon.Frame.Position = UDim2.fromScale(0.5, 0.5)
-    local fallback = drawSymbol(icon.Frame, "Placeholder", color)
+    local fallback = drawSymbol(icon.Frame, descriptor.Id, color, size)
+        or drawSymbol(icon.Frame, "Placeholder", color, size)
     if fallback then
         local function loaded()
             local ready = true
