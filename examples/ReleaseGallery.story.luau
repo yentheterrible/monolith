@@ -51,7 +51,7 @@ local identities = {
         Chrome = "TrafficLights",
         Page = "Data",
         Subtitle = "Equipment",
-        Size = Vector2.new(804, 720),
+        Size = Vector2.new(804, 650),
         App = "Components",
     },
     Horizon = {

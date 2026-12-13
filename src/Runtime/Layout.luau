@@ -89,19 +89,15 @@ function Box:CreateTab(options)
         )
     end
     button.TextTruncate = Enum.TextTruncate.AtEnd
-    theme:BindColors(
-        page.Scope,
-        {
-            Text = true,
-            Muted = true,
-            SelectedText = true,
-            Selected = true,
-            Control = true,
-            Hover = true,
-            Pressed = true,
-        },
-        paint
-    )
+    theme:BindColors(page.Scope, {
+        Text = true,
+        Muted = true,
+        SelectedText = true,
+        Selected = true,
+        Control = true,
+        Hover = true,
+        Pressed = true,
+    }, paint)
     paint()
     local item = { Page = page, Button = button, Paint = paint }
     table.insert(self.Items, item)

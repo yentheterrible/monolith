@@ -1894,6 +1894,8 @@ end
 function Section:Section(options)
     local order = self:NextOrder()
     local root = Components.Container(self.Body)
+    -- Nested sections paint their own themed surface. Keep only the wrapper padding.
+    root.BackgroundTransparency = 1
     root.LayoutOrder = order
     local props = table.clone(options)
     props.ParentSection = self

@@ -18,6 +18,7 @@ local function check(library)
         window.Root.MaterialLight, window.Root.MaterialRim, window.Root:FindFirstChild("MaterialShadow")
     local presets = window:GetThemePresets()
     assert(#presets == 6)
+    local child = section:Section({ Title = "Nested" })
     local saved = window:ExportTheme()
     for _ = 1, 5 do
         for _, preset in ipairs(presets) do
@@ -25,6 +26,7 @@ local function check(library)
             local colors = window:GetTheme()
             assert(window.Root.MaterialLight == light and window.Root.MaterialRim == rim)
             assert(window.Root:FindFirstChild("MaterialShadow") == shadow)
+            assert(child.Root.Parent.BackgroundTransparency == 1)
             assert(box.PlaceholderColor3 == colors.Placeholder)
             if colors.Input then
                 assert(

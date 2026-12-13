@@ -603,9 +603,14 @@ function Controls.Dropdown(section, options)
             ScrollingDirection = Enum.ScrollingDirection.Y,
         })
         local entries = {}
+        -- Exactly one value can be selected, even as rows recycle.
+        local mark = UI.Frame(panel, 132, 0, 20, rowHeight)
+        mark.Name = "SelectionMark"
+        mark.Visible = false
+        local check = icons:CreateInterface(mark, "lucide:check", C.Text)
         local activeIndex = indices[handle:GetValue()]
         for slot = 1, math.min(#choices, visibleRows + 1) do
-            local entry = { Index = 0, Hovered = false }
+            local entry = { Index = 0, Hovered = false, Selected = false }
             local button = UI.Button(scope, scroll, "", function()
                 local choice = choices[entry.Index]
                 if choice then
@@ -617,22 +622,20 @@ function Controls.Dropdown(section, options)
             button.Selectable = false
             local label = UI.Label(button, "", 10, 0, 115, rowHeight, 16)
             label.TextTruncate = Enum.TextTruncate.AtEnd
-            local mark = UI.Frame(button, 132, 0, 20, rowHeight)
-            local check = icons:CreateInterface(mark, "lucide:check", C.Text)
             local function paint()
                 local active = entry.Hovered or entry.Index == activeIndex
-                button.BackgroundColor3 = if mark.Visible
+                button.BackgroundColor3 = if entry.Selected
                     then window.Theme:Color("Selected", window.Theme:Color("AccentSurface", C.Control))
                     elseif active then window.Theme:Color("Hover", C.Hover)
                     else window.Theme:Color("Control", C.Control)
                 label.TextColor3 = window.Theme:Color(
-                    if mark.Visible then "SelectedText" else "Text",
+                    if entry.Selected then "SelectedText" else "Text",
                     window.Theme:Color("Text", C.Text)
                 )
-                if mark.Visible then
+                if entry.Selected then
                     UI.TintIcon(check, label.TextColor3)
                 end
-                button.BackgroundTransparency = if active then 0 elseif mark.Visible then 0.45 else 1
+                button.BackgroundTransparency = if active then 0 elseif entry.Selected then 0.45 else 1
             end
             scope:Connect(button.MouseEnter, function()
                 entry.Hovered = true
@@ -642,12 +645,13 @@ function Controls.Dropdown(section, options)
                 entry.Hovered = false
                 paint()
             end)
-            entry.Button, entry.Label, entry.Mark, entry.Paint = button, label, mark, paint
+            entry.Button, entry.Label, entry.Paint = button, label, paint
             entries[slot] = entry
         end
         local function repaint()
             local first = math.floor(scroll.CanvasPosition.Y / rowHeight) + 1
             local selected = handle:GetValue()
+            local target
             for slot, entry in ipairs(entries) do
                 local index = first + slot - 1
                 local choice = choices[index]
@@ -660,10 +664,17 @@ function Controls.Dropdown(section, options)
                     entry.Button.Text = choice
                     entry.Label.Text = choice
                     entry.Label.FontFace = if choice == selected then UI.Medium else UI.Font
-                    entry.Mark.Visible = choice == selected
+                    entry.Selected = choice == selected
+                    if entry.Selected then
+                        target = entry.Button
+                    end
                     entry.Paint()
                 end
             end
+            if target and mark.Parent ~= target then
+                mark.Parent = target
+            end
+            mark.Visible = target ~= nil
         end
         local function reveal(index)
             local top = (index - 1) * rowHeight

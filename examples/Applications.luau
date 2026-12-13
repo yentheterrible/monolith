@@ -256,6 +256,13 @@ function Applications.Hub(Monolith, parent, options)
     tools:Keybind({ Title = "Open server details", Default = "Ctrl + I", OnPressed = connectionDetails })
     themePicker(themes:Section({ Title = "Appearance" }), window, "Graphite")
     configurations(presets, window)
+    presets:Section({ Title = "Current session" }):NavigationRow({
+        Title = "Display preferences",
+        Description = "Adjust motion and field of view before saving.",
+        OnActivated = function()
+            window:SelectTab(main)
+        end,
+    })
     windowSettings(settings, window)
     accessibility:Section({ Title = "Accessibility" }):Toggle({
         Title = "High contrast",
@@ -499,7 +506,11 @@ function Applications.Components(Monolith, parent, options)
     picker:SegmentedControl({ Title = "Camera", Options = { "Classic", "Follow" } })
     picker:RadioGroup({ Title = "Party access", Options = { "Friends", "Invite only" } })
     local color = choices:Section({ Title = "Player colors" })
-    color:ColorPicker({ Title = "Crosshair", Default = Color3.fromHex("A8BDFF"), Presets = { "#A8BDFF", "#80D6C4" } })
+    local crosshair = color:ColorPicker({
+        Title = "Crosshair",
+        Default = Color3.fromHex("A8BDFF"),
+        Presets = { "#A8BDFF", "#80D6C4" },
+    })
     color:GradientEditor({ Title = "Nameplate" })
 
     local inventory = data:Section({ Title = "Inventory" })
@@ -600,6 +611,8 @@ function Applications.Components(Monolith, parent, options)
     end
     if options.Overlay == "Region" then
         region.Open()
+    elseif options.Overlay == "Color" then
+        crosshair:Open()
     end
     return window
 end
