@@ -63,4 +63,6 @@ Responsive rows stack when the label and controls cannot fit. Collection widgets
 
 Run `node tools/gallery.mjs check` on Windows after the strict suite. The renderer checks text bounds, overlay placement and the eight Hub icon textures. The PNG comparison rejects changed dimensions or baseline hashes. A channel difference above 20 counts as a changed pixel. More than 0.3% of the image or 100 pixels in a 32 × 32 tile fails the comparison.
 
+The CI rendering reference uses Ubuntu software Vulkan with the pinned renderer and Studio assets. Windows runs the pixel comparison on those PNGs. The hosted Windows runner produced color and compositing differences when rendering directly, despite matching GUI geometry and color properties. See the [investigation](../PROGRESS.md#hosted-verification) before treating a platform-specific mismatch as an intentional design change.
+
 For intentional changes, run `node tools/gallery.mjs render` and inspect every staged PNG under `.dev-tools/gallery`. Review differences against the committed images before running `node tools/gallery.mjs publish-reviewed`. Run the check again, then `node tools/gallery.mjs sync-docs ../monolith-docs` with the actual website checkout path. Commit both manifests with their PNGs. CI never updates the references.
