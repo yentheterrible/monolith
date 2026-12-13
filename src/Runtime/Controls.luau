@@ -650,7 +650,7 @@ function Controls.Dropdown(section, options)
         end
         local function repaint()
             local first = math.floor(scroll.CanvasPosition.Y / rowHeight) + 1
-            local selected = handle:GetValue()
+            local selectedIndex = indices[handle:GetValue()]
             local target
             for slot, entry in ipairs(entries) do
                 local index = first + slot - 1
@@ -663,8 +663,8 @@ function Controls.Dropdown(section, options)
                     entry.Button.Position = UDim2.fromOffset(0, (index - 1) * rowHeight)
                     entry.Button.Text = choice
                     entry.Label.Text = choice
-                    entry.Label.FontFace = if choice == selected then UI.Medium else UI.Font
-                    entry.Selected = choice == selected
+                    entry.Selected = index == selectedIndex
+                    entry.Label.FontFace = if entry.Selected then UI.Medium else UI.Font
                     if entry.Selected then
                         target = entry.Button
                     end
@@ -687,7 +687,10 @@ function Controls.Dropdown(section, options)
             end
             repaint()
         end
-        repaintPopup = repaint
+        repaintPopup = function()
+            activeIndex = indices[handle:GetValue()]
+            reveal(activeIndex)
+        end
         window.Theme:BindColors(scope, nil, repaint)
         scope:Connect(scroll:GetPropertyChangedSignal("CanvasPosition"), repaint)
         scope:Connect(Input.InputBegan, function(input)
@@ -721,7 +724,6 @@ function Controls.Dropdown(section, options)
     valueLabel.TextTruncate = Enum.TextTruncate.AtEnd
     local glyphSlot = UI.Frame(control, 139, 0, 26, 32)
     chevron = icons:CreateInterface(glyphSlot, "lucide:chevron-down", C.Muted)
-    valueLabel.TextTransparency = if options.Disabled then 0.45 else 0
     handle.Scope:Connect(control.SelectionGained, function()
         focused = true
         edge.Color = focusColor
@@ -729,10 +731,14 @@ function Controls.Dropdown(section, options)
     end)
     local function paintDropdown(colors)
         edge.Color = if focused or close then focusColor else colors.Border or C.Rule
+        valueLabel.TextTransparency = if handle.Disabled then 0.45 else 0
         valueLabel.TextColor3 = colors.Text or C.Text
         UI.TintIcon(chevron, colors.MutedIcon or colors.Muted or C.Muted, if handle.Disabled then 0.42 else 0)
     end
     window.Theme:BindColors(handle.Scope, { Text = true, Muted = true, MutedIcon = true, Border = true }, paintDropdown)
+    handle.Scope:Connect(control:GetPropertyChangedSignal("Interactable"), function()
+        paintDropdown(window.Theme.Colors)
+    end)
     paintDropdown(window.Theme.Colors)
     window.Theme:BindColors(handle.Scope, { Focus = true }, function(colors)
         focusColor = colors.Focus or C.Focus

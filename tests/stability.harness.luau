@@ -62,7 +62,37 @@ local function check(library)
     assert(search.TextColor3 == window:GetTheme().Text and search.BackgroundColor3 == window:GetTheme().Input)
     window.CommandPalette:Close()
     assert(window:ResetTheme())
+    local function bindings()
+        local total = 0
+        for _ in pairs(window.Theme.Bindings) do
+            total += 1
+        end
+        return total
+    end
     local idle = #host:GetDescendants()
+    local baseline, owners = bindings(), #window.Scope.items
+    for _, preset in ipairs(presets) do
+        local tip = assert(window:AttachTooltip(box, "Saved locally"))
+        assert(tip:Show())
+        assert(window:UseTheme(preset))
+        local label = window.Overlay:FindFirstChild("MonolithTooltip"):FindFirstChildWhichIsA("TextLabel")
+        assert(label.TextColor3 == (window:GetTheme().Text or Color3.fromHex("EDEEF0")))
+        tip:Destroy()
+        local context = assert(window:OpenContextMenu(box, {
+            Actions = { { Title = "Restore", Callback = function() end } },
+        }))
+        local restore = assert(window.Overlay:FindFirstChild("Restore", true))
+        assert(window:UseTheme(if preset == "Light" then "OLED" else "Light"))
+        assert(restore.TextColor3 == window:GetTheme().Text)
+        context.Close()
+        local dialog = assert(window:Dialog({ Title = "Restore profile?" }))
+        local notice = assert(window:Notify({ Title = "Saving", Duration = 0, Progress = 0.5 }))
+        assert(window:UseTheme(preset))
+        dialog:Close()
+        notice:Dismiss()
+        assert(#host:GetDescendants() == idle and bindings() == baseline, "Overlay retained GUI or theme bindings")
+        assert(#window.Scope.items == owners, "Overlay retained window cleanup callbacks")
+    end
     task.wait(30)
     assert(#host:GetDescendants() == idle, "Idle GUI descendant count changed")
     window:Destroy()

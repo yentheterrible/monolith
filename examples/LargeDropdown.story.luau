@@ -7,8 +7,9 @@ return function(target)
     for index = 1, 1000 do
         options[index] = string.format("Project %04d", index)
     end
-    local dropdown = section:Dropdown({ Title = "Active project", Options = options, Default = "Project 0985" })
+    local dropdown = section:Dropdown({ Title = "Active project", Options = options })
     dropdown.Open()
+    assert(dropdown:SetValue("Project 0985"))
     return function()
         window:Destroy()
     end

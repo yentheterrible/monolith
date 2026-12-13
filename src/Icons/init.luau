@@ -296,8 +296,10 @@ function Registry.CreateInterface(
         end
     end
     local icon = View.new(parent, descriptor.Layers, { Size = size or 16, Color = color })
-    icon.Frame.AnchorPoint = Vector2.new(0.5, 0.5)
-    icon.Frame.Position = UDim2.fromScale(0.5, 0.5)
+    -- Match the whole-pixel origin of raster icons in 25 px navigation tiles.
+    local aligned = pixelAligned and (size or 16) == 16
+    icon.Frame.AnchorPoint = if aligned then Vector2.zero else Vector2.new(0.5, 0.5)
+    icon.Frame.Position = if aligned then UDim2.fromOffset(4, 4) else UDim2.fromScale(0.5, 0.5)
     local fallback = drawSymbol(icon.Frame, descriptor.Id, color, size)
         or drawSymbol(icon.Frame, "Placeholder", color, size)
     if fallback then
