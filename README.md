@@ -1,11 +1,10 @@
 <div align="center">
 
-# M O N O L I T H
+# Monolith
 
-**A refined interface framework for Luau.**
+**A Luau UI library.**
 
-Inspired by the precision of Raycast and the familiar interaction patterns of macOS.<br>
-Build anything from a compact settings panel to a complete multi-window application.
+Inspired by macOS and Raycast. Built for small settings panels and larger applications.
 
 [![Version](https://img.shields.io/badge/version-0.1.0--dev-313640?style=flat-square&labelColor=17191e)](CHANGELOG.md)
 [![Language](https://img.shields.io/badge/language-Luau-313640?style=flat-square&labelColor=17191e)](src)
@@ -26,9 +25,7 @@ Build anything from a compact settings panel to a complete multi-window applicat
 
 ## Overview
 
-Monolith is a standalone, component-based Luau UI library. It combines a consistent visual system with structured navigation, reusable controls, configurable appearance and application-level utilities.
-
-The focus is on **cohesion, flexibility and maintainability** rather than simply accumulating widgets. Windows, sections, controls, profiles and overlays are designed to work together under a single framework.
+Monolith is a standalone Luau UI library with reusable components, window management, themes, profiles and overlays. The goal is to keep the API consistent without sacrificing control over how the interface looks and behaves.
 
 | Interface | Application |
 | :--- | :--- |
@@ -612,7 +609,7 @@ Refer to the [icon reference](docs/icons.md) and [third-party notices](licenses/
 
 **Monolith**
 
-<sub>Built for developers who care about the interface as much as the functionality.</sub>
+<sub>Luau interface framework · in development</sub>
 
 [Documentation](https://monolith.yentheterrible.workers.dev/docs/) · [Source](src) · [Distribution](dist/Monolith.luau) · [Changelog](CHANGELOG.md) · [Issues](https://github.com/yentheterrible/monolith/issues)
 
