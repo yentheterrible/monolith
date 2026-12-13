@@ -1,3 +1,4 @@
+local Theme = require(script.Parent.Theme)
 local Scope = require(script.Parent.Scope)
 local UI = require(script.Parent.UI)
 local C = UI.Color
@@ -137,6 +138,9 @@ return function(Controls, row, make)
                 elseif hovered then theme:Color("Hover", C.Hover)
                 else theme:Color("Unchecked", theme:Color("Control", C.Control))
             window.Motion:Play(scope, "Controls", button, { BackgroundColor3 = fill })
+            local ink = theme.Colors.AccentForeground or Theme.Foreground(fill)
+            UI.TintIcon(tick, ink)
+            mixed.BackgroundColor3 = ink
             border.Enabled = value == false
         end
         scope:Connect(button.MouseEnter, function()
@@ -149,7 +153,7 @@ return function(Controls, row, make)
         end)
         row(section, options, { button }, scope, handle)
         handle.Paint(handle:GetValue())
-        section.Window.Theme:Bind(scope, function()
+        section.Window.Theme:BindColors(scope, nil, function()
             handle.Paint(handle:GetValue())
         end)
         return handle
@@ -249,7 +253,7 @@ return function(Controls, row, make)
                 hover = false
                 render()
             end)
-            section.Window.Theme:Bind(scope, render)
+            section.Window.Theme:BindColors(scope, nil, render)
             table.insert(states, render)
         end
         handle.Paint = function()

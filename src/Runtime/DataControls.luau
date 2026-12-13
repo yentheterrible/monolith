@@ -748,6 +748,13 @@ return function(Controls, row, make)
             if isError then Color3.fromHex("E89A9C") else C.Muted
         )
         label.TextWrapped = true
+        if isError then
+            local function paintError(colors)
+                label.TextColor3 = colors.Error or Color3.fromHex("E89A9C")
+            end
+            section.Window.Theme:BindColors(scope, { Error = true }, paintError)
+            paintError(section.Window.Theme.Colors)
+        end
         function handle:SetText(text)
             if scope.closed or type(text) ~= "string" then
                 return false
@@ -811,7 +818,7 @@ return function(Controls, row, make)
             if scope.closed then
                 return false
             end
-            local replacement = icons:CreateInterface(button, id, C.Text)
+            local replacement = icons:CreateInterface(button, id, section.Window.Theme:Color("Icon", C.Text))
             if not replacement then
                 return false, "Unknown icon"
             end
@@ -822,6 +829,9 @@ return function(Controls, row, make)
             return true
         end
         assert(handle:SetButtonIcon(options.ButtonIcon))
+        section.Window.Theme:BindColors(scope, { Icon = true, Text = true }, function(colors)
+            UI.TintIcon(icon, colors.Icon or colors.Text or C.Text)
+        end)
         return own(section, row, options, button, scope, handle)
     end
 end

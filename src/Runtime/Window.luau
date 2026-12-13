@@ -300,7 +300,22 @@ function Window.new(parent, options)
     window.Title.Size = UDim2.new(1, -CONTENT_X - 115, 0, 39)
     window.Title.FontFace = UI.Medium
     window.Title.TextTruncate = Enum.TextTruncate.AtEnd
+    local rule = UI.Frame(root, CONTENT_X, 57, WIDTH - CONTENT_X - 19, 1, C.Rule)
     local function paintWindow(palette)
+        rule.BackgroundColor3 = palette.Separator or C.Rule
+        historyDivider.BackgroundColor3 = palette.Separator or C.Edge
+        for _, button in ipairs({ window.Back, window.Forward }) do
+            UI.TintIcon(
+                button.Symbol,
+                palette.MutedIcon or palette.Muted or C.Muted,
+                if button.Interactable then 0 else 0.5
+            )
+        end
+        if search then
+            search.BackgroundColor3 = palette.Input or C.Control
+            search.TextColor3 = palette.Text or C.Text
+            search.PlaceholderColor3 = palette.Placeholder or C.Muted
+        end
         window.Title.TextColor3 = palette.Text or C.Text
         identity.TextColor3 = palette.Text or C.Text
         subtitle.TextColor3 = palette.Secondary or palette.Muted or C.Muted
@@ -309,13 +324,18 @@ function Window.new(parent, options)
             target.BackgroundTransparency = if palette[role] then 0 else 1
         end
     end
-    theme:BindColors(
-        scope,
-        { Text = true, Secondary = true, Muted = true, Content = true, Titlebar = true },
-        paintWindow
-    )
+    theme:BindColors(scope, {
+        Text = true,
+        Secondary = true,
+        Muted = true,
+        Content = true,
+        Titlebar = true,
+        Separator = true,
+        Input = true,
+        Placeholder = true,
+        MutedIcon = true,
+    }, paintWindow)
     paintWindow(theme.Colors)
-    local rule = UI.Frame(root, CONTENT_X, 57, WIDTH - CONTENT_X - 19, 1, C.Rule)
     rule.Size = UDim2.new(1, -CONTENT_X - 19, 0, 1)
     rule.BackgroundTransparency = 0.62
     local drag = UI.Frame(root, CONTENT_X, 0, 0, 56)
@@ -1401,9 +1421,11 @@ function Window:_show(tab)
         [self.Forward] = self:_historyIndex(1) ~= nil,
     }) do
         button.Interactable = enabled
-        for _, stroke in ipairs(button.Symbol:GetChildren()) do
-            stroke.BackgroundTransparency = if enabled then 0 else 0.5
-        end
+        UI.TintIcon(
+            button.Symbol,
+            self.Theme:Color("MutedIcon", self.Theme:Color("Muted", C.Muted)),
+            if enabled then 0 else 0.5
+        )
     end
     if tab and GuiService.SelectedObject == tab.Button then
         for _, item in ipairs(tab.Page:GetDescendants()) do
@@ -1947,42 +1969,52 @@ function Section:TabBox(options)
     end)
 end
 
-function Section:Row(options)
+local function themedRow(section, options, create)
     local props = table.clone(options)
-    props.Icons = self.Window.Icons
-    props.LayoutOrder = self:NextOrder()
-    return Components.Row(self.Body, props)
-end
-
-function Section:NavigationRow(options)
-    local props = table.clone(options)
-    props.Icons = self.Window.Icons
-    props.LayoutOrder = self:NextOrder()
-    local row = Components.NavigationRow(self.Body, props)
+    props.Icons = section.Window.Icons
+    props.LayoutOrder = section:NextOrder()
+    local row = create(section.Body, props)
     if not props.Theme then
-        local theme = self.Window.Theme
+        local theme = section.Window.Theme
         local scope = Scope.new()
-        self.Scope:Own(scope)
+        section.Scope:Own(scope)
         scope:Connect(row.Root.Destroying, function()
             scope:Destroy()
         end)
+        local base = row.Root.BackgroundColor3
         local function paint()
             local text, muted = theme:Color("Text", C.Text), theme:Color("Muted", C.Muted)
             row.Label.SetTextColors(text, muted)
             row.Label.SetIconColor(theme:Color("Icon", muted))
             UI.TintIcon(row.Disclosure, muted)
+            if row.Value then
+                row.Value.TextColor3 = text
+            end
+            if row.Divider then
+                row.Divider.BackgroundColor3 = theme:Color("Separator", C.Rule)
+            end
+            row.Root.BackgroundColor3 = theme:Color(if row.Value then "Control" else "Group", base)
         end
-        theme:BindColors(scope, { Text = true, Muted = true, Icon = true }, paint)
+        theme:BindColors(
+            scope,
+            { Text = true, Muted = true, Icon = true, Control = true, Group = true, Separator = true },
+            paint
+        )
         paint()
     end
     return row
 end
 
+function Section:Row(options)
+    return themedRow(self, options, Components.Row)
+end
+
+function Section:NavigationRow(options)
+    return themedRow(self, options, Components.NavigationRow)
+end
+
 function Section:Statistic(options)
-    local props = table.clone(options)
-    props.Icons = self.Window.Icons
-    props.LayoutOrder = self:NextOrder()
-    return Components.Statistic(self.Body, props)
+    return themedRow(self, options, Components.Statistic)
 end
 
 function Section:Container(render)

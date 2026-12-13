@@ -75,7 +75,7 @@ function UI.Button(scope, parent, title, action, width, height)
         8
     )
     local style = { Rest = UI.Color.Control, Hover = UI.Color.Hover, Pressed = UI.Color.Edge, Motion = nil }
-    local hovered, pressed = false, false
+    local hovered, pressed, styled = false, false, false
     local function paint()
         local color = if pressed then style.Pressed elseif hovered then style.Hover else style.Rest
         if style.Motion and button.Parent then
@@ -85,7 +85,8 @@ function UI.Button(scope, parent, title, action, width, height)
         end
     end
     buttonStyles[button] = function(rest, hover, press, motion)
-        local first = style.Motion == nil
+        local first = not styled
+        styled = true
         style.Rest, style.Hover, style.Pressed, style.Motion = rest, hover, press, motion
         if first then
             button.BackgroundColor3 = rest
@@ -142,6 +143,56 @@ function UI.StyleButton(button, rest, hover, pressed, motion)
     else
         button.BackgroundColor3 = rest
     end
+end
+
+-- Collect semantic targets once per open overlay. Leave swatches and custom fills untouched.
+function UI.BindOverlay(scope, panel, window, primary)
+    local targets = {}
+    local C = UI.Color
+    for _, item in ipairs(panel:GetDescendants()) do
+        if item:IsA("TextBox") or item:IsA("TextLabel") or item:IsA("TextButton") then
+            table.insert(targets, {
+                Item = item,
+                Muted = item.TextColor3 == C.Muted,
+                Entry = item:IsA("TextBox"),
+                Button = item:IsA("TextButton") and item.BackgroundColor3 == C.Control,
+                Highlight = item:IsA("TextButton") and item.BackgroundColor3 == C.Hover,
+            })
+        elseif item:IsA("Frame") and item.BackgroundColor3 == C.Control and item.BackgroundTransparency < 1 then
+            table.insert(targets, { Item = item, Surface = true })
+        end
+    end
+    local theme = window.Theme
+    local function paint()
+        for _, target in ipairs(targets) do
+            local item = target.Item
+            if target.Surface then
+                item.BackgroundColor3 = theme:Color("Control", C.Control)
+                continue
+            end
+            item.TextColor3 = if target.Muted then theme:Color("Muted", C.Muted) else theme:Color("Text", C.Text)
+            if target.Entry then
+                item.PlaceholderColor3 = theme:Color("Placeholder", C.Muted)
+                item.BackgroundColor3 = theme:Color("Input", C.Control)
+            elseif item == primary then
+                local accent = theme.Colors.Accent
+                item.TextColor3 = theme:Color("AccentForeground")
+                UI.StyleButton(item, accent, theme:Color("AccentHover"), theme:Color("AccentPressed"), window.Motion)
+            elseif target.Button then
+                UI.StyleButton(
+                    item,
+                    theme:Color("Control", C.Control),
+                    theme:Color("Hover", C.Hover),
+                    theme:Color("Pressed", C.Edge),
+                    window.Motion
+                )
+            elseif target.Highlight then
+                item.BackgroundColor3 = theme:Color("Selected", C.Hover)
+            end
+        end
+    end
+    theme:BindColors(scope, nil, paint)
+    paint()
 end
 
 function UI.TintIcon(icon, color, transparency)

@@ -295,7 +295,6 @@ function Applications.Compact(Monolith, parent)
         MinSize = Vector2.new(560, 300),
         ThemePreset = "Light",
         Theme = { Accent = Color3.fromHex("326653") },
-        Material = { Lighting = false, Opacity = 1 },
         Branding = { Enabled = false, Title = false, Subtitle = false },
         Navigation = { Mode = "Horizontal", IconLayout = "None", History = false },
         WindowControls = { Style = "Minimal", Maximize = { Enabled = false } },
@@ -322,7 +321,6 @@ function Applications.Minimal(Monolith, parent)
         Size = Vector2.new(560, 300),
         MinSize = Vector2.new(560, 300),
         ThemePreset = "OLED",
-        Material = { Lighting = false, Opacity = 1 },
         Branding = { Enabled = false, Title = false, Subtitle = false },
         Navigation = { Mode = "None" },
         Launcher = { Mobile = { Enabled = false } },
@@ -424,7 +422,6 @@ function Applications.Components(Monolith, parent, options)
         Size = Vector2.new(945, 655),
         ThemePreset = "Graphite",
         Branding = { Enabled = false, Title = "Components", Subtitle = false },
-        Material = { Lighting = false, Opacity = 1 },
         Navigation = { SidebarWidth = 166, IconLayout = "None", History = false },
         Appearance = { Density = "Compact" },
     })

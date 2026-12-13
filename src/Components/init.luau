@@ -383,6 +383,9 @@ function Components.Row(parent: Instance, options: Options)
         attachDivider(root, divider)
     end
     local function setMetrics(settings)
+        if rowPadding == (settings.Padding or theme.Padding) and gap == (settings.Gap or theme.Gap) then
+            return
+        end
         rowPadding = settings.Padding or theme.Padding
         gap = settings.Gap or theme.Gap
         inset.PaddingLeft, inset.PaddingRight = UDim.new(0, rowPadding), UDim.new(0, rowPadding)
@@ -443,10 +446,10 @@ function Components.Statistic(parent: Instance, options: Options)
     stat.LayoutOrder = options.LayoutOrder or 0
     stack(stat, true, 5)
     padding(stat, theme.Padding, theme.Padding)
-    copy(stat, options, theme.Detail, 1)
+    local label = copy(stat, options, theme.Detail, 1)
     local value = text(stat, "Value", tostring(options.Value or 0), theme.Statistic, theme.Text, medium)
     value.LayoutOrder = 1
-    return { Root = stat, Value = value }
+    return { Root = stat, Value = value, Label = label }
 end
 
 Components.Tokens = Default
