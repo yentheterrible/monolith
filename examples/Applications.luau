@@ -172,7 +172,7 @@ end
 function Applications.Hub(Monolith, parent, options)
     local window = Monolith.CreateWindow(parent, {
         Title = "Monolith Hub",
-        Size = Vector2.new(930, 614),
+        Size = options.Size or Vector2.new(930, 614),
         ThemePreset = "Graphite",
         Theme = { Accent = Color3.fromHex("9AACFF") },
         Navigation = { SidebarWidth = 209, GroupSpacing = 8 },
@@ -291,7 +291,7 @@ end
 function Applications.Compact(Monolith, parent)
     local window = Monolith.CreateWindow(parent, {
         Title = "Compact Hub",
-        Size = Vector2.new(560, 335),
+        Size = Vector2.new(560, 300),
         MinSize = Vector2.new(560, 300),
         ThemePreset = "Light",
         Theme = { Accent = Color3.fromHex("326653") },
@@ -419,85 +419,116 @@ end
 function Applications.Components(Monolith, parent, options)
     local window = Monolith.CreateWindow(parent, {
         Title = "Component Showcase",
-        Size = Vector2.new(945, 655),
+        Size = options.Size or Vector2.new(860, 636),
         ThemePreset = "Graphite",
-        Branding = { Enabled = false, Title = "Components", Subtitle = false },
-        Navigation = { SidebarWidth = 166, IconLayout = "None", History = false },
+        Branding = { Title = "Monolith", Subtitle = "Components" },
+        Navigation = { SidebarWidth = 186, History = false },
         Appearance = { Density = "Compact" },
     })
-    local controls = window:CreateTab({ Title = "Controls" })
-    local inputs = window:CreateTab({ Title = "Inputs" })
-    local choices = window:CreateTab({ Title = "Selection" })
-    local data = window:CreateTab({ Title = "Data" })
-    local media = window:CreateTab({ Title = "Media" })
-    local states = window:CreateTab({ Title = "Feedback" })
-    local layout = window:CreateTab({ Title = "Layout" })
+    local controls = window:CreateTab({ Title = "Controls", Icon = "lucide:sliders-horizontal" })
+    local inputs = window:CreateTab({ Title = "Inputs", Icon = "lucide:keyboard" })
+    local choices = window:CreateTab({ Title = "Selection", Icon = "lucide:list" })
+    local data = window:CreateTab({ Title = "Data", Icon = "lucide:layers" })
+    local media = window:CreateTab({ Title = "Media", Icon = "lucide:box" })
+    local states = window:CreateTab({ Title = "Feedback", Icon = "lucide:bell" })
+    local layout = window:CreateTab({ Title = "Layout", Icon = "lucide:layout-grid" })
     local audio = controls:Section({ Title = "Audio and display" })
-    audio:Toggle({ Title = "Music", Default = true })
-    audio:Checkbox({ Title = "Screen shake", Default = false })
-    audio:TriStateCheckbox({ Title = "Party voice", Default = "mixed" })
-    audio:Slider({ Title = "Music volume", Min = 0, Max = 100, Default = 60, Suffix = "%" })
-    audio:RangeSlider({ Title = "Zoom limits", Min = 0, Max = 60, Default = { Min = 12, Max = 40 } })
+    audio:Toggle({ Id = "music", Title = "Music", Default = true })
+    audio:Checkbox({ Id = "shake", Title = "Screen shake", Default = false })
+    audio:TriStateCheckbox({ Id = "voice", Title = "Party voice", Default = "mixed" })
+    audio:Slider({ Id = "volume", Title = "Music volume", Min = 0, Max = 100, Default = 60, Suffix = "%" })
+    audio:RangeSlider({ Id = "zoom", Title = "Zoom limits", Min = 0, Max = 60, Default = { Min = 12, Max = 40 } })
     local actions = controls:Section({ Title = "Actions" })
-    for _, variant in ipairs({ "Primary", "Secondary", "Destructive" }) do
-        actions:Button({
-            Title = variant,
-            Text = variant,
-            Variant = variant,
-            Callback = function()
-                window:Notify({ Title = variant .. " action" })
-            end,
-        })
-    end
+    actions:Button({
+        Title = "Save current settings",
+        Text = "Save",
+        Variant = "Primary",
+        Callback = function()
+            if window.Profiles:Save("Session") then
+                window:Notify({ Title = "Session saved", Kind = "Success" })
+            end
+        end,
+    })
+    actions:Button({
+        Title = "Restore saved settings",
+        Text = "Load",
+        Callback = function()
+            local ok = window.Profiles:Load("Session")
+            window:Notify({ Title = if ok then "Session loaded" else "Save a session first" })
+        end,
+    })
+    actions:Button({
+        Title = "Remove saved settings",
+        Text = "Delete",
+        Variant = "Destructive",
+        Callback = function()
+            local ok = window.Profiles:Delete("Session")
+            window:Notify({ Title = if ok then "Session removed" else "No saved session" })
+        end,
+    })
     actions:IconButton({
         Title = "Refresh players",
-        ButtonIcon = "lucide:activity",
+        ButtonIcon = "lucide:refresh-cw",
         Callback = function()
             window:Notify({ Title = "Player list refreshed" })
         end,
     })
     actions:Button({ Title = "Party invite", Text = "Invite", Disabled = true })
 
-    local keys = inputs:Section({ Title = "Text and numbers" })
+    local keys =
+        inputs:Section({ Title = "Squad loadout", Description = "Choose a kit and leave a note for your party." })
     keys:TextInput({ Title = "Loadout name", Default = "Scout", MaxLength = 24 })
-    keys:MultilineInput({ Title = "Party message", Placeholder = "Meet at spawn" })
+    keys:MultilineInput({ Title = "Party message", Default = "Meet at the west gate.\nI’ll bring the climbing gear." })
     keys:SearchField({ Title = "Search inventory", Placeholder = "Item name" })
-    keys:NumberInput({ Title = "Look sensitivity", Min = 0, Max = 10, Default = 4 })
-    keys:Stepper({ Title = "Rounds", Min = 1, Max = 15, Default = 5 })
-    keys:Keybind({
+    local match = inputs:Section({ Title = "Match settings" })
+    match:NumberInput({ Title = "Look sensitivity", Min = 0, Max = 10, Default = 4 })
+    match:Stepper({ Title = "Rounds", Min = 1, Max = 15, Default = 5 })
+    match:Keybind({
         Title = "Open loadout",
         Default = "L",
         OnPressed = function()
             window:Notify({ Title = "Loadout shortcut" })
         end,
     })
-    local picker = choices:Section({ Title = "Choices" })
-    picker:Dropdown({ Title = "Region", Options = { "Auto", "Americas", "Europe", "Asia" } })
+    local picker =
+        choices:Section({ Title = "Matchmaking", Description = "Choose a server and set who can join your party." })
+    local region =
+        picker:Dropdown({ Title = "Region", Options = { "Auto", "Americas", "Europe", "Asia" }, Default = "Europe" })
     picker:SearchableDropdown({ Title = "Map", Options = { "Crossroads", "Harbor", "Ruins", "Summit" } })
     picker:MultiSelect({ Title = "Game modes", Options = { "Solo", "Duo", "Squad" }, Default = { "Solo", "Duo" } })
     picker:SegmentedControl({ Title = "Camera", Options = { "Classic", "Follow" } })
     picker:RadioGroup({ Title = "Party access", Options = { "Friends", "Invite only" } })
-    local color = choices:Section({ Title = "Color" })
+    local color = choices:Section({ Title = "Player colors" })
     color:ColorPicker({ Title = "Crosshair", Default = Color3.fromHex("A8BDFF"), Presets = { "#A8BDFF", "#80D6C4" } })
     color:GradientEditor({ Title = "Nameplate" })
 
-    local list = data:Section({ Title = "Inventory" })
+    local inventory = data:Section({ Title = "Inventory" })
+    local overview = inventory:Group({ Columns = 2, MinColumnWidth = 240 })
+    local list = overview:Section({ Header = false })
     list:ListBox({ Title = "Loadouts", Options = { "Scout", "Builder", "Medic" } })
-    list:DataTable({
+    overview
+        :Section({ Header = false })
+        :TreeView({
+            Title = "Equipment",
+            Nodes = {
+                {
+                    Id = "gear",
+                    Title = "Gear",
+                    Children = { { Id = "boots", Title = "Trail boots" }, { Id = "vest", Title = "Shield vest" } },
+                },
+            },
+        })
+        :SetExpanded("gear", true)
+    inventory:DataTable({
         Title = "Items",
         Columns = { { Id = "name", Title = "Item" }, { Id = "count", Title = "Count" } },
-        Rows = { { name = "Health pack", count = 3 }, { name = "Shield", count = 2 } },
-    })
-    list:TreeView({
-        Title = "Equipment",
-        Nodes = {
-            {
-                Id = "gear",
-                Title = "Gear",
-                Children = { { Id = "boots", Title = "Trail boots" }, { Id = "vest", Title = "Shield vest" } },
-            },
+        Rows = {
+            { name = "Health pack", count = 3 },
+            { name = "Shield", count = 2 },
+            { name = "Climbing rope", count = 1 },
+            { name = "Trail marker", count = 6 },
         },
-    }):SetExpanded("gear", true)
+    })
     local stats = data:Section({ Title = "Match stats" })
     stats:LineChart({ Title = "Ping", Default = { 22, 25, 33, 28, 27, 29 } })
     stats:BarChart({ Title = "Rounds won", Default = { 1, 2, 1, 3 } })
@@ -566,6 +597,9 @@ function Applications.Components(Monolith, parent, options)
     }
     if pages[options.Page] then
         window:SelectTab(pages[options.Page])
+    end
+    if options.Overlay == "Region" then
+        region.Open()
     end
     return window
 end

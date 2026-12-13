@@ -4,9 +4,14 @@ return {
     controls = { Maximized = false, SecondWindow = false },
     story = function(props)
         local target = props.target
-        local window =
-            Monolith.CreateWindow(target, { Title = "Monolith", Subtitle = "Window management", SidebarSearch = true })
-        local workspace = window:CreateCategory({ Title = "Workspace" })
+        local window = Monolith.CreateWindow(target, {
+            Title = "Vanta",
+            Subtitle = "Window layout",
+            Branding = { Icon = "lucide:layers" },
+            SidebarSearch = true,
+            Size = Vector2.new(878, 510),
+        })
+        local workspace = window:CreateCategory({ Title = "Game interface" })
         local display = workspace:CreateTab({ Title = "Display", Icon = "lucide:sun", Pinned = true })
         local input = workspace:CreateCategory({ Title = "Input" })
         input
@@ -16,8 +21,8 @@ return {
         local panel = display:Section({ Title = "Appearance", Collapsible = true })
         local automatic = panel:Toggle({ Title = "Automatic", Default = true })
         local settings = panel:Group({ Title = "Display settings", Columns = 2, MinColumnWidth = 215 })
-        settings:Section({ Title = "Contrast" }):Toggle({ Title = "Emphasize separators", Default = true })
-        settings:Section({ Title = "Density" }):Dropdown({ Title = "Spacing", Options = { "Compact", "Regular" } })
+        settings:Section({ Title = "Contrast" }):Toggle({ Title = "Dividers", Default = true })
+        settings:Section({ Title = "Density" }):Toggle({ Title = "Compact", Default = false })
         local extras = display:Section({ Title = "More settings" })
         extras:DependsOn(automatic)
         local box = extras:TabBox({ Title = "Display modes" })

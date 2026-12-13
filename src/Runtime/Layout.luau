@@ -74,7 +74,36 @@ function Box:CreateTab(options)
     local button = UI.Button(page.Scope, self.Navigation, options.Title, function()
         self:SelectTab(page)
     end, options.TabWidth or 115, 30)
-    local item = { Page = page, Button = button }
+    local theme = self.Owner.Window.Theme
+    local function paint()
+        local selected = self.Active == page
+        button.TextColor3 = if selected
+            then theme:Color("SelectedText", theme:Color("Text", C.Text))
+            else theme:Color("Muted", C.Muted)
+        UI.StyleButton(
+            button,
+            if selected then theme:Color("Selected", C.Hover) else theme:Color("Control", C.Control),
+            theme:Color("Hover", C.Hover),
+            theme:Color("Pressed", C.Edge),
+            self.Owner.Window.Motion
+        )
+    end
+    button.TextTruncate = Enum.TextTruncate.AtEnd
+    theme:BindColors(
+        page.Scope,
+        {
+            Text = true,
+            Muted = true,
+            SelectedText = true,
+            Selected = true,
+            Control = true,
+            Hover = true,
+            Pressed = true,
+        },
+        paint
+    )
+    paint()
+    local item = { Page = page, Button = button, Paint = paint }
     table.insert(self.Items, item)
     page.Scope:Give(function()
         button:Destroy()
@@ -104,7 +133,7 @@ function Box:SelectTab(page)
                 local selected = entry.Page == page
                 entry.Page.Root.Visible = selected
                 entry.Button.BackgroundTransparency = if selected then 0.05 else 0.68
-                entry.Button.TextColor3 = if selected then C.Text else C.Muted
+                entry.Paint()
             end
             return true
         end

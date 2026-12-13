@@ -1807,6 +1807,22 @@ local function addSection(owner, parent, tab, options, order)
         local button = expand
         local icon = tab.Window.Icons:CreateInterface(button, "lucide:chevron-down", C.Muted)
         section.CollapseIcon = icon
+        local function paintCollapse(colors)
+            UI.TintIcon(icon, colors.MutedIcon or colors.Muted or C.Muted)
+            UI.StyleButton(
+                button,
+                colors.Control or C.Control,
+                colors.Hover or C.Hover,
+                colors.Pressed or C.Edge,
+                tab.Window.Motion
+            )
+        end
+        theme:BindColors(
+            scope,
+            { MutedIcon = true, Muted = true, Control = true, Hover = true, Pressed = true },
+            paintCollapse
+        )
+        paintCollapse(theme.Colors)
         expand = function()
             section:SetCollapsed(not section.Collapsed)
         end

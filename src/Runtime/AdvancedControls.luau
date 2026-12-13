@@ -323,7 +323,7 @@ return function(Controls, row, make)
             section.Window.Theme:Bind(scope, paint)
             filter()
         end
-        control = UI.Button(handle.Scope, nil, "", open, options.Width or 174, 32)
+        control = UI.Button(handle.Scope, nil, "", open, options.Width or 170, 32)
         control.BackgroundTransparency = 0.4
         control.TextTransparency = 1
         UI.New("UIStroke", control, {
@@ -331,7 +331,7 @@ return function(Controls, row, make)
             Color = C.Rule,
             Transparency = 0.15,
         })
-        local valueLabel = UI.Label(control, "", 12, 0, 1, 32, 15)
+        local valueLabel = UI.Label(control, "", 14, 0, 1, 32, 16)
         valueLabel.Size = UDim2.new(1, -46, 0, 32)
         valueLabel.FontFace = UI.Medium
         valueLabel.TextTruncate = Enum.TextTruncate.AtEnd

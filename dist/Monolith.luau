@@ -12250,7 +12250,7 @@ return function(Controls, row, make)
             section.Window.Theme:Bind(scope, paint)
             filter()
         end
-        control = UI.Button(handle.Scope, nil, "", open, options.Width or 174, 32)
+        control = UI.Button(handle.Scope, nil, "", open, options.Width or 170, 32)
         control.BackgroundTransparency = 0.4
         control.TextTransparency = 1
         UI.New("UIStroke", control, {
@@ -12258,7 +12258,7 @@ return function(Controls, row, make)
             Color = C.Rule,
             Transparency = 0.15,
         })
-        local valueLabel = UI.Label(control, "", 12, 0, 1, 32, 15)
+        local valueLabel = UI.Label(control, "", 14, 0, 1, 32, 16)
         valueLabel.Size = UDim2.new(1, -46, 0, 32)
         valueLabel.FontFace = UI.Medium
         valueLabel.TextTruncate = Enum.TextTruncate.AtEnd
@@ -13546,6 +13546,7 @@ local function row(section, options, widgets, scope, handle)
         Pressed = true,
         Control = true,
         Input = true,
+        Placeholder = true,
         Border = true,
         Separator = true,
         Primary = true,
@@ -13567,6 +13568,16 @@ local function row(section, options, widgets, scope, handle)
         )
         composition.Label.SetIconColor(color("Icon"))
         composition.Label.SetTypography(style.Typography)
+        if family == "Heading" or family == "Paragraph" then
+            local title = composition.Label.Title
+            if family == "Heading" then
+                title.TextSize = style.Typography.HeadingSize or 20
+                title.FontFace = Appearance.Font(style.Typography, UI.Medium)
+            else
+                title.TextSize = style.Typography.DetailSize or 15
+                title.TextColor3 = color("Muted", C.Muted)
+            end
+        end
         if style.Geometry.ControlHeight and (family == "Button" or family == "Input") then
             local item = widgets[1]
             item.Size = UDim2.new(item.Size.X.Scale, item.Size.X.Offset, 0, style.Geometry.ControlHeight)
@@ -13588,6 +13599,9 @@ local function row(section, options, widgets, scope, handle)
         end
         for _, entry in ipairs(visuals) do
             local item = entry.Object
+            if item:IsA("TextBox") and family == "DataTable" then
+                item.PlaceholderColor3 = color("Placeholder", C.Muted)
+            end
             if entry.Face then
                 item.FontFace = Appearance.Font(style.Typography, entry.Face)
                 if entry.Foreground then
@@ -14219,9 +14233,10 @@ local function textInput(section, options, search)
         handle:GetValue(),
         0,
         0,
-        options.Width or (if search then 188 else 146),
+        options.Width or (if options.Multiline then 244 elseif search then 196 else 170),
         if search then 36 elseif options.Multiline then (options.Height or 78) else nil
     )
+    control.TextSize = 15
     control.MultiLine = not search and options.Multiline == true
     if control.MultiLine then
         control.TextWrapped = true
@@ -14481,7 +14496,7 @@ local function fullWidth(options, panel, width)
     -- Leave vertical hit targets and font sizes in pixels.
     local function stretch(parent, designWidth)
         for _, child in ipairs(parent:GetChildren()) do
-            if child:IsA("GuiObject") then
+            if child:IsA("GuiObject") and child.Name ~= "TreeDisclosure" then
                 local position, size = child.Position, child.Size
                 local childWidth = size.X.Offset
                 if childWidth > 0 and size.X.Scale == 0 then
@@ -14855,6 +14870,7 @@ return function(Controls, row, make)
         local panel = UI.Frame(nil, 0, 0, width, 204)
         local nodes, lookup, expanded, visible = {}, {}, {}, {}
         local slots, refresh, selected = {}, nil, nil
+        local arrows = {}
         local function flatten(list, depth)
             for _, node in ipairs(list) do
                 table.insert(visible, { Node = node, Depth = depth })
@@ -14901,8 +14917,27 @@ return function(Controls, row, make)
                 button.Visible = record ~= nil
                 if record then
                     local node = record.Node
-                    local symbol = if #node.Children > 0 then (if expanded[node.Id] then "⌄ " else "› ") else "  "
-                    button.Text = string.rep("  ", record.Depth) .. symbol .. node.Title
+                    local arrow = arrows[index]
+                    local branch = #node.Children > 0
+                    if branch and not arrow then
+                        arrow = section.Window.Icons:CreateInterface(button, "lucide:chevron-down", C.Muted, 16)
+                        if arrow then
+                            arrow.Name = "TreeDisclosure"
+                            arrow.Position = UDim2.new(0, -12, 0.5, 0)
+                            arrows[index] = arrow
+                            local function tint(colors)
+                                UI.TintIcon(arrow, colors.MutedIcon or colors.Muted or C.Muted)
+                            end
+                            section.Window.Theme:BindColors(scope, { Muted = true, MutedIcon = true }, tint)
+                            tint(section.Window.Theme.Colors)
+                        end
+                    end
+                    if arrow then
+                        arrow.Visible = branch
+                        arrow.Rotation = if expanded[node.Id] then 0 else -90
+                    end
+                    button.UIPadding.PaddingLeft = UDim.new(0, 31 + math.min(84, record.Depth * 14))
+                    button.Text = node.Title
                     button.BackgroundTransparency = if selected == node.Id then 0.1 else 0.65
                 end
             end
@@ -16538,7 +16573,36 @@ function Box:CreateTab(options)
     local button = UI.Button(page.Scope, self.Navigation, options.Title, function()
         self:SelectTab(page)
     end, options.TabWidth or 115, 30)
-    local item = { Page = page, Button = button }
+    local theme = self.Owner.Window.Theme
+    local function paint()
+        local selected = self.Active == page
+        button.TextColor3 = if selected
+            then theme:Color("SelectedText", theme:Color("Text", C.Text))
+            else theme:Color("Muted", C.Muted)
+        UI.StyleButton(
+            button,
+            if selected then theme:Color("Selected", C.Hover) else theme:Color("Control", C.Control),
+            theme:Color("Hover", C.Hover),
+            theme:Color("Pressed", C.Edge),
+            self.Owner.Window.Motion
+        )
+    end
+    button.TextTruncate = Enum.TextTruncate.AtEnd
+    theme:BindColors(
+        page.Scope,
+        {
+            Text = true,
+            Muted = true,
+            SelectedText = true,
+            Selected = true,
+            Control = true,
+            Hover = true,
+            Pressed = true,
+        },
+        paint
+    )
+    paint()
+    local item = { Page = page, Button = button, Paint = paint }
     table.insert(self.Items, item)
     page.Scope:Give(function()
         button:Destroy()
@@ -16568,7 +16632,7 @@ function Box:SelectTab(page)
                 local selected = entry.Page == page
                 entry.Page.Root.Visible = selected
                 entry.Button.BackgroundTransparency = if selected then 0.05 else 0.68
-                entry.Button.TextColor3 = if selected then C.Text else C.Muted
+                entry.Paint()
             end
             return true
         end
@@ -19527,19 +19591,12 @@ return function(Controls, row, make)
         return Controls.Input(section, settings)
     end
 
-    local function textRow(section, options, kind)
+    local function textRow(section, options)
         assert(type(options.Title) == "string", "Text control requires a Title")
         local scope = Scope.new()
         local handle = {}
         local root = row(section, options, {}, scope, handle)
         local title = root:FindFirstChild("Title", true)
-        if kind == "heading" then
-            title.TextSize = 20
-            title.FontFace = UI.Medium
-        elseif kind == "paragraph" then
-            title.TextSize = 15
-            title.TextColor3 = C.Muted
-        end
         if options.RichText then
             title.RichText = true
         end
@@ -19554,21 +19611,21 @@ return function(Controls, row, make)
     end
 
     function Controls.Label(section, options)
-        return textRow(section, options, "label")
+        return textRow(section, options)
     end
 
     function Controls.Heading(section, options)
-        return textRow(section, options, "heading")
+        return textRow(section, options)
     end
 
     function Controls.Paragraph(section, options)
-        return textRow(section, options, "paragraph")
+        return textRow(section, options)
     end
 
     function Controls.RichText(section, options)
         local settings = table.clone(options)
         settings.RichText = true
-        return textRow(section, settings, "label")
+        return textRow(section, settings)
     end
 end
 end
@@ -23272,6 +23329,22 @@ local function addSection(owner, parent, tab, options, order)
         local button = expand
         local icon = tab.Window.Icons:CreateInterface(button, "lucide:chevron-down", C.Muted)
         section.CollapseIcon = icon
+        local function paintCollapse(colors)
+            UI.TintIcon(icon, colors.MutedIcon or colors.Muted or C.Muted)
+            UI.StyleButton(
+                button,
+                colors.Control or C.Control,
+                colors.Hover or C.Hover,
+                colors.Pressed or C.Edge,
+                tab.Window.Motion
+            )
+        end
+        theme:BindColors(
+            scope,
+            { MutedIcon = true, Muted = true, Control = true, Hover = true, Pressed = true },
+            paintCollapse
+        )
+        paintCollapse(theme.Colors)
         expand = function()
             section:SetCollapsed(not section.Collapsed)
         end

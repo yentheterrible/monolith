@@ -421,19 +421,12 @@ return function(Controls, row, make)
         return Controls.Input(section, settings)
     end
 
-    local function textRow(section, options, kind)
+    local function textRow(section, options)
         assert(type(options.Title) == "string", "Text control requires a Title")
         local scope = Scope.new()
         local handle = {}
         local root = row(section, options, {}, scope, handle)
         local title = root:FindFirstChild("Title", true)
-        if kind == "heading" then
-            title.TextSize = 20
-            title.FontFace = UI.Medium
-        elseif kind == "paragraph" then
-            title.TextSize = 15
-            title.TextColor3 = C.Muted
-        end
         if options.RichText then
             title.RichText = true
         end
@@ -448,20 +441,20 @@ return function(Controls, row, make)
     end
 
     function Controls.Label(section, options)
-        return textRow(section, options, "label")
+        return textRow(section, options)
     end
 
     function Controls.Heading(section, options)
-        return textRow(section, options, "heading")
+        return textRow(section, options)
     end
 
     function Controls.Paragraph(section, options)
-        return textRow(section, options, "paragraph")
+        return textRow(section, options)
     end
 
     function Controls.RichText(section, options)
         local settings = table.clone(options)
         settings.RichText = true
-        return textRow(section, settings, "label")
+        return textRow(section, settings)
     end
 end

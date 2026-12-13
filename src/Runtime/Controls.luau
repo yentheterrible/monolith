@@ -102,6 +102,7 @@ local function row(section, options, widgets, scope, handle)
         Pressed = true,
         Control = true,
         Input = true,
+        Placeholder = true,
         Border = true,
         Separator = true,
         Primary = true,
@@ -123,6 +124,16 @@ local function row(section, options, widgets, scope, handle)
         )
         composition.Label.SetIconColor(color("Icon"))
         composition.Label.SetTypography(style.Typography)
+        if family == "Heading" or family == "Paragraph" then
+            local title = composition.Label.Title
+            if family == "Heading" then
+                title.TextSize = style.Typography.HeadingSize or 20
+                title.FontFace = Appearance.Font(style.Typography, UI.Medium)
+            else
+                title.TextSize = style.Typography.DetailSize or 15
+                title.TextColor3 = color("Muted", C.Muted)
+            end
+        end
         if style.Geometry.ControlHeight and (family == "Button" or family == "Input") then
             local item = widgets[1]
             item.Size = UDim2.new(item.Size.X.Scale, item.Size.X.Offset, 0, style.Geometry.ControlHeight)
@@ -144,6 +155,9 @@ local function row(section, options, widgets, scope, handle)
         end
         for _, entry in ipairs(visuals) do
             local item = entry.Object
+            if item:IsA("TextBox") and family == "DataTable" then
+                item.PlaceholderColor3 = color("Placeholder", C.Muted)
+            end
             if entry.Face then
                 item.FontFace = Appearance.Font(style.Typography, entry.Face)
                 if entry.Foreground then
@@ -775,9 +789,10 @@ local function textInput(section, options, search)
         handle:GetValue(),
         0,
         0,
-        options.Width or (if search then 188 else 146),
+        options.Width or (if options.Multiline then 244 elseif search then 196 else 170),
         if search then 36 elseif options.Multiline then (options.Height or 78) else nil
     )
+    control.TextSize = 15
     control.MultiLine = not search and options.Multiline == true
     if control.MultiLine then
         control.TextWrapped = true
