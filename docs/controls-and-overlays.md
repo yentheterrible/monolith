@@ -2,7 +2,7 @@
 
 ## Standard dropdown
 
-`Dropdown` accepts an array of nonempty strings. The menu draws a maximum of seven rows at a time and opens at the selected value. Scroll to browse, use Up and Down to move the keyboard cursor, Enter to confirm, or Escape to close.
+`Dropdown` accepts an array of nonempty strings. The menu draws a maximum of seven rows at a time and opens at the selected value. Calling `SetValue` while the menu is open scrolls the new selection into view and moves the keyboard cursor to it. Repeated strings refer to the first matching option. Scroll to browse, use Up and Down to move the keyboard cursor, Enter to confirm, or Escape to close.
 
 `dropdown:SetOptions(values, silent?)` validates the whole replacement before changing its state. It preserves the selected value and reset default if each remains available. A removed default becomes the first replacement value. A removed selection falls back to the new default and emits a change unless `silent` is true. An accepted update closes any open menu. Use `dropdown.Open()` and `dropdown:Close()` to control it explicitly.
 

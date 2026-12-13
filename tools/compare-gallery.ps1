@@ -46,7 +46,9 @@ foreach ($id in $expected.Keys) {
     $path = "$Baseline/$id.png"
     if ((Get-FileHash $path).Hash -ne $expected[$id]) { throw "Baseline hash mismatch for $id" }
     $a = Read-GalleryPixels $path
-    $b = Read-GalleryPixels "$Actual/$id/render.png"
+    $capture = "$Actual/$id/render.png"
+    if ((Get-FileHash $capture).Hash -ne $rendered[$id]) { throw "Capture hash mismatch for $id" }
+    $b = Read-GalleryPixels $capture
     if ($a.Width -ne $b.Width -or $a.Height -ne $b.Height) { throw "Dimensions changed for $id" }
     [GalleryDiff]::Compare($a.Pixels,$b.Pixels,$a.Width,$a.Height,$id)
     Write-Host "Verified $id"

@@ -10,6 +10,43 @@ permissions:
   contents: read
 
 jobs:
+  gallery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.11.1'
+          package-manager-cache: false
+      - name: Install software Vulkan and pinned renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mesa-vulkan-drivers
+          curl -fsSL --retry 3 https://github.com/Anime-Vanguards/roblox-ui-renderer/releases/download/v0.21.0/rur-native-0.21.0-linux-x86_64.zip -o renderer.zip
+          echo 'f66023be5c894c97cb04085bbdf154927f70fa02460dd978d2853720c9797b2f  renderer.zip' | sha256sum -c -
+          unzip -q renderer.zip rur-native -d .dev-tools/rur
+          chmod +x .dev-tools/rur/rur-native
+          echo "XDG_RUNTIME_DIR=$(mktemp -d)" >> "$GITHUB_ENV"
+      - name: Install pinned Studio fonts and textures
+        shell: pwsh
+        run: ./tools/install-render-assets.ps1
+      - name: Render native gallery
+        run: node tools/gallery.mjs render
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-gallery
+          retention-days: 3
+          if-no-files-found: error
+          include-hidden-files: true
+          path: |
+            .dev-tools/gallery/review.json
+            .dev-tools/gallery/*/render.png
+            .dev-tools/gallery/*/scene.json
+
   verify:
     runs-on: windows-2025
     timeout-minutes: 20
@@ -30,14 +67,19 @@ jobs:
       - name: Verify standalone bundle and offline GUI scenes
         shell: pwsh
         run: ./tools/check-native.ps1 -StrictTypes -SceneOnly
-      - name: Render and compare native gallery
-        shell: pwsh
-        run: node tools/gallery.mjs check
-      - uses: actions/upload-artifact@v4
-        if: failure()
+
+  compare:
+    needs: gallery
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
         with:
           name: native-gallery
-          include-hidden-files: true
-          path: |
-            .dev-tools/gallery/*/render.png
-            .dev-tools/gallery/*/scene.json
+          path: .dev-tools/gallery
+      - name: Compare native gallery
+        shell: pwsh
+        run: ./tools/compare-gallery.ps1

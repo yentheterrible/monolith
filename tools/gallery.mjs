@@ -1,4 +1,4 @@
-// One capture list for the README, the docs site, and the Windows PNG checks.
+// One capture list for the README, the docs site, and the native PNG checks.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
@@ -30,6 +30,9 @@ const shots = [
   ['Mobile-Horizontal', 'Landscape · Compact tabs', 'Applications', '667x375', {Application:'Compact',NativeClient:true}, 'Display defaults', true],
   ...themes.map(Preset => ['Theme-'+Preset, Preset, 'NativeFoundation', '970x630', {Preset}, Preset]),
 ];
+const renderer = process.platform === 'linux'
+  ? '.dev-tools/rur/rur-native'
+  : 'tools/roblox-ui-renderer/rur-native.exe';
 const output = '.dev-tools/gallery';
 const publicDir = 'docs/previews';
 const read = file => readFileSync(file, 'utf8');
@@ -79,7 +82,7 @@ function render(shot) {
   const args = ['render','--offline','--rojo','showcase.project.json','--story',`examples/${story}.story.luau`,
     '--dir',dir,'--viewport',viewport,'--scale','2','--controls',join(dir,'controls.json')];
   if (touch) args.push('--device','touch','--mode','play','--topbar-inset','58','--all-layers','1');
-  const report = JSON.parse(execFileSync('tools/roblox-ui-renderer/rur-native.exe',args,{encoding:'utf8',stdio:['ignore','pipe','pipe']}));
+  const report = JSON.parse(execFileSync(renderer,args,{encoding:'utf8',stdio:['ignore','pipe','pipe']}));
   if (report.status !== 'ok' || report.renderErrors.length) throw Error(name+' failed to render');
   inspect(name, JSON.parse(read(join(dir,'scene.json'))),expected,touch);
   return [name, hash(join(dir,'render.png'))];

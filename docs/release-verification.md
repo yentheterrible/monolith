@@ -12,18 +12,21 @@
 
 ## Build and test
 
-Run from the repository root on Windows, with Node.js and the pinned native tools installed:
+See the [development handoff](../PROGRESS.md) for the tested commits, results and client checks still required. Run in one PowerShell 7 session from the repository root on Windows with Node.js 24. See [native development](native-development.md) for tool and asset requirements.
 
 ```powershell
+./tools/install-native-tools.ps1
+./tools/install-render-assets.ps1
 node tools/bundle.mjs --check
-powershell -NoProfile -ExecutionPolicy RemoteSigned -File tools/check-native.ps1 -StrictTypes
+./tools/check-native.ps1 -StrictTypes
+node tools/gallery.mjs check
 ```
 
 The check script covers formatting, lint, Luau compilation, source/bundle runtime assertions, standard components, performance fixtures, native renderer captures and LSP. If formatting fails, run StyLua on `src examples tests`, rebuild with `node tools/bundle.mjs`, and repeat. Inspect the captures in `.dev-tools/checks/`.
 
 The offline suite verifies window controls, launcher layout and fallback, resize and scroll behavior, processed input, appearance inheritance, and popup cleanup. Use the actual client for Roblox topbar coexistence and safe areas, physical touch and gamepad input, keyboard focus with the mobile keyboard open, authenticated asset loading, and client memory and frame timing.
 
-The local Studio playtest rendered the Components and Configuration screens and showed navigation between them. This smoke check preceded the final viewport and profile example changes. The latest full branch is covered by the offline runtime and native capture suite.
+An earlier local Studio playtest rendered the Components and Configuration screens and showed navigation between them. This smoke check preceded the final viewport and profile example changes. Repeat this playtest on the release candidate. Offline rendering cannot verify the Roblox client.
 
 ## Component checks
 

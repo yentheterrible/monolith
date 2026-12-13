@@ -1,6 +1,6 @@
 # Native gallery
 
-These 2× PNGs come from the Luau stories rendered offline at revision 19c6930. Each theme uses the same Preferences window. Game values are sample data. Open an image to inspect the original resolution. [Verification and regeneration](release-verification.md)
+These 2× PNGs come from the Luau stories rendered offline at revision 19c6930. The [release checks](../PROGRESS.md) compare these baselines with new renders from the development branch. Each theme uses the same Preferences window. Game values are sample data. Open an image to inspect the original resolution. [Verification and regeneration](release-verification.md)
 
 ## Application layouts
 
