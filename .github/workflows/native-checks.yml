@@ -24,9 +24,12 @@ jobs:
       - name: Install pinned native tools
         shell: pwsh
         run: ./tools/install-native-tools.ps1
+      - name: Install pinned Studio fonts and textures
+        shell: pwsh
+        run: ./tools/install-render-assets.ps1
       - name: Verify standalone bundle and offline GUI scenes
         shell: pwsh
-        run: ./tools/check-native.ps1 -StrictTypes
+        run: ./tools/check-native.ps1 -StrictTypes -SceneOnly
       - name: Render and compare native gallery
         shell: pwsh
         run: node tools/gallery.mjs check

@@ -183,10 +183,14 @@ try {
         $report = & tools/roblox-ui-renderer/rur-native.exe @renderArgs
         $renderStatus = $LASTEXITCODE
         $artifact = if ($SceneOnly) { 'scene.json' } else { 'render.png' }
-        if ($renderStatus -or !(Test-Path (Join-Path $destination $artifact))) { throw "Render failed for $destination" }
+        $summary = $report | ConvertFrom-Json
+        if ($renderStatus -or $summary.status -ne 'ok' -or $summary.renderErrors.Count -or !(Test-Path (Join-Path $destination $artifact))) {
+            throw "Render failed for $destination ($($summary.renderErrors -join ', '))"
+        }
         $report | Set-Content -Encoding UTF8 (Join-Path $destination 'check-output.json')
-        if ($capture.Selected -or $capture.Contained -or $capture.Preset -or $capture.Camera -or $capture.Launcher -or $capture.Tabs -or $capture.AppNode -or $capture.PortraitHidden -or $capture.LandscapeFit) {
-            $scene = Get-Content -Raw (Join-Path $destination 'scene.json') | ConvertFrom-Json
+        $scene = Get-Content -Raw (Join-Path $destination 'scene.json') | ConvertFrom-Json
+        if ($scene.diagnostics.unavailableFonts.Count) {
+            throw "Missing Studio fonts in $destination. Run ./tools/install-render-assets.ps1 in this PowerShell session."
         }
         if ($capture.LandscapeFit) {
             $window = $scene.nodes | Where-Object { $_.name -eq 'MonolithWindow' -and $_.visible } | Select-Object -First 1
@@ -205,9 +209,10 @@ try {
         }
         if ($capture.DialogScrolled) {
             $body = $scene.nodes | Where-Object { $_.name -eq 'DialogDescriptionScroll' -and $_.visible }
+            if (!$body) { throw "Missing scrolling dialog description in $destination" }
             $offset = $body.scroll.canvasPosition[1]
             $apply = $scene.nodes | Where-Object { $_.path -like '*.Dialog.Apply' -and $_.visible }
-            if (!$body -or $offset -le 0 -or ($body.scroll.canvas[3] - $offset) -gt ($body.scroll.window[3] + 1) -or
+            if ($offset -le 0 -or ($body.scroll.canvas[3] - $offset) -gt ($body.scroll.window[3] + 1) -or
                 !$apply -or $apply.rect[1] -lt ($body.rect[1] + $body.rect[3])) {
                 throw "Expected touch scrolling to reveal the full dialog body while keeping the footer accessible in $destination"
             }
@@ -322,7 +327,7 @@ try {
     if ($LASTEXITCODE) { throw 'Rojo sourcemap generation failed' }
     $diagnostics = Join-Path $output 'luau-lsp.log'
     $lsp = (Resolve-Path "$cache/luau-lsp/luau-lsp.exe").Path
-    $analysis = Start-Process -FilePath $lsp -ArgumentList @('analyze', '--formatter', 'gnu', '--definitions', "@roblox=$cache/roblox.d.luau", '--sourcemap', $map, 'src', 'examples') -WindowStyle Hidden -RedirectStandardError $diagnostics -RedirectStandardOutput (Join-Path $output 'luau-lsp.stdout.log') -Wait -PassThru
+    $analysis = Start-Process -FilePath $lsp -ArgumentList @('analyze', '--formatter', 'gnu', '--definitions', "@roblox=$cache/roblox.d.luau", '--sourcemap', $map, 'src', 'examples') -RedirectStandardError $diagnostics -RedirectStandardOutput (Join-Path $output 'luau-lsp.stdout.log') -Wait -PassThru
     if ($analysis.ExitCode) {
         if ($StrictTypes) { throw "Luau LSP reported diagnostics. See $diagnostics" }
         Write-Warning "Luau LSP reported diagnostics. See $diagnostics"
