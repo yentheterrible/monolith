@@ -15,16 +15,13 @@ return {
         local rpg = name == "Ascend"
         local accent = Color3.fromHex(if shooter then "82B4FF" elseif rpg then "BBA0E5" else "F2AA70")
         local theme = if shooter then "OLED" elseif rpg then "Midnight" else "Graphite"
-        local w = M.CreateWindow(
-            props.target,
-            {
-                Title = name,
-                Subtitle = if shooter then "Range laboratory" elseif rpg then "Aster Vale / IV" else "Coastal circuit",
-                ThemePreset = theme,
-                Theme = { Accent = accent },
-                Size = Vector2.new(1010, 650),
-            }
-        )
+        local w = M.CreateWindow(props.target, {
+            Title = name,
+            Subtitle = if shooter then "Range laboratory" elseif rpg then "Aster Vale / IV" else "Coastal circuit",
+            ThemePreset = theme,
+            Theme = { Accent = accent },
+            Size = Vector2.new(1010, 650),
+        })
         local titles = if shooter
             then { "Visuals", "Aim", "Camera", "Settings" }
             elseif rpg then { "Character", "Combat", "Inventory", "World" }
@@ -48,27 +45,24 @@ return {
             c.Size = UDim2.new(1, 0, 0, 174)
             c.BackgroundColor3 = Color3.fromHex(if shooter then "0D131D" elseif rpg then "1C2035" else "23252B")
             local function rect(x, y, ww, hh, color)
-                return new(
-                    "Frame",
-                    c,
-                    { Position = UDim2.new(x, 0, 0, y), Size = UDim2.new(ww, 0, 0, hh), BackgroundColor3 = color, BorderSizePixel = 0 }
-                )
+                return new("Frame", c, {
+                    Position = UDim2.new(x, 0, 0, y),
+                    Size = UDim2.new(ww, 0, 0, hh),
+                    BackgroundColor3 = color,
+                    BorderSizePixel = 0,
+                })
             end
             local function label(text, x, y, ww, size, color)
-                return new(
-                    "TextLabel",
-                    c,
-                    {
-                        Text = text,
-                        Position = UDim2.new(x, 0, 0, y),
-                        Size = UDim2.new(ww, 0, 0, 24),
-                        BackgroundTransparency = 1,
-                        TextSize = size,
-                        TextColor3 = color or Color3.fromHex("E6ECF7"),
-                        Font = Enum.Font.GothamMedium,
-                        TextXAlignment = Enum.TextXAlignment.Left,
-                    }
-                )
+                return new("TextLabel", c, {
+                    Text = text,
+                    Position = UDim2.new(x, 0, 0, y),
+                    Size = UDim2.new(ww, 0, 0, 24),
+                    BackgroundTransparency = 1,
+                    TextSize = size,
+                    TextColor3 = color or Color3.fromHex("E6ECF7"),
+                    Font = Enum.Font.GothamMedium,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                })
             end
             if shooter then
                 for i = 1, 3 do
@@ -133,18 +127,25 @@ return {
                 else "Coastal circuit · eight timed laps",
         })
         if rpg then
-            chart:ListBox({ Title = "Equipped weapons", Options = {
-                "Moonsteel longbow",
-                "Ashwood dagger",
-                "Warden staff",
-            } })
+            chart:ListBox({
+                Title = "Equipped weapons",
+                Options = {
+                    "Moonsteel longbow",
+                    "Ashwood dagger",
+                    "Warden staff",
+                },
+            })
             chart:DataTable({
                 Title = "Expedition pack",
                 Columns = { { Id = "Item", Title = "Item" }, { Id = "Count", Title = "Count" } },
-                Rows = { { Item = "Starlight flask", Count = 8 }, { Item = "Waystone", Count = 3 }, {
-                    Item = "Moonleaf",
-                    Count = 24,
-                } },
+                Rows = {
+                    { Item = "Starlight flask", Count = 8 },
+                    { Item = "Waystone", Count = 3 },
+                    {
+                        Item = "Moonleaf",
+                        Count = 24,
+                    },
+                },
             })
         else
             chart:LineChart({
@@ -167,7 +168,12 @@ return {
             local settings = tabs[i]:Section({ Title = if i == 2 then "Response tuning" else "Session loadout" })
             settings:Slider({ Title = "Sensitivity", Min = 0, Max = 100, Default = 56 })
             settings:Toggle({ Title = "Preview enabled", Default = true })
-            settings:Button({ Title = "Apply to preview", Text = "Apply", Variant = "Primary", Callback = function() end })
+            settings:Button({
+                Title = "Apply to preview",
+                Text = "Apply",
+                Variant = "Primary",
+                Callback = function() end,
+            })
         end
         if props.controls.Page == 2 then
             w:SelectTab(tabs[3])
