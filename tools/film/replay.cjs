@@ -7,6 +7,7 @@ const events=[];
 let prev;
 for (const [time,x,y,verb] of path) {
     const frame = Math.round(time*fps);
+    if(typeof x === "string"){events.push({t:frame/fps,type:"key",key:x},{t:(frame+3)/fps,type:"key",key:x,down:false}); continue;}
     if(prev) {
         for(let i=prev.frame+1;i<=frame;i++) {
             const u=(i-prev.frame)/(frame-prev.frame), ease=u*u*(3-2*u);
