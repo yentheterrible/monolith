@@ -54,6 +54,8 @@ end
 local function ring(parent, size)
     local marker = UI.Frame(parent, 0, 0, size, size, nil, size / 2)
     marker.AnchorPoint = Vector2.new(0.5, 0.5)
+    local outline = UI.Frame(marker, -1, -1, size + 2, size + 2, nil, (size + 2) / 2)
+    UI.New("UIStroke", outline, { Color = black, Thickness = 1.5, Transparency = 0.22 })
     UI.New("UIStroke", marker, { Color = white, Thickness = 2 })
     return marker
 end
@@ -81,10 +83,10 @@ function Editor.Open(host, anchor, current, options, recent, finish)
     end
     panel, scope = UI.Popup(host, anchor, if wide then 750 else 382, if wide then 331 else 538, function()
         close(false)
-    end, options.Material, "Dialog", options.Motion)
+    end, options.Material, "Dialog", options.Motion, options.Window.Root)
     panel.Name = "ColorEditor"
     local title = UI.Label(panel, options.Title, 14, 9, 270, 26, 19)
-    title.FontFace = UI.Medium
+    title.FontFace = UI.Bold
     local x = UI.Button(scope, panel, "", function()
         close(false)
     end, 40, 40)
@@ -111,7 +113,8 @@ function Editor.Open(host, anchor, current, options, recent, finish)
     local alphaTarget = UI.Frame(panel, 16, 220, 350, 24)
     local alpha = UI.Frame(alphaTarget, 0, 7, 350, 10, white)
     local alphaLabel = UI.Label(panel, "", 16, 207, 190, 16, 13, C.Muted)
-    checker(alpha, 350, 10, 8)
+    checker(alpha, 350, 10, 5)
+    UI.New("UIStroke", alpha, { Color = C.Edge, Transparency = 0.35 })
     local tint = UI.Frame(alpha, 0, 0, 350, 10, current.Color)
     UI.Gradient(tint, ColorSequence.new(white), 0, NumberSequence.new(0, 1))
     local alphaCursor = ring(alpha, 12)
@@ -126,7 +129,7 @@ function Editor.Open(host, anchor, current, options, recent, finish)
     checker(currentSwatch, 78, 28, 7)
     local active = UI.Frame(currentSwatch, 0, 0, 78, 28, current.Color, 4)
     UI.Label(fields, "Hex", 205, 246, 100, 17, 13, C.Muted)
-    local hex = UI.Entry(fields, "", 205, 266, 99, 28)
+    local hex = UI.Entry(fields, "", 200, 266, 90, 28)
     local status = UI.Label(fields, "", 16, 298, 350, 17, 13, C.Muted)
     local rgb, hsv = {}, {}
     UI.Label(fields, "RGB", 16, 317, 45, 18, 13, C.Muted).FontFace = UI.Medium
@@ -134,8 +137,8 @@ function Editor.Open(host, anchor, current, options, recent, finish)
     for i, name in ipairs({ "R", "G", "B", "H", "S", "V" }) do
         local column = (i - 1) % 3
         local left = (if i <= 3 then 16 else 196) + column * 58
-        UI.Label(fields, name, left, 337, 15, 30, 13, C.Muted)
-        local input = UI.Entry(fields, "", left + 15, 337, 39, 30)
+        UI.Label(fields, name, left, 337, 12, 30, 13, C.Muted)
+        local input = UI.Entry(fields, "", left + 12, 337, 42, 30)
         table.insert(if i <= 3 then rgb else hsv, input)
     end
     local function paint(live)
@@ -145,7 +148,7 @@ function Editor.Open(host, anchor, current, options, recent, finish)
         svCursor.Position = UDim2.fromScale(s, 1 - v)
         hueCursor.Position = UDim2.fromScale(h, 0.5)
         alphaCursor.Position = UDim2.fromScale(transparency, 0.5)
-        alphaLabel.Text = "Transparency  " .. math.round(transparency * 100) .. "%"
+        alphaLabel.Text = "Transparency: " .. math.round(transparency * 100) .. "%"
         tint.BackgroundColor3 = color
         active.BackgroundColor3 = color
         active.BackgroundTransparency = transparency
@@ -185,8 +188,8 @@ function Editor.Open(host, anchor, current, options, recent, finish)
             hex.CursorPosition = #hex.Text + 1
             status.Text = "Use your system copy shortcut"
         end
-    end, 27, 28)
-    copy.Position = UDim2.fromOffset(309, 266)
+    end, 32, 28)
+    copy.Position = UDim2.fromOffset(296, 266)
     local paste = UI.Button(scope, fields, "Paste", function()
         local clipboard = options.Clipboard
         if clipboard and clipboard.Read then
@@ -200,11 +203,16 @@ function Editor.Open(host, anchor, current, options, recent, finish)
             hex:CaptureFocus()
             status.Text = "Paste into the hex field"
         end
-    end, 27, 28)
-    paste.Position = UDim2.fromOffset(339, 266)
+    end, 32, 28)
+    paste.Position = UDim2.fromOffset(334, 266)
 
     local function clipboardIcon(button, identifier, label)
         button.Name = label
+        UI.New(
+            "UIStroke",
+            button,
+            { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = C.Edge, Transparency = 0.45 }
+        )
         button.TextTransparency = 1
         local icon = options.Icons:CreateInterface(button, identifier, C.Text)
         local function tintClipboard(colors)

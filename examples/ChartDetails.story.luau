@@ -13,10 +13,18 @@ return function(target)
     section:LineChart({
         Title = "Lap time",
         Unit = "s",
+        Category = "Lap",
+        Highlight = "Minimum",
         Gridlines = true,
         Default = { 74.1, 73.6, 74.3, 72.9, 73.1, 71.8, 72.6, 71.4 },
     })
-    section:BarChart({ Title = "Top speed", Unit = "km/h", Default = { 128, 138, 135, 139, 132, 142, 140, 145 } })
+    section:BarChart({
+        Title = "Top speed",
+        Unit = "km/h",
+        Category = "Lap",
+        Highlight = "Maximum",
+        Default = { 128, 138, 135, 139, 132, 142, 140, 145 },
+    })
     return function()
         window:Destroy()
     end

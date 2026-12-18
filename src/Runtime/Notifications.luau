@@ -102,7 +102,7 @@ function Notifications:_mount(item)
                 + 3
         )
     local contentHeight = 42 + body + (if item.Action then 38 else 0)
-    item.Height = math.max(52, contentHeight + (if item.Progress ~= nil then 8 else 0))
+    item.Height = math.max(58, contentHeight + (if item.Progress ~= nil then 8 else 0))
     local panel = UI.Frame(window.Overlay, 0, 0, 320, item.Height, C.Surface, 13)
     item.Panel = panel
     panel.Name = "MonolithNotification"
@@ -116,17 +116,27 @@ function Notifications:_mount(item)
     Material.apply(panel, "Notification", window.Material)
     item.Scale = UI.New("UIScale", panel, {})
     local color = if item.Kind == "Info" then window.Theme.Colors.Accent else colors[item.Kind]
-    local iconSlot = if item.Icon then UI.Frame(panel, 9, 10, 24, 24) else nil
+    local iconSlot = if item.Icon
+        then UI.Frame(panel, 14, if body == 0 and not item.Action then 16 else 10, 24, 24)
+        else nil
     local icon = iconSlot and window.Icons:CreateInterface(iconSlot, item.Icon, color, 16)
     if iconSlot and not icon then
         iconSlot:Destroy()
     end
-    local indicator = if not icon then UI.Frame(panel, 12, 14, 5, 24, color, 3) else nil
-    local title = UI.Label(panel, item.Title, if icon then 38 else 26, 10, if icon then 222 else 234, 22, 15)
-    title.FontFace = UI.Medium
+    local indicator = UI.Frame(panel, 7, 12, 4, 30, color, 2)
+    local title = UI.Label(
+        panel,
+        item.Title,
+        if icon then 42 else 22,
+        if body == 0 and not item.Action then 16 else 9,
+        if icon then 226 else 245,
+        24,
+        17
+    )
+    title.FontFace = UI.Bold
     title.TextTruncate = Enum.TextTruncate.AtEnd
     local description =
-        UI.Label(panel, item.Description, if icon then 38 else 26, 34, if icon then 226 else 238, body, 14, C.Muted)
+        UI.Label(panel, item.Description, if icon then 42 else 22, 34, if icon then 226 else 238, body, 14, C.Muted)
     description.TextWrapped = true
     description.TextYAlignment = Enum.TextYAlignment.Top
     description.TextTruncate = Enum.TextTruncate.AtEnd
@@ -135,7 +145,7 @@ function Notifications:_mount(item)
     end, 44, 44)
     close.Name = "Dismiss notification"
     local closeIcon = drawSymbol(close, "Close", C.Muted, 14)
-    close.Position = UDim2.fromOffset(270, 0)
+    close.Position = UDim2.fromOffset(270, if body == 0 and not item.Action then 6 else 0)
     close.BackgroundTransparency = 1
     local track = UI.Frame(panel, 26, item.Height - 13, 272, 4, C.Control, 2)
     track.Position = UDim2.new(0, 26, 1, -13)
@@ -155,9 +165,7 @@ function Notifications:_mount(item)
         end
         local tint =
             window.Theme:Color(item.Kind, if item.Kind == "Info" then window.Theme.Colors.Accent else colors[item.Kind])
-        if indicator then
-            indicator.BackgroundColor3 = tint
-        end
+        indicator.BackgroundColor3 = tint
         UI.TintIcon(icon, tint)
         UI.TintIcon(closeIcon, window.Theme:Color("MutedIcon", window.Theme:Color("Muted", C.Muted)))
         progress.BackgroundColor3 = tint
@@ -180,7 +188,7 @@ function Notifications:_mount(item)
     paint()
     item.PaintProgress = function()
         track.Visible = item.Progress ~= nil
-        local height = math.max(52, contentHeight + (if track.Visible then 8 else 0))
+        local height = math.max(58, contentHeight + (if track.Visible then 8 else 0))
         if item.Height ~= height then
             item.Height = height
             panel.Size = UDim2.fromOffset(320, height)

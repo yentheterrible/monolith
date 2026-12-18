@@ -21,7 +21,7 @@ function Chrome.Validate(raw, legacy)
     assert(styles[style], "Invalid window control style")
     local alignment = raw.Alignment or (if style == "TrafficLights" then "Left" else "Right")
     assert(alignment == "Left" or alignment == "Right", "Invalid window control alignment")
-    local order, seen = raw.Order or (if style == "Windows" then rightOrder else leftOrder), {}
+    local order, seen = raw.Order or (if style == "Windows" or style == "Minimal" then rightOrder else leftOrder), {}
     assert(type(order) == "table" and #order <= 3, "Invalid window control order")
     local buttons = {}
     for index, name in ipairs(order) do
@@ -114,7 +114,7 @@ function Chrome.Build(window, root, rail, settings)
             local isTraffic = settings.Style == "TrafficLights"
             local rest = item.BackgroundColor
                 or (if isTraffic then Color3.fromHex(defaults[name]) else UI.Color.Control)
-            local mark = if isTraffic then UI.Frame(button, 0, 0, 14, 14, rest, 7) else button
+            local mark = if isTraffic then UI.Frame(button, 0, 0, 14, 14, rest, 10) else button
             if isTraffic then
                 mark.Position, mark.AnchorPoint = UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)
             end
@@ -128,7 +128,7 @@ function Chrome.Build(window, root, rail, settings)
                 local highlighted = hovered or focused or pressed
                 local enabled = button.Interactable
                 local maximum = restore and window.Geometry and window.Geometry.Maximized
-                local show = not isTraffic or highlighted or (window.Compact == true and not window.LandscapeSidebar)
+                local show = not isTraffic or highlighted or window.Compact == true
                 local theme = window.Theme
                 local ink = item.IconColor
                     or (if isTraffic then UI.Color.Window else theme:Color("Icon", theme:Color("Text", UI.Color.Text)))
@@ -140,7 +140,9 @@ function Chrome.Build(window, root, rail, settings)
                 end
                 local shade = if not enabled
                     then item.DisabledColor or rest
-                    elseif pressed then item.PressedColor or theme:Color("Pressed", UI.Color.Edge)
+                    elseif pressed then item.PressedColor or (if isTraffic
+                        then rest:Lerp(Color3.new(), 0.22)
+                        else theme:Color("Pressed", UI.Color.Edge))
                     elseif highlighted then item.HoverColor or (if isTraffic
                         then rest:Lerp(UI.Color.Text, 0.20)
                         else theme:Color("Hover", UI.Color.Hover))
@@ -206,7 +208,11 @@ function Chrome.Build(window, root, rail, settings)
         container.Parent = if inRail then rail else root
         local x, height = 0, 0
         for _, entry in ipairs(entries) do
-            local size = if compact then math.max(38, entry.Item.Size) else entry.Item.Size
+            local size = if compact then math.max(40, entry.Item.Size) else entry.Item.Size
+            if settings.Style == "TrafficLights" then
+                local diameter = if compact then 20 else 14
+                entry.Icon.Parent.Size = UDim2.fromOffset(diameter, diameter)
+            end
             local enabled = entry.Item.Name ~= "Maximize"
                 or not compact
                 or landscape

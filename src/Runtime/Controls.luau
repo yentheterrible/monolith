@@ -75,6 +75,16 @@ local function row(section, options, widgets, scope, handle)
                     else nil
                 table.insert(visuals, {
                     Object = item,
+                    Outline = if not managed
+                            and fill == "Control"
+                            and item:IsA("TextButton")
+                            and not item:FindFirstChildOfClass("UIStroke")
+                        then UI.New(
+                            "UIStroke",
+                            item,
+                            { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = false }
+                        )
+                        else nil,
                     Fill = fill,
                     BaseFill = item.BackgroundColor3,
                     Alpha = item.BackgroundTransparency,
@@ -165,9 +175,18 @@ local function row(section, options, widgets, scope, handle)
                 end
             end
             if entry.Fill then
-                item.BackgroundTransparency = style.Geometry.SurfaceTransparency or entry.Alpha
+                item.BackgroundTransparency = if handle and handle.Disabled
+                    then math.max(0.42, entry.Alpha)
+                    else style.Geometry.SurfaceTransparency or entry.Alpha
+            end
+            if entry.Outline then
+                entry.Outline.Enabled = section.Window.ThemePreset == "HighContrastDark"
+                entry.Outline.Color = color("Border", C.Edge)
             end
             if entry.NativeButton then
+                if family == "Button" then
+                    item.FontFace = Appearance.Font(style.Typography, UI.Medium)
+                end
                 local rest = color(entry.Fill, entry.BaseFill)
                 local hover = color("Hover", C.Hover)
                 local pressed = color("Pressed", C.Edge)
@@ -248,7 +267,7 @@ local function row(section, options, widgets, scope, handle)
             end
             handle.Disabled = disabled
             paintAppearance()
-            composition.Label.Title.TextTransparency = if disabled then 0.27 else 0
+            composition.Label.Title.TextTransparency = if disabled then 0.42 else 0
             for item, initial in pairs(original) do
                 if item.Parent then
                     item.Interactable = not disabled and initial.Interactable
@@ -517,6 +536,11 @@ local function dropdownChoices(options)
 end
 
 function Controls.Dropdown(section, options)
+    local labels = options.Labels or {}
+    assert(type(labels) == "table", "Expected dropdown labels")
+    for id, label in pairs(labels) do
+        assert(type(id) == "string" and type(label) == "string", "Expected string dropdown labels")
+    end
     local choices, indices = dropdownChoices(options.Options)
     assert(choices, indices)
     local handle = make(section, options, choices[1], function(value)
@@ -662,7 +686,7 @@ function Controls.Dropdown(section, options)
                 if choice then
                     entry.Button.Position = UDim2.fromOffset(0, (index - 1) * rowHeight)
                     entry.Button.Text = choice
-                    entry.Label.Text = choice
+                    entry.Label.Text = labels[choice] or choice
                     entry.Selected = index == selectedIndex
                     entry.Label.FontFace = if entry.Selected then UI.Medium else UI.Font
                     if entry.Selected then
@@ -719,7 +743,7 @@ function Controls.Dropdown(section, options)
         Color = C.Rule,
         Transparency = 0.15,
     })
-    local valueLabel = UI.Label(control, "", 14, 0, 120, 32, 16)
+    local valueLabel = UI.Label(control, "", 10, 0, 129, 32, 15)
     valueLabel.FontFace = UI.Medium
     valueLabel.TextTruncate = Enum.TextTruncate.AtEnd
     local glyphSlot = UI.Frame(control, 139, 0, 26, 32)
@@ -755,7 +779,7 @@ function Controls.Dropdown(section, options)
     end)
     handle.Paint = function(value)
         control.Text = value
-        valueLabel.Text = value
+        valueLabel.Text = labels[value] or value
         if repaintPopup then
             repaintPopup()
         end
@@ -824,14 +848,24 @@ local function textInput(section, options, search)
     end
     control.PlaceholderText = options.Placeholder or (if search then "Search" else "")
     local theme = section.Window.Theme
+    local outline = UI.New("UIStroke", control, { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = C.Edge })
     local placeholder = Color3.fromHex("AAB1C0")
     local function paintInput(colors)
+        local focused = control:IsFocused()
+        outline.Color = if focused then colors.Focus or colors.Accent else colors.Border or C.Edge
+        outline.Transparency = if focused then 0 else 0.25
+        outline.Thickness = if focused then 2 else 1
         control.PlaceholderColor3 = section.Window.Appearance:Overrides(
             options.AppearanceFamily,
             options.ItemAppearance
         ).Colors.Placeholder or colors.Placeholder or placeholder
     end
-    theme:BindColors(handle.Scope, { Placeholder = true }, paintInput)
+    local function refreshInput()
+        paintInput(theme.Colors)
+    end
+    handle.Scope:Connect(control.Focused, refreshInput)
+    handle.Scope:Connect(control.FocusLost, refreshInput)
+    theme:BindColors(handle.Scope, { Placeholder = true, Focus = true, Accent = true, Border = true }, paintInput)
     section.Window.Appearance:Bind(handle.Scope, function()
         paintInput(theme.Colors)
     end)
@@ -910,7 +944,12 @@ function Controls.Keybind(section, options)
     control.FontFace = UI.Medium
     control.TextSize = 14
     control.TextTruncate = Enum.TextTruncate.AtEnd
-    UI.Round(control, 8)
+    UI.Round(control, 6)
+    UI.New(
+        "UIStroke",
+        control,
+        { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = C.Edge, Thickness = 1.5, Transparency = 0.22 }
+    )
     handle.Paint = function(value)
         control.Text = value
     end

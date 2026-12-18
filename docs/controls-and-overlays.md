@@ -2,7 +2,7 @@
 
 ## Standard dropdown
 
-`Dropdown` accepts an array of nonempty strings. The menu draws a maximum of seven rows at a time and opens at the selected value. Calling `SetValue` while the menu is open scrolls the new selection into view and moves the keyboard cursor to it. Repeated strings refer to the first matching option. Scroll to browse, use Up and Down to move the keyboard cursor, Enter to confirm, or Escape to close.
+`Dropdown` accepts an array of nonempty strings. Use `Labels = { HighContrastDark = "High Contrast Dark" }` to change displayed text while keeping option IDs, callback values and saved profiles unchanged. The menu draws a maximum of seven rows at a time and opens at the selected value. Calling `SetValue` while the menu is open scrolls the new selection into view and moves the keyboard cursor to it. Repeated strings refer to the first matching option. Scroll to browse, use Up and Down to move the keyboard cursor, Enter to confirm, or Escape to close.
 
 `dropdown:SetOptions(values, silent?)` validates the whole replacement before changing its state. It preserves the selected value and reset default if each remains available. A removed default becomes the first replacement value. A removed selection falls back to the new default and emits a change unless `silent` is true. An accepted update closes any open menu. Use `dropdown.Open()` and `dropdown:Close()` to control it explicitly.
 
@@ -44,6 +44,8 @@ Tooltips show on hover or GUI selection. The handle exposes `Show`, `Hide` and `
 ## Data tables and charts
 
 Set `VisibleRows` to an integer from 1 to 12. Each of the one to four columns can set a relative `Weight` from 0.5 to 4. Tables paginate results and support sorting and query filtering. Line and bar charts accept optional `Gridlines = true` and a `Unit` string for the range label.
+
+For a labeled chart, pass `Category = "Lap"`. This adds vertical scale values, plus numbered categories on line charts or numeric values under bars. Point labels hide when there are more than 16 values or less than 46 logical pixels per value. Set `Highlight = "Minimum"` or `"Maximum"` to identify the first matching sample and show its value in the footer. See [the lap timing example](../examples/ChartDetails.story.luau).
 
 ## Code viewer
 

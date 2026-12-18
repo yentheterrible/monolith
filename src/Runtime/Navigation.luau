@@ -43,18 +43,21 @@ function Navigation:Reveal(tab)
         return
     end
     local list, button = self.Window.Nav, tab.Button
-    local view = list.AbsoluteWindowSize.Y
-    local maximum = list.AbsoluteCanvasSize.Y - view
-    if not list.Visible or view <= 0 or maximum <= 0 or self.Window.HorizontalNavigation then
+    local horizontal = self.Window.HorizontalNavigation
+    local axis = if horizontal then "X" else "Y"
+    local view = list.AbsoluteWindowSize[axis]
+    local maximum = list.AbsoluteCanvasSize[axis] - view
+    if not list.Visible or view <= 0 or maximum <= 0 then
         return
     end
     local scale = self.Window.Geometry and self.Window.Geometry.Scale.Scale or 1
-    local top = (button.AbsolutePosition.Y - list.AbsolutePosition.Y) / scale
-    local bottom = top + button.AbsoluteSize.Y / scale
+    local top = (button.AbsolutePosition[axis] - list.AbsolutePosition[axis]) / scale
+    local bottom = top + button.AbsoluteSize[axis] / scale
     local offset = list.CanvasPosition
     if top < 0 or bottom > view then
         local delta = if top < 0 then top else bottom - view
-        list.CanvasPosition = Vector2.new(offset.X, math.clamp(offset.Y + delta, 0, maximum))
+        local nextOffset = math.clamp(offset[axis] + delta, 0, maximum)
+        list.CanvasPosition = if horizontal then Vector2.new(nextOffset, 0) else Vector2.new(0, nextOffset)
     end
 end
 
@@ -193,7 +196,10 @@ function Navigation:Refresh()
             end
             button.LayoutOrder = index
             button.Size = if self.Window.HorizontalNavigation
-                then UDim2.fromOffset(math.clamp(#item.Title * 8 + 48, 92, 180), 40)
+                then UDim2.fromOffset(
+                    math.clamp(#item.Title * 9 + (if item.HasIcon or hasIcons then 61 else 36), 92, 210),
+                    40
+                )
                 else UDim2.new(
                     1,
                     0,

@@ -292,7 +292,7 @@ function Components.Section(parent: Instance, options: Options, material: Materi
         padding(header, theme.Padding, 0)
         stack(header, false, theme.Gap)
         local labelWidth = if options.Actions and #options.Actions > 0 then 0.62 else 1
-        label = copy(header, options, theme.Heading, labelWidth, medium)
+        label = copy(header, options, theme.Heading, labelWidth, UI.Bold)
         actions = controls(header, options.Actions, 1 - labelWidth, theme.Gap)
     end
     local body = frame(section, "Body", theme.Surface, theme.Radius)
@@ -321,7 +321,7 @@ function Components.Row(parent: Instance, options: Options)
         separator.Name = "Separator"
         separator.Size = UDim2.new(1, -2 * theme.Padding, 0, 1)
         separator.BackgroundColor3 = theme.Border
-        separator.BackgroundTransparency = 0.72
+        separator.BackgroundTransparency = 0.42
         separator.Visible = false
         separator.BorderSizePixel = 0
         separator.Parent = root
@@ -434,7 +434,7 @@ function Components.NavigationRow(parent: Instance, options: Options)
     if attachDivider then
         local divider = UI.Frame(button, theme.Padding, 0, 0, 1, theme.Border)
         divider.Size = UDim2.new(1, -2 * theme.Padding, 0, 1)
-        divider.BackgroundTransparency = 0.72
+        divider.BackgroundTransparency = 0.42
         attachDivider(button, divider)
     end
     return { Root = button, Controls = item.Controls, Label = item.Label, Disclosure = disclosure }

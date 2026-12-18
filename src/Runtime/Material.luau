@@ -58,9 +58,9 @@ local profiles: { [string]: Profile } = {
         Shadow = { 44, 18, 0.29 },
     },
     Sidebar = {
-        Base = Color3.fromHex("2A2F3B"),
-        Highlight = Color3.fromHex("424A5A"),
-        Shade = Color3.fromHex("232832"),
+        Base = Color3.fromHex("232832"),
+        Highlight = Color3.fromHex("333B49"),
+        Shade = Color3.fromHex("1E222B"),
         Transmission = 1.85,
         Angle = 112,
         Rim = 0.83,
@@ -69,7 +69,8 @@ local profiles: { [string]: Profile } = {
         Base = Color3.fromHex("262629"),
         Highlight = Color3.fromHex("2E2E31"),
         Shade = Color3.fromHex("222225"),
-        Transmission = 2.5,
+        Transmission = 0.88,
+        Rim = 0.80,
         Angle = 105,
     },
     Popup = {
@@ -116,7 +117,7 @@ function Material.new(options: Options?, colors: { [string]: Color3 }?): Setting
         Opacity = if supplied.Opaque then 1 else math.clamp(opacity, 0.80, 1),
         SidebarOpacity = surfaceOpacity(supplied.SidebarOpacity, 0.55),
         GroupOpacity = surfaceOpacity(supplied.GroupOpacity, 0.55),
-        PopupOpacity = surfaceOpacity(supplied.PopupOpacity, 0.90),
+        PopupOpacity = surfaceOpacity(supplied.PopupOpacity, 0.90) or 1,
         Lighting = supplied.Lighting ~= false,
         Shadows = supplied.Shadows ~= false,
         Borders = supplied.Borders ~= false,
@@ -151,6 +152,10 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
     local function tint(color: Color3): Color3
         return if settings.Tint then color:Lerp(settings.Tint, 0.12) else color
     end
+    local black = baseRole == "Window" and base == Color3.new() and not settings.Tint
+    if black then
+        transmission = 0
+    end
     base = tint(base)
     target.BackgroundColor3 = base
     target.BackgroundTransparency = transmission
@@ -160,7 +165,10 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
         light.Name = "MaterialLight"
         light.Rotation = profile.Angle
         target.BackgroundColor3 = Color3.new(1, 1, 1)
-        local highlight = if chosen then base:Lerp(Color3.new(1, 1, 1), 0.07) else tint(profile.Highlight)
+        local highlight = if black
+            then base
+            elseif chosen then base:Lerp(Color3.new(1, 1, 1), 0.07)
+            else tint(profile.Highlight)
         local shade = if chosen then base:Lerp(Color3.new(), 0.12) else tint(profile.Shade)
         local stops = {
             ColorSequenceKeypoint.new(0, if profile.HighlightAt then base:Lerp(highlight, 0.45) else highlight),
@@ -181,7 +189,9 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
         rim.Name = "MaterialRim"
         rim.Color = (settings.Colors and settings.Colors.Border) or Color3.fromHex("B9C2D7")
         rim.Thickness = 1
-        rim.Transparency = profile.Rim
+        rim.Transparency = if baseRole == "Group" and not (settings.Colors and settings.Colors.Border)
+            then 0.92
+            else profile.Rim
         if settings.Lighting and not rim:FindFirstChildOfClass("UIGradient") then
             local falloff = Instance.new("UIGradient")
             falloff.Rotation = profile.Angle

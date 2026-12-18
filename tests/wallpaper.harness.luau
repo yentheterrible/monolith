@@ -160,10 +160,17 @@ local function checkStyle(library, gui)
     for _, preset in ipairs(window:GetThemePresets()) do
         assert(window:UseTheme(preset))
         local colors = window:GetTheme()
-        assert(
-            colors.Icon == colors.Accent and glyph.ImageColor3 == colors.Icon,
-            "Wallpaper navigation icon: " .. preset
-        )
+        assert(tab.Button.NavigationIcon.BackgroundTransparency == 1)
+        assert(glyph.ImageColor3 == colors.Accent, "Selected icon: " .. preset)
+        if preset == "HighContrastDark" then
+            assert(layer.ImageTransparency == 1 and colors.Accent == Color3.fromHex("A9DAFF"))
+            continue
+        end
+        assert(layer.ImageTransparency < 1 and colors.Icon ~= colors.Accent)
+        assert(colors.Selected and colors.Icon.G > colors.Icon.B)
+        if preset ~= "Light" then
+            assert(layer.ImageColor3.R <= 0.37)
+        end
         assert(colors.MutedIcon ~= colors.Icon and colors.MutedIcon.G > colors.MutedIcon.B)
         assert(arrow.ImageColor3 == colors.MutedIcon)
         assert(colors.Sidebar.G > colors.Sidebar.B and colors.Sidebar.B > colors.Sidebar.R)
@@ -208,7 +215,29 @@ local function checkStyle(library, gui)
     assert(window:SetBackground({ Image = uri, AutoColors = true, Host = host }))
     assert(released == 3 and window:GetTheme().Accent == custom)
     assert(window:SetBackground({ Image = uri, ScaleType = "Fit", Transparency = 0 }))
-    assert(not window:SetBackgroundPosition(Vector2.zero) and window.Wallpaper.ImageTransparency == 0)
+    assert(not window:SetBackgroundPosition(Vector2.zero) and window.Wallpaper.ImageTransparency >= 0.85)
+    assert(window:UseTheme("Graphite") and window.Wallpaper.ImageTransparency == 0)
+    assert(window:UseTheme("HighContrastDark") and window.Wallpaper.ImageTransparency == 1)
+    assert(window:SetTheme({}, true) and window.Wallpaper.ImageTransparency == 0)
+    assert(window:UseTheme("OLED") and window.Wallpaper.ImageColor3.R < 0.17)
+    assert(window.Root.BackgroundTransparency == 0)
+    for _, stop in ipairs(window.Root.MaterialLight.Color.Keypoints) do
+        assert(stop.Value == Color3.new())
+    end
+    assert(not window:SetBackground({ Image = uri, Blur = 1 }))
+    assert(not window:SetBackground({ Image = uri, Host = true, Blur = true }))
+    host.BlurImage = function(source)
+        assert(source == uri)
+        return "rbxasset://blurred.jpg"
+    end
+    assert(
+        window:SetBackground({ Image = uri, Host = host, Blur = true })
+            and window.Wallpaper.Image == "rbxasset://blurred.jpg"
+    )
+    host.BlurImage = function()
+        error("unsupported")
+    end
+    assert(window:SetBackground({ Image = uri, Host = host, Blur = true }) and window.Wallpaper.Image == uri)
     window:Destroy()
     assert(not window:SetBackgroundPosition(Vector2.zero))
     local alternate = library.CreateWindow(gui, { Title = "Pine", Subtitle = false })

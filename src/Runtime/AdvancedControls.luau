@@ -561,12 +561,23 @@ return function(Controls, row, make)
             end
             return table.freeze(copy)
         end, arrayEqual)
-        local width, height = 210, 88
-        local plot = UI.Frame(nil, 0, 0, width, height + 22, C.Surface, 7)
-        plot.Size = UDim2.new(1, 0, 0, height + 22)
-        local drawing = UI.Frame(plot, 8, 5, width - 16, height)
+        local annotated = type(options.Category) == "string"
+        local width, height = 210, if annotated then 68 else 88
+        local inset = if annotated then 49 else 8
+        local plot = UI.Frame(nil, 0, 0, width, 110, C.Surface, 7)
+        plot.Size = UDim2.new(1, 0, 0, 110)
+        local drawing = UI.Frame(plot, inset, if annotated then 9 else 5, width - 16, height)
         drawing.Name = "ChartDrawing"
-        drawing.Size = UDim2.new(1, -16, 0, height)
+        drawing.Size = UDim2.new(1, if annotated then -76 else -16, 0, height)
+        local ticks, labels = {}, {}
+        if annotated then
+            for i = 0, 2 do
+                local tick = UI.Label(plot, "", 3, 5 + i * (height - 8) / 2, 40, 16, 12, C.Muted)
+                tick.TextXAlignment = Enum.TextXAlignment.Right
+                tick.TextTruncate = Enum.TextTruncate.AtEnd
+                table.insert(ticks, tick)
+            end
+        end
         if options.Gridlines == true then
             for index = 0, 4 do
                 local line = UI.Frame(drawing, 0, 4 + (height - 8) * index / 4, 0, 1, C.Rule)
@@ -574,7 +585,7 @@ return function(Controls, row, make)
                 line.BackgroundTransparency = 0.4
             end
         end
-        local footer = UI.Label(plot, "", 8, height + 4, width - 16, 16, 11, C.Muted)
+        local footer = UI.Label(plot, "", 8, 92, width - 16, 16, 12, C.Muted)
         footer.Size = UDim2.new(1, -16, 0, 16)
         local units = if type(options.Unit) == "string" and options.Unit ~= "" then " " .. options.Unit else ""
         footer.TextTruncate = Enum.TextTruncate.AtEnd
@@ -594,6 +605,7 @@ return function(Controls, row, make)
             for _, number in ipairs(value) do
                 low, high = math.min(low, number), math.max(high, number)
             end
+            local minValue, maxValue = low, high
             if bars then
                 low, high = math.min(low, 0), math.max(high, 0)
             end
@@ -602,12 +614,42 @@ return function(Controls, row, make)
             local w = if scale > 0 and drawing.AbsoluteSize.X > 0
                 then math.max(16, drawing.AbsoluteSize.X / scale)
                 else width - 16
-            local accent = section.Window.Theme.Colors.Accent
+            local theme = section.Window.Theme
+            local accent = theme.Colors.Accent
+            local muted = theme:Color("Muted", C.Muted)
+            footer.TextColor3 = muted
+            local best = if options.Highlight == "Minimum"
+                then table.find(value, minValue)
+                elseif options.Highlight == "Maximum" then table.find(value, maxValue)
+                else nil
+            for i, tick in ipairs(ticks) do
+                tick.Text = string.format("%.4g", high - (i - 1) * (high - low) / 2)
+                tick.TextColor3 = muted
+                tick.Visible = low ~= high or i == 3
+            end
+            local showLabels = annotated and #value <= 16 and w / #value >= 46
+            for i, label in ipairs(labels) do
+                label.Visible = showLabels and i <= #value
+            end
             local function y(number)
                 return height - 4 - (number - low) / span * (height - 8)
             end
             local previous
             for i, number in ipairs(value) do
+                if showLabels then
+                    local x = if bars then (i - 0.5) * w / #value else 3 + (i - 1) / math.max(1, #value - 1) * (w - 6)
+                    local label = labels[i]
+                    if not label then
+                        label = UI.Label(plot, "", 0, 0, 46, 16, 12)
+                        label.TextXAlignment = Enum.TextXAlignment.Center
+                        label.TextTruncate = Enum.TextTruncate.AtEnd
+                        labels[i] = label
+                    end
+                    label.Position = UDim2.fromOffset(inset + x - 23, 76)
+                    label.Text = if bars then string.format("%.4g", number) else options.Category .. " " .. i
+                    label.TextColor3 = if best == i then accent else muted
+                    label.FontFace = if best == i then UI.Bold else UI.Font
+                end
                 if bars then
                     local cell = w / #value
                     local base = y(0)
@@ -629,7 +671,7 @@ return function(Controls, row, make)
                     if #value <= 16 then
                         local dot = primitive(markers, i, 3, accent)
                         dot.Position = UDim2.fromOffset(point.X, point.Y)
-                        dot.Size = UDim2.fromOffset(5, 5)
+                        dot.Size = if best == i then UDim2.fromOffset(10, 10) else UDim2.fromOffset(5, 5)
                         dot.AnchorPoint = Vector2.new(0.5, 0.5)
                     end
                     previous = point
@@ -643,13 +685,22 @@ return function(Controls, row, make)
             for index = markerCount + 1, #markers do
                 markers[index].Visible = false
             end
-            footer.Text = string.format("%.4g – %.4g%s", low, high, units)
+            footer.Text = if best and annotated
+                then string.format(
+                    "%s %d  ·  %s %.4g%s",
+                    options.Category,
+                    best,
+                    options.Highlight,
+                    value[best],
+                    units
+                )
+                else string.format("%.4g – %.4g%s", low, high, units)
         end
         handle.Paint = paint
         local props = table.clone(options)
         props.FullWidth = true
         row(section, props, { plot }, handle.Scope, handle)
-        handle.Scope:Connect(plot:GetPropertyChangedSignal("AbsoluteSize"), function()
+        handle.Scope:Connect(drawing:GetPropertyChangedSignal("AbsoluteSize"), function()
             paint(handle:GetValue())
         end)
         section.Window.Theme:Bind(handle.Scope, function()

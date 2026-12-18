@@ -34,6 +34,7 @@ local function themePicker(section, window, preset)
         Title = "Theme",
         Options = { "Graphite", "Midnight", "Slate", "Light", "OLED", "HighContrastDark" },
         Default = preset,
+        Labels = { HighContrastDark = "High Contrast Dark" },
         Callback = function(value)
             window:UseTheme(value)
         end,
@@ -67,6 +68,7 @@ local function configurations(page, window)
     section:Button({
         Title = "Remove a preset",
         Text = "Delete",
+        Variant = "Destructive",
         Callback = function()
             window:Dialog({
                 Title = "Delete preset?",
@@ -74,6 +76,7 @@ local function configurations(page, window)
                 Actions = {
                     {
                         Id = "delete",
+                        Variant = "Destructive",
                         Title = "Delete",
                         Callback = function()
                             result(window.Profiles:Delete(name:GetValue()), "Preset deleted")
@@ -98,6 +101,7 @@ local function windowSettings(page, window)
         Title = "Window controls",
         Options = { "TrafficLights", "Minimal", "Windows" },
         Default = "TrafficLights",
+        Labels = { TrafficLights = "Traffic Lights" },
         Callback = function(style)
             window:SetWindowControls({ Style = style })
         end,
@@ -180,14 +184,14 @@ function Applications.Hub(Monolith, parent, options)
         Appearance = { Density = "Compact" },
     })
     local gameGroup = window:CreateGroup({ Title = "Game", Spacing = 0 })
-    local main = gameGroup:CreateTab({ Title = "Main", Icon = "lucide:house" })
+    local main = gameGroup:CreateTab({ Title = "Overview", Icon = "lucide:house" })
     local visuals = gameGroup:CreateTab({ Title = "Visuals", Icon = "lucide:sun" })
     local roster = gameGroup:CreateTab({ Title = "Players", Icon = "lucide:list" })
     local utilities = gameGroup:CreateTab({ Title = "Utilities", Icon = "lucide:sliders-horizontal" })
     local settingsGroup = window:CreateGroup({ Title = "Preferences", Divider = true })
     local themes = settingsGroup:CreateTab({ Title = "Themes", Icon = "lucide:palette" })
     local accessibility = settingsGroup:CreateTab({ Title = "Accessibility", Icon = "lucide:activity" })
-    local presets = settingsGroup:CreateTab({ Title = "Configurations", Icon = "lucide:folder-open" })
+    local presets = settingsGroup:CreateTab({ Title = "Presets", Icon = "lucide:folder-open" })
     local settings = settingsGroup:CreateTab({ Title = "Settings", Icon = "lucide:settings" })
 
     local player = players.LocalPlayer
@@ -211,7 +215,7 @@ function Applications.Hub(Monolith, parent, options)
         end,
     })
     interface:NavigationRow({
-        Title = "Configurations",
+        Title = "Presets",
         Description = "Save or restore settings",
         OnActivated = function()
             window:SelectTab(presets)
@@ -307,7 +311,7 @@ function Applications.Compact(Monolith, parent)
         WindowControls = { Style = "Minimal", Maximize = { Enabled = false } },
         Appearance = { Density = "Compact", Geometry = { Radius = 13 } },
     })
-    local main = window:CreateTab({ Title = "Main" })
+    local main = window:CreateTab({ Title = "Overview" })
     local settings = window:CreateTab({ Title = "Settings" })
     local display, motion, fieldOfView = preferences(main, window)
     display:Button({
@@ -382,7 +386,7 @@ function Applications.Mobile(Monolith, parent, options)
         Navigation = { History = false, SidebarWidth = 172, IconLayout = "None" },
         Appearance = { Density = "Comfortable" },
     })
-    local main = window:CreateTab({ Title = "Main" })
+    local main = window:CreateTab({ Title = "Overview" })
     local themes = window:CreateTab({ Title = "Themes" })
     local settings = window:CreateTab({ Title = "Settings" })
     local display = preferences(main, window, "Display")

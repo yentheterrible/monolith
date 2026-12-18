@@ -108,6 +108,28 @@ local function checkTouchGeometry(library, gui)
         return window
     end
     local window = mount()
+    local phone = viewport.AbsoluteSize
+    viewport.AbsoluteSize = Vector2.new(1366, 966)
+    window.Geometry:Layout()
+    assert(window.Root.Size.X.Offset > 1000 and window.Root.Size.Y.Offset > 700)
+    viewport.AbsoluteSize = phone
+    window.Geometry:Layout()
+    assert(window:SetBranding({ Enabled = false, Title = false, Subtitle = false }))
+    assert(window.HorizontalNavigation and not window.Rail.Visible and window.PageTop < 70)
+    assert(window:SetBackground({ Image = "rbxasset://test.jpg", Target = "Sidebar" }))
+    assert(window.Rail.Visible and not window.HorizontalNavigation)
+    assert(window:SetBackground(false) and window.HorizontalNavigation)
+    assert(window:SetBranding({ Title = "Preferences" }) and window.Rail.Visible)
+    for _, style in ipairs({ "Windows", "Minimal" }) do
+        assert(window:SetWindowControls({ Style = style }))
+        local controls = window.Root.WindowControls
+        assert(
+            controls.Minimize.Position.X.Offset < controls.Maximize.Position.X.Offset
+                and controls.Maximize.Position.X.Offset < controls.Close.Position.X.Offset
+        )
+    end
+    assert(window:SetWindowControls({ Style = "Windows", Order = { "Close", "Minimize" } }))
+    assert(window.Root.WindowControls.Close.Position.X.Offset == 0)
     local desktop = window:GetGeometry().Size
     local geometry = window.Geometry
     local from = Vector2.new(window.Root.Size.X.Offset, window.Root.Size.Y.Offset)

@@ -33,7 +33,7 @@ local appearance = window:CreateGroup({ Title = "Appearance", Divider = true })
 appearance:CreateTab({ Title = "Themes", Icon = "lucide:palette" })
 
 local preferences = window:CreateGroup({ Title = "Preferences", Divider = true })
-preferences:CreateTab({ Title = "Configurations", Icon = "lucide:folder-open" })
+preferences:CreateTab({ Title = "Presets", Icon = "lucide:folder-open" })
 ```
 
 | Option | Behavior |
@@ -45,9 +45,9 @@ preferences:CreateTab({ Title = "Configurations", Icon = "lucide:folder-open" })
 | Group `Icon` | Optional catalog identifier or Roblox image ID. The group's heading can contain an icon without text. |
 | Group `Order`, `Hidden`, `Description` | Initial order, visibility, and optional search terms. A group with no matching visible descendants does not display a heading. |
 | `Navigation.IconLayout` | `Aligned` reserves an icon column when any visible tab or category has an icon. `Individual` reserves space only on rows with icons. `None` hides developer-supplied navigation icons. |
-| `Navigation.Mode` | `Auto` uses a sidebar on desktop and mobile landscape. Monolith hides in mobile portrait. `Sidebar`, `Compact`, and `Horizontal` select layouts explicitly. `None` hides built-in navigation. `Custom` calls `Render(container, window, scope)`. |
+| `Navigation.Mode` | `Auto` normally uses a sidebar. In compact touch landscape, hiding the mark, title and subtitle puts tabs in the title row unless you use sidebar search or a sidebar wallpaper. Monolith hides in mobile portrait. `Sidebar`, `Compact`, and `Horizontal` select layouts explicitly. `None` hides built-in navigation. `Custom` calls `Render(container, window, scope)`. |
 | `Navigation.SidebarWidth` | Sets the full sidebar width. The landscape profile can narrow it to preserve the page's usable width. |
-| `Navigation.History` | Controls the Back and Forward buttons. Defaults off in `None` mode and on in other modes. |
+| `Navigation.History` | Controls the Back and Forward buttons. Defaults off in `None` mode and in the compact title-row layout. |
 
 Group labels and dividers scroll with the tabs. Scroll and touch swipe reach entries beyond the visible sidebar. The compact landscape window prioritizes tabs and may condense branding and group spacing. `Tab:SetIcon(identifier)` replaces an icon in place, `Tab:SetIcon(false)` removes it, and an invalid replacement returns `false` with the existing icon intact.
 
@@ -67,7 +67,7 @@ local window = Monolith.CreateWindow(parent, {
 - `SetBranding(options)` applies a new branding configuration. Use `SetLogo(identifier, color)` for a logo-only update, or `SetLogo(false)` to remove the mark.
 - The topbar is independent. Set `Launcher.Topbar.Icon` for a separate app icon, or disable the launcher with `Launcher.Mobile.Enabled = false`. Keep an appropriate restore path if the UI can be minimized on touch.
 - Section headers and rows accept `Icon` and `IconStyle`. `ButtonIcon` puts a glyph inside a section button. Dialogs accept `Icon` on the heading or action, and notifications accept `Icon` on the notice. Omit these fields for text-only content.
-- `WindowControls.Style` offers `TrafficLights`, `Minimal`, `Windows`, `Custom`, and `None`. Custom icons, colors, sizes and ordering are available per action. Roblox image permissions remain governed by the experience and the account.
+- `WindowControls.Style` offers `TrafficLights`, `Minimal`, `Windows`, `Custom`, and `None`. Minimal and Windows default to minimize, maximize, close. Traffic Lights uses close, minimize, maximize. Pass `Order = { "Minimize", "Close" }` to show just those two controls in that order. Custom icons, colors, sizes and ordering are available per action. Roblox image permissions remain governed by the experience and the account.
 
 [Icon identifiers, providers, and style properties](icons.md)
 
@@ -136,7 +136,7 @@ On first use the call can yield. Monolith downloads the image, checks the format
 
 Use one source per call. For an existing file use `window:SetBackground({ File = "Monolith/wallpaper.png" })`. For a resolved image URI use `window:SetBackground({ Image = uri })`. Call `window:SetBackground(false)` to remove the wallpaper and prevent late results from restoring it.
 
-- `Target` accepts `Window` (default) or `Sidebar`. One layer is active per window. `ScaleType` accepts `Crop` (default), `Fit` or `Stretch`. `Transparency` and `Dim` each range from 0 to 1 and default to 0.65 and 0.
+- `Target` accepts `Window` (default) or `Sidebar`. One layer is active per window. `ScaleType` accepts `Crop` (default), `Fit` or `Stretch`. `Transparency` and `Dim` each range from 0 to 1 and default to 0.65 and 0. The contrast safeguards below can increase these values.
 - URL loading uses the host's `request` or `http_request` for GET, falling back to `game:HttpGet` when available. Caching uses `isfolder`, `makefolder`, `readfile` and `writefile`. Both file sources use `getcustomasset` or an explicit `Resolve = function(path) ... end` that returns an image URI. To supply host functions explicitly, pass a `Host` table with those same names. Stock Roblox clients do not expose these file services.
 - The response body must be at most 8 MiB, with dimensions up to 8192 per side and 16,777,216 pixels total. These checks happen after retrieval. Use trusted links, since the host controls network access and redirects. Monolith only treats downloaded bytes as image data.
 - Missing services, invalid settings, download failures and rejected files return `false, reason` and leave the current background intact. Success means the image URI was assigned. Final decoding and display depend on the host.
@@ -153,8 +153,12 @@ window:SetBackgroundPosition(Vector2.new(0.5, 0.5), 1) -- Reset
 
 Moving an existing wallpaper does not download or sample it again. URL images supply the original dimensions from their headers. For a local file or an asset whose dimensions the host cannot report, include the source pixel size, for example `ImageSize = Vector2.new(1920, 1280)`. Until dimensions are available the image uses a centered crop. Omit position and zoom for `Fit` or `Stretch`.
 
-### Automatic colors
+### Contrast, automatic colors and blur
 
-`AutoColors` is off by default. When enabled, Monolith samples 25 points across the image once, weighting saturated, opaque pixels. The sampled hue colors the sidebar, theme-controlled icons, accents and focus indicators. The sidebar keeps the preset’s brightness and gets a softer tint on Light. Monolith also adjusts wallpaper brightness and transparency for the current theme. Light text gets at least 42% dimming and 28% transparency. Dark text gets at least 72% transparency. Switching themes recalculates the colors. Removing the wallpaper or replacing it with `AutoColors = false` restores the latest underlying theme.
+The wallpaper sits beneath the navigation and control surfaces. On dark themes, Monolith dims full-window images by at least 63% and sidebar images by at least 54%. The brightest and average sampled pixels determine up to 20 additional percentage points of dimming. Without a sample the adjustment is 10 points. OLED uses at least 84% dimming. Light uses at least 86% image transparency. High Contrast Dark hides the wallpaper and keeps its own palette until you change presets. These safeguards also apply with automatic colors disabled.
+
+Pass `Blur = true` to use an optional `Host.BlurImage(uri)` adapter. It must return a displayable image URI with the same dimensions as the source. Supply a pre-blurred image or use your host’s image processing API. If the adapter is absent, throws or returns an empty URI, Monolith keeps the original image. Blur runs once when applying a wallpaper. It does not affect the scene behind the window.
+
+`AutoColors` is off by default. When enabled, Monolith samples 25 points across the image once, weighting saturated, opaque pixels. The accent and focus use the sampled hue. Selected navigation icons follow the accent, while other icons and the sidebar use softer tints. The sidebar keeps the preset’s brightness, with extra desaturation for yellows. Success, warning and error colors stay independent. Switching themes recalculates the colors. Removing the wallpaper or replacing it with `AutoColors = false` restores the latest underlying theme.
 
 Sampling requires permission to read pixels with `AssetService:CreateEditableImageAsync`. A custom host can provide `Host.OpenImage(uri)` returning a temporary object with `Size`, `ReadPixelsBuffer` and `Destroy`. Monolith destroys it after sampling. When pixels are unavailable or the image has little color, Monolith keeps the original theme colors and still adjusts the wallpaper for contrast.

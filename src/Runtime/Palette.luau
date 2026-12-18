@@ -265,7 +265,9 @@ function Palette:Open()
         search.TextSize = 18
         search.PlaceholderText = "Search commands and settings..."
         search.TextXAlignment = Enum.TextXAlignment.Left
-        UI.New("UIPadding", search, { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) })
+        UI.New("UIPadding", search, { PaddingLeft = UDim.new(0, 39), PaddingRight = UDim.new(0, 12) })
+        local iconSlot = UI.Frame(panel, 24, 26, 24, 24)
+        local icon = window.Icons:CreateInterface(iconSlot, "lucide:search", C.Muted, 18)
         local label = UI.Label(panel, "Results", 20, 64, 450, 24, 13, C.Muted)
         label.Size = UDim2.new(1, -40, 0, 24)
         local list = UI.Frame(panel, 12, 92, 516, 288)
@@ -274,6 +276,13 @@ function Palette:Open()
         footer.Size = UDim2.new(1, -132, 0, 36)
         footer.TextTruncate = Enum.TextTruncate.AtEnd
         footer.Name = "Shortcuts"
+        local keys = UI.Frame(panel, 20, 0, 348, 40)
+        for i, pair in ipairs({ { "↑ ↓", "Navigate" }, { "Enter", "Open" }, { "Esc", "Close" } }) do
+            local offset = ({ 0, 134, 242 })[i]
+            local cap = UI.Frame(keys, offset, 8, 44, 24, C.Control, 6)
+            UI.Label(cap, pair[1], 0, 0, 44, 24, 13).TextXAlignment = Enum.TextXAlignment.Center
+            UI.Label(keys, pair[2], offset + 51, 0, 75, 40, 14, C.Muted)
+        end
         local panelHeight = 430
         local function fit()
             local size = cover.AbsoluteSize
@@ -287,9 +296,9 @@ function Palette:Open()
                 local center = math.clamp(size.Y * 0.44, half + 12, math.max(half + 12, size.Y - half - 12))
                 panel.Position = UDim2.fromScale(0.5, center / size.Y)
             end
-            footer.Text = if compact or (Input.TouchEnabled and not Input.KeyboardEnabled)
-                then "Tap a result to open"
-                else "↑ ↓  Navigate    Enter  Open    Esc  Close"
+            keys.Visible = not compact and not (Input.TouchEnabled and not Input.KeyboardEnabled)
+            footer.Visible = not keys.Visible
+            footer.Text = if compact and Input.KeyboardEnabled then "Enter to open" else "Tap a result to open"
         end
         scope:Connect(cover:GetPropertyChangedSignal("AbsoluteSize"), fit)
         fit()
@@ -323,12 +332,13 @@ function Palette:Open()
             local detail = UI.Label(button, "", 12, 24, 340, 18, 12, C.Muted)
             detail.Size = UDim2.new(0.7, -20, 0, 18)
             detail.TextTruncate = Enum.TextTruncate.AtEnd
-            local category = UI.Label(button, "", 0, 0, 140, 46, 12, C.Muted)
+            local category = UI.Label(button, "", 0, 0, 140, 46, 14, C.Muted)
             category.Position = UDim2.new(0.7, 0, 0, 0)
             category.Size = UDim2.new(0.3, -12, 0, 46)
             category.TextXAlignment = Enum.TextXAlignment.Right
             category.TextTruncate = Enum.TextTruncate.AtEnd
-            rows[index] = { Button = button, Title = title, Detail = detail, Category = category }
+            local marker = UI.Frame(button, 2, 7, 3, 32, C.Accent, 2)
+            rows[index] = { Marker = marker, Button = button, Title = title, Detail = detail, Category = category }
             scope:Connect(button.Activated, function()
                 activate(first + index - 1)
             end)
@@ -337,10 +347,11 @@ function Palette:Open()
         local function paint()
             first = math.clamp(first, math.max(1, selected - 5), math.max(1, selected))
             local visibleCount = math.max(1, math.min(6, #results - first + 1))
-            local footerY = 92 + visibleCount * 48 + 6
+            local footerY = 92 + visibleCount * 48 + 2
             local paginated = #results > 6
             list.Size = UDim2.new(1, -24, 0, visibleCount * 48)
             footer.Position = UDim2.fromOffset(20, footerY)
+            keys.Position = footer.Position
             footer.Size = UDim2.new(1, if paginated then -132 else -40, 0, 44)
             back.Position = UDim2.new(1, -104, 0, footerY)
             nextPage.Position = UDim2.new(1, -54, 0, footerY)
@@ -358,7 +369,9 @@ function Palette:Open()
                     row.Title.Text = result.Title
                     row.Detail.Text = result.Description
                     row.Category.Text = result.Category
-                    row.Button.BackgroundTransparency = if first + index - 1 == selected then 0 else 1
+                    row.Marker.Visible = first + index - 1 == selected
+                    row.Title.FontFace = if row.Marker.Visible then UI.Bold else UI.Medium
+                    row.Button.BackgroundTransparency = if row.Marker.Visible then 0 else 1
                 end
             end
         end
@@ -408,6 +421,14 @@ function Palette:Open()
             end
         end)
         UI.BindOverlay(scope, panel, window)
+        local function tint(colors)
+            UI.TintIcon(icon, colors.MutedIcon or colors.Muted or C.Muted)
+            for _, row in ipairs(rows) do
+                row.Marker.BackgroundColor3 = colors.Accent
+            end
+        end
+        window.Theme:BindColors(scope, { Accent = true, Muted = true, MutedIcon = true }, tint)
+        tint(window.Theme.Colors)
         refresh()
         task.defer(function()
             if not scope.closed and not (Input.TouchEnabled and not Input.KeyboardEnabled) then

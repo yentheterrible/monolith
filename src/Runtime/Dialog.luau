@@ -4,6 +4,7 @@ local Material = require(script.Parent.Material)
 local Input = game:GetService("UserInputService")
 local TextService = game:GetService("TextService")
 
+local Theme = require(script.Parent.Theme)
 local Dialog = {}
 
 function Dialog.Open(window, options)
@@ -79,8 +80,8 @@ function Dialog.Open(window, options)
                 TextService:GetTextSize(body, 15, Enum.Font.BuilderSans, Vector2.new(bodyWidth, 10000)).Y
             ) + 2
         local bodyVisible = math.min(128, bodyHeight)
-        local footerY = 54 + bodyVisible + (if bodyHeight > 0 then 12 else 0)
-        local panelHeight = footerY + 48
+        local footerY = 60 + bodyVisible + (if bodyHeight > 0 then 12 else 0)
+        local panelHeight = footerY + 52
         local panel = UI.Frame(cover, 0, 0, 392, panelHeight, UI.Color.Surface, 13)
         panel.Name = "Dialog"
         panel.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -98,14 +99,14 @@ function Dialog.Open(window, options)
         fit()
         local iconSlot, icon
         if options.Icon ~= nil then
-            iconSlot = UI.Frame(panel, 16, 16, 22, 22)
+            iconSlot = UI.Frame(panel, 16, 19, 22, 22)
             icon = window.Icons:CreateInterface(iconSlot, options.Icon, UI.Color.Text, 18)
             if not icon then
                 iconSlot:Destroy()
             end
         end
-        local title = UI.Label(panel, options.Title, if icon then 46 else 18, 10, if icon then 328 else 356, 36, 21)
-        title.FontFace = UI.Medium
+        local title = UI.Label(panel, options.Title, if icon then 46 else 18, 13, if icon then 328 else 356, 36, 23)
+        title.FontFace = UI.Bold
         title.TextTruncate = Enum.TextTruncate.AtEnd
         local description, scrollBody
         if bodyHeight > 0 then
@@ -115,7 +116,7 @@ function Dialog.Open(window, options)
                     Name = "DialogDescriptionScroll",
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
-                    Position = UDim2.fromOffset(18, 49),
+                    Position = UDim2.fromOffset(18, 55),
                     Size = UDim2.fromOffset(356, bodyVisible),
                     CanvasSize = UDim2.fromOffset(0, bodyHeight),
                     ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -127,7 +128,7 @@ function Dialog.Open(window, options)
                 host,
                 body,
                 if host == panel then 18 else 0,
-                if host == panel then 49 else 0,
+                if host == panel then 55 else 0,
                 bodyWidth,
                 bodyHeight,
                 15,
@@ -160,7 +161,17 @@ function Dialog.Open(window, options)
             local theme = window.Theme
             local primary = #actions == 1 or action.Id == "ok"
             local function paintAction()
-                if primary then
+                if action.Variant == "Destructive" then
+                    local destructive = theme:Color("Destructive", Color3.fromHex("A32C42"))
+                    button.TextColor3 = Theme.Foreground(destructive)
+                    UI.StyleButton(
+                        button,
+                        destructive,
+                        destructive:Lerp(Color3.new(1, 1, 1), 0.12),
+                        destructive:Lerp(Color3.new(), 0.15),
+                        window.Motion
+                    )
+                elseif primary then
                     local accent = theme.Colors.Accent
                     button.TextColor3 = theme:Color("AccentForeground", UI.Color.Window)
                     UI.StyleButton(
@@ -183,8 +194,9 @@ function Dialog.Open(window, options)
             end
             theme:BindColors(
                 scope,
-                if primary
-                    then {
+                if action.Variant == "Destructive"
+                    then { Destructive = true }
+                    elseif primary then {
                         Accent = true,
                         AccentForeground = true,
                         AccentHover = true,

@@ -128,10 +128,17 @@ function Geometry:Layout()
         if not self.Maximized then
             -- Use more of the taller landscape safe area without shrinking controls on short screens.
             local extraHeight = if landscape then math.max(0, viewport.Y - 340) * 0.75 else 0
+            local tablet = touchMode == "Landscape" and viewport.X >= 1024 and viewport.Y >= 560
+            local preferred = if tablet
+                then Vector2.new(
+                    math.max(self.Size.X, math.round(maximum.X * 0.77)),
+                    math.max(self.Size.Y, math.round(maximum.Y * 0.78))
+                )
+                else self.Size
             wanted = self.TouchSizes[touchMode]
                 or Vector2.new(
-                    math.min(self.Size.X, math.round(viewport.X * profile.Default.X / scaleLimit)),
-                    math.min(self.Size.Y, math.round((viewport.Y * profile.Default.Y + extraHeight) / scaleLimit))
+                    math.min(preferred.X, math.round(viewport.X * profile.Default.X / scaleLimit)),
+                    math.min(preferred.Y, math.round((viewport.Y * profile.Default.Y + extraHeight) / scaleLimit))
                 )
         else
             wanted = maximum

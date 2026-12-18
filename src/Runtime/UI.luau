@@ -19,6 +19,7 @@ UI.Color = table.freeze({
 local face = "rbxasset://fonts/families/BuilderSans.json"
 UI.Font = Font.new(face)
 UI.Medium = Font.new(face, Enum.FontWeight.Medium)
+UI.Bold = Font.new(face, Enum.FontWeight.Bold)
 
 function UI.New(class, parent, properties)
     local item = Instance.new(class)
@@ -75,9 +76,9 @@ function UI.Button(scope, parent, title, action, width, height)
         8
     )
     local style = { Rest = UI.Color.Control, Hover = UI.Color.Hover, Pressed = UI.Color.Edge, Motion = nil }
-    local hovered, pressed, styled = false, false, false
+    local hovered, pressed, styled, focused = false, false, false, false
     local function paint()
-        local color = if pressed then style.Pressed elseif hovered then style.Hover else style.Rest
+        local color = if pressed then style.Pressed elseif hovered or focused then style.Hover else style.Rest
         if style.Motion and button.Parent then
             style.Motion:Play(scope, "Controls", button, { BackgroundColor3 = color })
         else
@@ -90,6 +91,14 @@ function UI.Button(scope, parent, title, action, width, height)
         style.Rest, style.Hover, style.Pressed, style.Motion = rest, hover, press, motion
         if first then
             button.BackgroundColor3 = rest
+            scope:Connect(button.SelectionGained, function()
+                focused = true
+                paint()
+            end)
+            scope:Connect(button.SelectionLost, function()
+                focused = false
+                paint()
+            end)
             scope:Connect(button.InputBegan, function(input)
                 if
                     input.UserInputType == Enum.UserInputType.MouseButton1
@@ -384,7 +393,7 @@ function UI.PointerGesture(scope, target, begin)
     end)
 end
 
-function UI.Popup(host, anchor, width, height, close, material, role, motion)
+function UI.Popup(host, anchor, width, height, close, material, role, motion, owner)
     local scope = Scope.new()
     local cover = UI.New("TextButton", host, {
         Name = "PopupShield",
@@ -404,6 +413,9 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion)
         end
         local factor = math.min(1, (bounds.X - 16) / width, (bounds.Y - 16) / height)
         scale.Scale = factor
+        if motion then
+            motion:Cancel(panel)
+        end
         local anchorOffset = anchor.AbsolutePosition - cover.AbsolutePosition
         local scaledWidth, scaledHeight = width * factor, height * factor
         local x = anchorOffset.X + anchor.AbsoluteSize.X - scaledWidth
@@ -420,10 +432,19 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion)
                 y = above
             end
         end
-        panel.Position = UDim2.fromOffset(
-            math.clamp(x, 8, bounds.X - scaledWidth - 8),
-            math.clamp(y, 8, bounds.Y - scaledHeight - 8)
-        )
+        local function place(value, size, limit, axis)
+            local low, high = 8, math.max(8, limit - size - 8)
+            if owner then
+                local origin = owner.AbsolutePosition[axis] - cover.AbsolutePosition[axis]
+                local start = math.max(low, origin + 14)
+                local finish = math.min(high, origin + owner.AbsoluteSize[axis] - size - 14)
+                if start <= finish then
+                    low, high = start, finish
+                end
+            end
+            return math.clamp(value, low, high)
+        end
+        panel.Position = UDim2.fromOffset(place(x, scaledWidth, bounds.X, "X"), place(y, scaledHeight, bounds.Y, "Y"))
     end
     position()
     if motion then
@@ -442,6 +463,10 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion)
     scope:Connect(cover:GetPropertyChangedSignal("AbsoluteSize"), position)
     scope:Connect(anchor:GetPropertyChangedSignal("AbsolutePosition"), position)
     scope:Connect(anchor:GetPropertyChangedSignal("AbsoluteSize"), position)
+    if owner then
+        scope:Connect(owner:GetPropertyChangedSignal("AbsolutePosition"), position)
+        scope:Connect(owner:GetPropertyChangedSignal("AbsoluteSize"), position)
+    end
     scope:Connect(cover.Activated, function(input)
         local point = input.Position
         local origin, bounds = panel.AbsolutePosition, panel.AbsoluteSize

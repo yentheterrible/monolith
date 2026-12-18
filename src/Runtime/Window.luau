@@ -163,6 +163,7 @@ function Window.new(parent, options)
         Material = material,
         Appearance = appearance,
         Theme = theme,
+        ThemePreset = options.ThemePreset,
         Localization = localization,
         ReduceMotionOverride = options.ReducedMotion == true,
         ReducedMotion = options.ReducedMotion == true or motionSettings.ReducedMotion or Motion.SystemReduced(),
@@ -221,17 +222,7 @@ function Window.new(parent, options)
 
     local mark = UI.Frame(rail, 13, 62, 38, 38, Color3.fromHex("27323F"), 9)
     mark.Name = "MonolithMark"
-    local stone = UI.Frame(mark, 11, 6, 16, 26, Color3.new(1, 1, 1), 2)
-    UI.Gradient(
-        stone,
-        ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromHex("E0E9F4")),
-            ColorSequenceKeypoint.new(0.62, Color3.fromHex("AABFD5")),
-            ColorSequenceKeypoint.new(0.64, Color3.fromHex("738DA8")),
-            ColorSequenceKeypoint.new(1, Color3.fromHex("526B85")),
-        }),
-        0
-    )
+    local stone = Branding.Stone(mark, 38)
     window.Brand = { Parent = mark, Size = 28, Stone = stone }
     local identity = UI.Label(rail, title, 61, 60, RAIL - 73, 26, 20)
     identity.FontFace = UI.Medium
@@ -307,7 +298,7 @@ function Window.new(parent, options)
     end
     window.Title = UI.Label(root, "", CONTENT_X + 14, 10, WIDTH - CONTENT_X - 115, 39, 24)
     window.Title.Size = UDim2.new(1, -CONTENT_X - 115, 0, 39)
-    window.Title.FontFace = UI.Medium
+    window.Title.FontFace = UI.Bold
     window.Title.TextTruncate = Enum.TextTruncate.AtEnd
     local rule = UI.Frame(root, CONTENT_X, 57, WIDTH - CONTENT_X - 19, 1, C.Rule)
     local function paintWindow(palette)
@@ -317,7 +308,7 @@ function Window.new(parent, options)
             UI.TintIcon(
                 button.Symbol,
                 palette.MutedIcon or palette.Muted or C.Muted,
-                if button.Interactable then 0 else 0.5
+                if button.Interactable then 0 else 0.34
             )
         end
         if search then
@@ -423,7 +414,17 @@ function Window.new(parent, options)
             window.Motion:Cancel("WindowFrame")
             root.Visible = window.Visible
         end
-        local horizontal = navigationMode == "Horizontal"
+        -- On short touch screens an unbranded rail adds no information.
+        -- Put tabs in the title row and leave branded and searchable rails intact.
+        local inline = landscape
+            and not search
+            and not window.BrandSettings.Enabled
+            and window.BrandSettings.Title == false
+            and window.BrandSettings.Subtitle == false
+            and not (window.wallpaperStyle and window.wallpaperStyle.Sidebar)
+        local horizontal = navigationMode == "Horizontal" or inline
+        window.Title.Visible = not inline
+        history.Visible = nav.History == true or (nav.History == nil and not inline and navigationMode ~= "None")
         local flat = horizontal or customNav ~= nil
         local hideNavigation = navigationMode == "None"
         local drawer = compact and not flat and not landscape and not hideNavigation
@@ -461,7 +462,7 @@ function Window.new(parent, options)
         titleSurface.Size = UDim2.new(1, -content - 8, 0, 53)
         local historyWidth = if history.Visible then (if compact then 100 else 82) else 4
         local leftChrome, rightChrome, railChromeBottom =
-            chromeLayout(compact or flat or hideNavigation, historyWidth + actionsWidth, landscape)
+            chromeLayout(compact or flat or hideNavigation, historyWidth + actionsWidth, landscape and not inline)
         local searchTop = if tabsOnly then 9 elseif condensed then 49 else 114
         if
             not (
@@ -474,7 +475,7 @@ function Window.new(parent, options)
             navTop = railChromeBottom + (if search then 34 else 0)
         end
         local titleX = (if drawer then 62 else content + 14) + leftChrome
-        window.Title.TextSize = appearance.Settings.Typography.HeadingSize or (if drawer then 20 else 24)
+        window.Title.TextSize = appearance.Settings.Typography.HeadingSize or (if drawer or landscape then 21 else 26)
         local splitTitle = drawer and root.Size.X.Offset - titleX - historyWidth - 9 - actionsWidth - rightChrome < 112
         local headerExtra = if splitTitle then 27 else 0
         window.DrawerTop = 54 + headerExtra
@@ -510,9 +511,17 @@ function Window.new(parent, options)
         local navBar = window.Nav
         navBar.Name = if horizontal then "HorizontalNavigation" else "SidebarNavigation"
         navBar.Parent = if horizontal then root else rail
-        navBar.Position = if horizontal then UDim2.fromOffset(12, 62) else UDim2.fromOffset(9, navTop)
-        navBar.Size = if horizontal
-            then UDim2.new(1, if search then -152 else -24, 0, 43)
+        if inline then
+            drag.Position = UDim2.new(1, -62 - rightChrome - historyWidth - actionsWidth, 0, 0)
+            drag.Size = UDim2.fromOffset(50, 54)
+        end
+        navBar.Position = if inline
+            then UDim2.fromOffset(12 + leftChrome, 7)
+            elseif horizontal then UDim2.fromOffset(12, 62)
+            else UDim2.fromOffset(9, navTop)
+        navBar.Size = if inline
+            then UDim2.new(1, -74 - leftChrome - rightChrome - historyWidth - actionsWidth, 0, 45)
+            elseif horizontal then UDim2.new(1, if search then -152 else -24, 0, 43)
             else UDim2.new(1, -18, 1, -navTop - (if landscape then 8 else 13))
         navLayout.FillDirection = if horizontal then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical
         navLayout.Padding = UDim.new(0, navGap)
@@ -526,7 +535,7 @@ function Window.new(parent, options)
             search.Position = if horizontal then UDim2.new(1, -136, 0, 64) else UDim2.fromOffset(9, searchTop)
             search.Size = if horizontal then UDim2.fromOffset(123, 36) else UDim2.new(1, -18, 0, 28)
         end
-        local top = if flat then 112 elseif landscape then 58 else 67 + headerExtra
+        local top = if inline then 60 elseif flat then 112 elseif landscape then 58 else 67 + headerExtra
         window.PageTop = top
         for _, tab in ipairs(window.Tabs) do
             window.Motion:Cancel(tab.Page)
@@ -550,7 +559,7 @@ function Window.new(parent, options)
         if window.Wallpaper and window.Wallpaper.Parent == root then
             UI.Round(window.Wallpaper, dimensions.Radius or 22)
         end
-        window.Title.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Medium)
+        window.Title.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Bold)
         identity.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Medium)
         subtitle.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Font)
         if geometry then
@@ -658,7 +667,7 @@ function Window.new(parent, options)
     local resize = UI.Frame(root, 0, 0, 17, 17)
     resize.Name = "WindowResizeGrip"
     resize.ZIndex = 5
-    local grip = drawSymbol(resize, "Resize", C.Muted)
+    local grip = drawSymbol(resize, "Resize", C.Muted, if Mobile.IsTouch() then 24 else 16)
     local gripHovered, resizing = false, false
     refreshResizeGrip = function()
         local touch = geometry.TouchMode ~= nil
@@ -820,6 +829,10 @@ function Window:GetTheme()
 end
 
 function Window:SetTheme(colors, reset)
+    return self:_applyTheme(colors, reset, if reset == true then nil else self.ThemePreset)
+end
+
+function Window:_applyTheme(colors, reset, preset)
     if self.Scope.closed or self.Destroying then
         return false, "Window is destroyed"
     end
@@ -836,12 +849,19 @@ function Window:SetTheme(colors, reset)
         for role, color in pairs(colors) do
             style.Base[role] = color
         end
-        colors = Wallpaper.palette(self.Wallpaper, style)
+        colors = Wallpaper.palette(self.Wallpaper, style, preset)
         reset = true
     end
     local ok, changed = self.Theme:Update(colors, reset == true)
     if not ok then
         return false, changed
+    end
+    if self.ThemePreset ~= preset then
+        self.ThemePreset = preset
+        changed.Border = true
+    end
+    if style and not style.Base then
+        Wallpaper.contrast(self.Wallpaper, style, self.Theme.Colors, self.ThemePreset)
     end
     Material.refresh(self.Material, changed)
     if self.Compact and changed.Sidebar then
@@ -879,7 +899,7 @@ function Window:UseTheme(name, overrides)
     if not colors then
         return false, reason
     end
-    return self:SetTheme(colors, true)
+    return self:_applyTheme(colors, true, name)
 end
 
 function Window:ResetTheme()
@@ -914,8 +934,11 @@ function Window:SetBackground(options)
             local base = self.wallpaperStyle.Base
             self.Wallpaper:Destroy()
             self.Wallpaper, self.wallpaperStyle = nil, nil
+            if self.LandscapeSidebar then
+                self.Relayout(self.Compact, true)
+            end
             if base then
-                return self:SetTheme(base, true)
+                return self:_applyTheme(base, true, self.ThemePreset)
             end
         end
         return true
@@ -933,6 +956,8 @@ function Window:SetBackground(options)
         not scale
         or not Wallpaper.validPosition(position, zoom)
         or (scale ~= Enum.ScaleType.Crop and (options.Position ~= nil or options.Zoom ~= nil))
+        or (options.Host ~= nil and type(options.Host) ~= "table")
+        or (options.Blur ~= nil and type(options.Blur) ~= "boolean")
         or (options.AutoColors ~= nil and type(options.AutoColors) ~= "boolean")
         or (size ~= nil and not Wallpaper.validSize(size))
         or type(alpha) ~= "number"
@@ -947,16 +972,25 @@ function Window:SetBackground(options)
     local request = {}
     self.wallpaperRequest = request
     local ok, image, reason, dimensions = pcall(Wallpaper.resolve, options)
-    local sampled
+    local sampled, exposure
     if
         ok
         and type(image) == "string"
         and image:match("%S")
-        and options.AutoColors
+        and (options.AutoColors or options.Blur)
         and self.wallpaperRequest == request
         and not self.Scope.closed
     then
-        sampled = Wallpaper.sample(image, options.Host)
+        if options.AutoColors then
+            sampled, exposure = Wallpaper.sample(image, options.Host)
+        end
+        local blur = options.Host and options.Host.BlurImage
+        if options.Blur and type(blur) == "function" and self.wallpaperRequest == request and not self.Scope.closed then
+            local blurred, uri = pcall(blur, image)
+            if blurred and type(uri) == "string" and uri:match("%S") then
+                image = uri
+            end
+        end
     end
     if self.Scope.closed or self.Destroying or self.wallpaperRequest ~= request then
         return false, "Wallpaper request canceled"
@@ -986,6 +1020,8 @@ function Window:SetBackground(options)
         Alpha = alpha,
         Dim = dim,
         Sample = sampled,
+        Exposure = exposure,
+        Sidebar = parent == self.Rail,
         Base = if options.AutoColors then base or self.Theme:Get() else nil,
     }
     if not self.Wallpaper then
@@ -999,9 +1035,11 @@ function Window:SetBackground(options)
         layer:GetPropertyChangedSignal("IsLoaded"):Connect(refreshCrop)
     end
     self.wallpaperStyle = style
+    if self.LandscapeSidebar then
+        self.Relayout(self.Compact, true)
+    end
     layer.Image = image
-    layer.ImageTransparency = alpha
-    layer.ImageColor3 = Color3.new(1 - dim, 1 - dim, 1 - dim)
+    Wallpaper.contrast(layer, style, self.Theme.Colors, self.ThemePreset)
     UI.Round(layer, parent:FindFirstChildOfClass("UICorner").CornerRadius.Offset)
     layer.Parent = parent
     self.Wallpaper = layer
@@ -1009,7 +1047,7 @@ function Window:SetBackground(options)
     if style.Base then
         return self:SetTheme({})
     elseif base then
-        return self:SetTheme(base, true)
+        return self:_applyTheme(base, true, self.ThemePreset)
     end
     return true
 end
@@ -1060,7 +1098,7 @@ function Window:_applyBranding(settings)
     brand.Parent.Size = UDim2.fromOffset(settings.Size, settings.Size)
     brand.Parent.BackgroundColor3 = settings.BackgroundColor
     brand.Parent.BackgroundTransparency = settings.BackgroundTransparency
-    brand.Stone.Size = UDim2.fromOffset(math.floor(settings.IconSize * 0.61), settings.IconSize)
+    brand.Stone.Size = UDim2.fromOffset(math.floor(settings.IconSize * 0.84), settings.IconSize)
     brand.Stone.AnchorPoint = Vector2.new(0.5, 0.5)
     brand.Stone.Position = UDim2.fromScale(0.5, 0.5)
     local offset = if settings.Enabled then 23 + settings.Size else 14
@@ -1589,7 +1627,7 @@ function Window:_show(tab)
         UI.TintIcon(
             button.Symbol,
             self.Theme:Color("MutedIcon", self.Theme:Color("Muted", C.Muted)),
-            if enabled then 0 else 0.5
+            if enabled then 0 else 0.34
         )
     end
     if tab and GuiService.SelectedObject == tab.Button then
@@ -1696,9 +1734,9 @@ function Window:_createTab(options, parent)
         label.FontFace = if selected then UI.Medium else UI.Font
         label.TextTransparency = if button.Interactable then 0 else 0.42
         if tile then
-            tile.BackgroundTransparency = 0
-            tile.BackgroundColor3 = theme:Color("Control", Color3.fromHex("313C4A"))
-            UI.TintIcon(icon, theme:Color("Icon", Color3.fromHex("C9DFF6")), label.TextTransparency)
+            tile.BackgroundTransparency = 1
+            local ink = if selected then theme.Colors.Accent else theme:Color("Icon", C.Muted)
+            UI.TintIcon(icon, ink, label.TextTransparency)
         end
     end
     tab.Paint = paint
@@ -1749,9 +1787,9 @@ function Window:_createTab(options, parent)
         BorderSizePixel = 0,
         CanvasSize = UDim2.new(),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
-        ScrollBarThickness = 1,
+        ScrollBarThickness = if Mobile.IsTouch() then 4 else 2,
         ScrollBarImageColor3 = C.Muted,
-        ScrollBarImageTransparency = 0.88,
+        ScrollBarImageTransparency = if Mobile.IsTouch() then 0.24 else 0.5,
         ScrollingDirection = Enum.ScrollingDirection.Y,
     })
     UI.New(

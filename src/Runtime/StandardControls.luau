@@ -36,17 +36,21 @@ end
 local function numberEntry(scope, parent, handle, x, width, options, read, write)
     local entry = UI.Entry(parent, "", x, 0, width, 28)
     entry.TextSize = 15
+    local edge =
+        UI.New("UIStroke", entry, { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = C.Edge, Transparency = 0.3 })
     local function paint()
         if not entry:IsFocused() then
             entry.Text = formatValue(options, read())
         end
     end
     scope:Connect(entry.Focused, function()
+        edge.Transparency = 0
         entry.Text = tostring(read())
         entry.CursorPosition = #entry.Text + 1
         entry.SelectionStart = 1
     end)
     scope:Connect(entry.FocusLost, function(_, input)
+        edge.Transparency = 0.3
         local value = tonumber(entry.Text)
         if value and not handle.Disabled and (not input or input.KeyCode ~= Enum.KeyCode.Escape) then
             write(value)
@@ -120,7 +124,7 @@ return function(Controls, row, make)
         local border = UI.New(
             "UIStroke",
             button,
-            { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = C.Edge, Transparency = 0.5 }
+            { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = C.Edge, Transparency = 0.12, Thickness = 1.5 }
         )
         local hovered = false
         handle.Paint = function(value)
@@ -215,7 +219,7 @@ return function(Controls, row, make)
             if not segmented then
                 local indicator = UI.Frame(button, 5, 7, 14, 14, C.Control, 7)
                 UI.New("UIStroke", indicator, { Color = C.Edge, Transparency = 0.3 })
-                local dot = UI.Frame(indicator, 4, 4, 6, 6, section.Window.Theme.Colors.Accent, 3)
+                local dot = UI.Frame(indicator, 3, 3, 8, 8, section.Window.Theme.Colors.Accent, 4)
                 bead = dot
                 section.Window.Theme:Bind(scope, function(accent)
                     dot.BackgroundColor3 = accent
@@ -232,7 +236,7 @@ return function(Controls, row, make)
                     else theme:Color("Control", C.Control)
                 window.Motion:Play(scope, "Controls", button, {
                     BackgroundColor3 = color,
-                    BackgroundTransparency = if selected or hover then 0.15 else 1,
+                    BackgroundTransparency = if selected or hover then 0.05 elseif segmented then 0.32 else 1,
                 })
                 local text = theme:Color("Text", C.Text)
                 label.TextColor3 = if choice.Disabled

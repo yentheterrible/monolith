@@ -329,6 +329,10 @@ Extras:DependsOn(Automatic)
 
 Monolith's appearance is built around layered graphite materials, restrained accents and subtle lighting. Themes can be changed without recreating a window.
 
+### Wallpapers
+
+[Wallpaper options and host support](docs/navigation-and-appearance.md#wallpaper) cover image sources, crop position, zoom, automatic colors and optional host-provided blur. Use `Target = "Sidebar"` to keep the main content area clear.
+
 ### Themes and materials
 
 | Preset | Description |
@@ -336,8 +340,8 @@ Monolith's appearance is built around layered graphite materials, restrained acc
 | `Graphite` | The default graphite appearance |
 | `Midnight` | Cooler, blue-toned surfaces |
 | `Slate` | Neutral slate surfaces and a soft cyan accent |
-| `OLED` | Near-black surfaces |
-| `HighContrastDark` | Stronger dark-theme contrast |
+| `OLED` | Black window base and near-black controls |
+| `HighContrastDark` | High Contrast Dark uses stronger outlines and hides the wallpaper |
 | `Light` | Pale layered surfaces and dark text |
 
 ```lua
@@ -423,7 +427,7 @@ Window:SetMaximized(false)
 Window:SetVisibilityKeybind("Ctrl+K")
 ```
 
-Windows support drag, resize, snapping, maximize, minimize, focus and geometry configuration. Automatic navigation keeps the left sidebar visible in mobile landscape. Monolith hides its window and launcher in mobile portrait and resumes the previous open or minimized state in landscape. Set `Navigation.Mode = "Horizontal"` to opt into tabs across the top.
+Windows support drag, resize, snapping, maximize, minimize, focus and geometry configuration. Automatic navigation keeps the sidebar for branded mobile windows. In compact landscape, hiding the mark, title and subtitle moves tabs into the title bar unless you use sidebar search or a sidebar wallpaper. Monolith hides its window and launcher in mobile portrait and resumes the previous open or minimized state in landscape. Set `Navigation.Mode = "Horizontal"` to opt into tabs across the top.
 
 On touch devices, drag the lower-right grip sideways to change the width or vertically to change the height. The window remembers its landscape size across rotation. If you supply `GeometryStorage`, that size is saved alongside desktop geometry. In short landscape windows, the sidebar reserves space for up to five tabs where the safe area permits. Swipe the sidebar to reach additional tabs.
 

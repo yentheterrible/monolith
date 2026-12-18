@@ -35,19 +35,18 @@ function Branding.Validate(options)
 end
 
 function Branding.Stone(parent, size)
-    local stone = UI.Frame(parent, 0, 0, math.round(size * 16 / 38), math.round(size * 26 / 38), Color3.new(1, 1, 1), 2)
+    local stone = UI.Frame(parent, 0, 0, math.round(size * 22 / 38), math.round(size * 26 / 38))
     stone.AnchorPoint = Vector2.new(0.5, 0.5)
     stone.Position = UDim2.fromScale(0.5, 0.5)
-    UI.Gradient(
-        stone,
-        ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromHex("E0E9F4")),
-            ColorSequenceKeypoint.new(0.62, Color3.fromHex("AABFD5")),
-            ColorSequenceKeypoint.new(0.64, Color3.fromHex("738DA8")),
-            ColorSequenceKeypoint.new(1, Color3.fromHex("526B85")),
-        }),
-        0
-    )
+    -- Staggered facets stay distinct at launcher sizes.
+    local function facet(x, y, w, h, color)
+        local part = UI.Frame(stone, 0, 0, 0, 0, Color3.fromHex(color), 1)
+        part.Size = UDim2.fromScale(w, h)
+        part.Position = UDim2.fromScale(x, y)
+    end
+    facet(0, 0.24, 0.26, 0.76, "8CAACC")
+    facet(0.36, 0, 0.29, 1, "E1EEFF")
+    facet(0.75, 0.12, 0.25, 0.88, "B2CBE9")
     return stone
 end
 

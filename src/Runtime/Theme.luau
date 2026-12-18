@@ -55,7 +55,7 @@ local allowed = {
 }
 
 local presets = {
-    Graphite = { Placeholder = "AAB1C0" },
+    Graphite = { Placeholder = "AAB1C0", Input = "20232B", Selected = "34465A", Separator = "505763" },
     Midnight = {
         Accent = "83A8F6",
         Window = "111622",
@@ -101,7 +101,7 @@ local presets = {
     OLED = {
         Accent = "84BDF6",
         Window = "000000",
-        Sidebar = "0F1115",
+        Sidebar = "0B0D10",
         Group = "131519",
         Popup = "181B21",
         Control = "22262E",
@@ -111,7 +111,7 @@ local presets = {
         Selected = "2B3442",
         Inactive = "424A57",
         Border = "424953",
-        Separator = "343B46",
+        Separator = "525C69",
         Muted = "BCC5D3",
         Placeholder = "A0AABA",
         Icon = "C8DEF7",
@@ -132,8 +132,8 @@ local presets = {
         Selected = "394D67",
         Inactive = "717986",
         Border = "B1BDCC",
-        Separator = "939FAC",
-        Muted = "E0E8F5",
+        Separator = "C2CEDC",
+        Muted = "EDF3FC",
         Placeholder = "D4DEED",
         Icon = "E2F0FF",
         Text = "FFFFFF",
@@ -151,7 +151,7 @@ local presets = {
         Group = "FFFFFF",
         Popup = "F8FAFD",
         Control = "D8E2EF",
-        Input = "E4EAF3",
+        Input = "F3F7FC",
         Hover = "C7D7EB",
         Pressed = "B0C8E6",
         Selected = "B0C9E9",

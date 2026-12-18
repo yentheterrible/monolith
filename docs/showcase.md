@@ -94,9 +94,9 @@ These 2× PNGs come from the Luau stories rendered offline at revision 19c6930. 
 
 [![OLED](previews/Theme-OLED.png)](previews/Theme-OLED.png)
 
-### HighContrastDark
+### High Contrast Dark
 
-[![HighContrastDark](previews/Theme-HighContrastDark.png)](previews/Theme-HighContrastDark.png)
+[![High Contrast Dark](previews/Theme-HighContrastDark.png)](previews/Theme-HighContrastDark.png)
 
 ### Light
 

@@ -234,12 +234,16 @@ end
 local function sample(bitmap)
     local size = bitmap.Size
     local total, weight = Vector3.zero, 0
+    local light, peakLight = 0, 0
     for y = 0, 4 do
         for x = 0, 4 do
             local point = Vector2.new(math.floor((x + 0.5) * size.X / 5), math.floor((y + 0.5) * size.Y / 5))
             local pixel = bitmap:ReadPixelsBuffer(point, Vector2.new(1, 1))
             local r, g, b, a =
                 buffer.readu8(pixel, 0), buffer.readu8(pixel, 1), buffer.readu8(pixel, 2), buffer.readu8(pixel, 3)
+            local luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) * a / (255 * 255)
+            light += luminance
+            peakLight = math.max(peakLight, luminance)
             local peak = math.max(r, g, b)
             local chroma = peak - math.min(r, g, b)
             local w = (a / 255) * chroma * chroma / math.max(1, peak)
@@ -247,16 +251,18 @@ local function sample(bitmap)
             weight += w
         end
     end
+    -- A small bright area matters even when most of the picture is dark.
+    local exposure = (peakLight + light / 25) / 2
     if weight > 0 then
         local rgb = total / (weight * 255)
-        return Color3.new(rgb.X, rgb.Y, rgb.Z)
+        return Color3.new(rgb.X, rgb.Y, rgb.Z), exposure
     end
-    return nil
+    return nil, exposure
 end
 
 function Wallpaper.sample(image, host)
     local bitmap
-    local ok, color = pcall(function()
+    local ok, color, exposure = pcall(function()
         if host and host.OpenImage then
             bitmap = host.OpenImage(image)
         else
@@ -269,33 +275,51 @@ function Wallpaper.sample(image, host)
             bitmap:Destroy()
         end)
     end
-    return if ok then color else nil
+    return if ok then color else nil, if ok then exposure else nil
 end
 
-function Wallpaper.palette(layer, style)
-    local colors = table.clone(style.Base)
+function Wallpaper.contrast(layer, style, colors, preset)
     local text = colors.Text or Color3.new(1, 1, 1)
     local dark = text.R * 0.2126 + text.G * 0.7152 + text.B * 0.0722 > 0.5
-    -- Protect light text on dark themes and let the light surface show through behind dark text.
-    local brightness = 1 - math.max(style.Dim, if dark then 0.42 else 0)
-    layer.ImageColor3 = Color3.new(brightness, brightness, brightness)
-    layer.ImageTransparency = math.max(style.Alpha, if dark then 0.28 else 0.72)
-    if style.Sample then
-        local hue, saturation = style.Sample:ToHSV()
-        if saturation >= 0.08 then
-            local accent = Color3.fromHSV(hue, math.clamp(saturation, 0.38, 0.72), if dark then 1 else 0.48)
-            -- Keep blue accents legible against dark controls.
-            if dark and accent.G < 0.65 then
-                accent = accent:Lerp(Color3.new(1, 1, 1), (0.65 - accent.G) / (1 - accent.G))
-            end
-            -- Keep the preset's sidebar brightness, especially for OLED and Light.
-            local _, _, value = (colors.Sidebar or defaultSidebar):ToHSV()
-            local tint = if dark then math.clamp(saturation, 0.48, 0.7) else math.clamp(saturation * 0.4, 0.16, 0.26)
-            colors.Sidebar = Color3.fromHSV(hue, tint, value)
-            colors.Accent, colors.Focus, colors.Icon = accent, accent, accent
-            colors.MutedIcon = accent:Lerp(colors.Muted or colors.Sidebar, 0.3)
-        end
+    local contrast = preset == "HighContrastDark"
+    local oled = preset == "OLED"
+    -- A full-window photo sits behind unboxed headings. Limit its brightest
+    -- possible contribution even after panning to an unsampled part of it.
+    local minimum = if style.Sidebar then 0.54 else 0.63
+    local dim = if dark then math.max(style.Dim, minimum + (style.Exposure or 0.5) * 0.20) else style.Dim
+    if oled then
+        dim = math.max(dim, 0.84)
     end
+    local brightness = 1 - dim
+    layer.ImageColor3 = Color3.new(brightness, brightness, brightness)
+    layer.ImageTransparency = if contrast then 1 elseif not dark then math.max(style.Alpha, 0.86) else style.Alpha
+    return dark
+end
+
+function Wallpaper.palette(layer, style, preset)
+    local colors = table.clone(style.Base)
+    local dark = Wallpaper.contrast(layer, style, colors, preset)
+    if not style.Sample or preset == "HighContrastDark" then
+        return colors
+    end
+    local hue, saturation = style.Sample:ToHSV()
+    if saturation < 0.08 then
+        return colors
+    end
+    -- Warm yellows need less saturation than blues for comparable emphasis.
+    local gold = math.clamp(1 - math.abs(hue - 0.16) / 0.11, 0, 1)
+    local accent = Color3.fromHSV(hue, math.clamp(saturation, 0.36, 0.60) - gold * 0.12, if dark then 1 else 0.40)
+    if dark and accent.G < 0.67 then
+        accent = accent:Lerp(Color3.new(1, 1, 1), (0.67 - accent.G) / (1 - accent.G))
+    end
+    local sidebar = colors.Sidebar or defaultSidebar
+    local _, _, value = sidebar:ToHSV()
+    local tint = if dark then 0.32 - gold * 0.20 else 0.11
+    colors.Sidebar = Color3.fromHSV(hue, tint, value)
+    colors.Selected = colors.Sidebar:Lerp(accent, if dark then 0.18 else 0.16)
+    colors.Accent, colors.Focus = accent, accent
+    colors.Icon = accent:Lerp(colors.Text or Color3.new(1, 1, 1), 0.32)
+    colors.MutedIcon = colors.Icon:Lerp(colors.Muted or colors.Sidebar, 0.36)
     return colors
 end
 

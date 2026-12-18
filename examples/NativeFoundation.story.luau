@@ -59,19 +59,25 @@ local function mount(props)
         ThemePreset = controls.Preset or "Graphite",
         Material = { Opaque = controls.Opaque, Lighting = controls.Effects, Shadows = controls.Effects },
     })
+    local touch = game:GetService("UserInputService").TouchEnabled
     local appearance = window:CreateTab({ Title = "Appearance", Icon = "lucide:sun" })
-    local keyboard = window:CreateTab({ Title = "Keyboard", Icon = "lucide:keyboard" })
+    local keyboard = window:CreateTab(
+        if touch
+            then { Title = "Navigation", Icon = "lucide:compass" }
+            else { Title = "Keyboard", Icon = "lucide:keyboard" }
+    )
     local profiles = window:CreateTab({ Title = "Profiles", Icon = "lucide:folder-open" })
 
     local display = appearance:Section({
         Title = "Display",
-        Description = "Choose how the window looks while you work.",
+        Description = if touch then nil else "Choose how the window looks while you work.",
     })
     display:Dropdown({
         Id = "theme",
         Title = "Theme",
-        Description = "The palette used by this workspace.",
+        Description = if touch then nil else "The palette used by this workspace.",
         Options = window:GetThemePresets(),
+        Labels = { HighContrastDark = "High Contrast Dark" },
         Default = controls.Preset or "Graphite",
         Callback = function(value)
             window:UseTheme(value)
@@ -80,19 +86,31 @@ local function mount(props)
     display:ColorPicker({ Id = "accent", Title = "Accent color", Default = window:GetTheme().Accent })
     display:Slider({ Id = "textSize", Title = "Text size", Min = 13, Max = 22, Default = 16 })
 
-    local navigation = appearance:Section({ Title = "Navigation" })
-    navigation:Toggle({ Id = "hints", Title = "Show keyboard hints", Default = true })
-    navigation:Toggle({ Id = "rememberPage", Title = "Open on the last page", Default = false })
-    navigation:Keybind({
-        Title = "Open keyboard settings",
-        Default = "Ctrl + K",
-        OnPressed = function()
-            window:SelectTab(keyboard)
-        end,
-    })
+    if touch then
+        local navigation = keyboard:Section({ Title = "Navigation" })
+        navigation:Toggle({ Title = "Open on the last page", Default = true })
+        navigation:Toggle({
+            Title = "Reduce motion",
+            Default = false,
+            Callback = function(enabled)
+                window:SetReducedMotion(enabled)
+            end,
+        })
+    else
+        local navigation = appearance:Section({ Title = "Navigation" })
+        navigation:Toggle({ Id = "hints", Title = "Show keyboard hints", Default = true })
+        navigation:Toggle({ Id = "rememberPage", Title = "Open on the last page", Default = false })
+        navigation:Keybind({
+            Title = "Open keyboard settings",
+            Default = "Ctrl + K",
+            OnPressed = function()
+                window:SelectTab(keyboard)
+            end,
+        })
 
-    local shortcuts = keyboard:Section({ Title = "Shortcuts" })
-    shortcuts:Keybind({ Title = "Open preferences", Default = "Ctrl + K" })
+        local shortcuts = keyboard:Section({ Title = "Shortcuts" })
+        shortcuts:Keybind({ Title = "Open preferences", Default = "Ctrl + K" })
+    end
     local saved = profiles:Section({ Title = "Saved settings" })
     local status = saved:Statistic({ Title = "Profile status", Value = "No profile saved" })
     saved:Button({

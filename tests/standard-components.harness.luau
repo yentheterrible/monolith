@@ -31,6 +31,7 @@ local function check(library)
         Title = "Large dropdown",
         Options = names,
         Default = "Option 980",
+        Labels = { ["Option 980"] = "High Contrast Dark" },
         Callback = function()
             dropdownChanges += 1
         end,
@@ -43,6 +44,7 @@ local function check(library)
     assert(scroller.CanvasSize.Y.Offset == 34000)
     local mark = assert(scroller:FindFirstChild("SelectionMark", true))
     assert(mark.Visible and mark.Parent.Text == "Option 980")
+    assert(mark.Parent:FindFirstChildWhichIsA("TextLabel").Text == "High Contrast Dark")
     scroller.CanvasPosition = Vector2.new(0, 34 * 45)
     task.wait()
     local firstRow = scroller:FindFirstChildWhichIsA("TextButton")
@@ -50,8 +52,10 @@ local function check(library)
     scroller.CanvasPosition = Vector2.new(0, 34 * 979)
     task.wait()
     assert(mark.Visible and mark.Parent.Text == "Option 980")
+    assert(mark.Parent:FindFirstChildWhichIsA("TextLabel").Text == "High Contrast Dark")
     scroller.CanvasPosition = Vector2.new(0, 34 * 45)
     task.wait()
+    assert(firstRow:FindFirstChildWhichIsA("TextLabel").Text == "Option 46")
     assert(firstRow.Text == "Option 46", "Dropdown rows did not follow the canvas")
     assert(dropdown:SetValue("Option 980", true))
     assert(dropdown:SetValue("Option 800", true))
@@ -181,6 +185,28 @@ local function check(library)
         end
     end
     assert(hidden == 4, "Unused chart segments and markers should be hidden")
+
+    local lap = section:BarChart({
+        Title = "Speed",
+        Category = "Lap",
+        Highlight = "Minimum",
+        Unit = "km/h",
+        Default = {
+            15,
+            10,
+            18,
+        },
+    })
+    local panel = lap.Root:FindFirstChild("ChartDrawing", true).Parent
+    local function summary()
+        for _, child in ipairs(panel:GetChildren()) do
+            if child:IsA("TextLabel") and child.Text:find("Minimum") then
+                return child.Text
+            end
+        end
+    end
+    assert(summary() == "Lap 2  ·  Minimum 10 km/h")
+    assert(lap:SetValue({ -2, 5 }) and summary() == "Lap 1  ·  Minimum -2 km/h")
 
     local copied
     local code = section:CodeViewer({
