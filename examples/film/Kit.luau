@@ -1,0 +1,199 @@
+-- Shared drawing and lifecycle helpers. Each story owns its composition and data.
+local storage = game:GetService("ReplicatedStorage")
+local M = require(storage.Monolith)
+local raster = require(storage.FilmIcons.Raster)
+local Branding = require(storage.Monolith.Runtime.Branding)
+local K = {}
+local C = Color3.fromHex
+local offset = UDim2.fromOffset
+local faces = {}
+function K.font(weight, family)
+    local key = (family or "BuilderSans") .. (weight or "Regular")
+    if not faces[key] then
+        faces[key] = Font.new(
+            "rbxasset://fonts/families/" .. (family or "BuilderSans") .. ".json",
+            Enum.FontWeight[weight or "Regular"]
+        )
+    end
+    return faces[key]
+end
+function K.make(class, parent, name, x, y, w, h, color, r)
+    local obj = Instance.new(class)
+    obj.Name = name
+    obj.Position = offset(x, y)
+    obj.Size = offset(w, h)
+    obj.BorderSizePixel = 0
+    obj.BackgroundTransparency = if color then 0 else 1
+    if color then
+        obj.BackgroundColor3 = C(color)
+    end
+    if r then
+        Instance.new("UICorner", obj).CornerRadius = UDim.new(0, r)
+    end
+    obj.Parent = parent
+    return obj
+end
+function K.box(parent, x, y, w, h, color, r, name)
+    return K.make("Frame", parent, name or "Surface", x, y, w, h, color, r)
+end
+function K.stroke(obj, color, t)
+    local border = Instance.new("UIStroke")
+    border.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    border.Color = C(color)
+    border.Thickness = t or 1
+    border.Parent = obj
+    return border
+end
+function K.text(parent, value, x, y, w, h, size, color, weight, align, family)
+    local l = K.make("TextLabel", parent, "Caption", x, y, w, h)
+    l.Text = value
+    l.TextColor3 = C(color)
+    l.FontFace = K.font(weight, family)
+    l.TextSize = size
+    l.TextXAlignment = Enum.TextXAlignment[align or "Left"]
+    return l
+end
+function K.button(parent, name, x, y, w, h, color, r, fn)
+    local b = K.make("TextButton", parent, name, x, y, w, h, color, r)
+    b.Text = ""
+    b.AutoButtonColor = false
+    b.Activated:Connect(fn)
+    return b
+end
+function K.search(parent, x, y, w, h, hint, bg, ink, muted)
+    local t = K.make("TextBox", parent, "Search", x, y, w, h, bg, 7)
+    t.ClearTextOnFocus = false
+    t.Text = ""
+    t.PlaceholderText = hint
+    t.TextColor3 = C(ink)
+    t.TextSize = 14
+    t.PlaceholderColor3 = C(muted)
+    t.FontFace = K.font("Medium")
+    t.TextXAlignment = Enum.TextXAlignment.Left
+    local pad = Instance.new("UIPadding", t)
+    pad.PaddingLeft = UDim.new(0, 32)
+    pad.PaddingRight = UDim.new(0, 9)
+    return t
+end
+function K.icon(window, p, id, x, y, size, col)
+    local slot = K.box(p, x, y, size, size, nil, nil, id)
+    assert(
+        raster(slot, "lucide:" .. id, C(col), size) or window.Icons:CreateInterface(slot, "lucide:" .. id, C(col), size),
+        id
+    )
+    return slot
+end
+function K.window(props, name, w, h, preset, base, accent, group, control)
+    local options = props.controls
+    local back = K.box(props.target, 0, 0, 0, 0, options.Matte or "202125", nil, "Matte")
+    back.Size = UDim2.fromScale(1, 1)
+    local window = M.CreateWindow(props.target, {
+        Title = name,
+        Size = Vector2.new(w, h),
+        MaxContentWidth = w,
+        Resizable = false,
+        Responsive = false,
+        Navigation = { Mode = "None", History = false },
+        WindowControls = { Style = "None" },
+        CommandPalette = name == "Universal",
+        ThemePreset = preset,
+        Theme = { Window = C(base), Group = C(group), Control = C(control), Accent = C(accent), Input = C(control) },
+        Appearance = { Geometry = { Gap = 3, Padding = 7, Radius = 8 }, Typography = { Size = 14 } },
+        Material = { Opaque = true, Lighting = false, Shadows = false, Borders = false },
+        Motion = { WindowOpen = false },
+    })
+    window.Scope:Give(function()
+        back:Destroy()
+    end)
+    local tab = window:CreateTab({ Title = name })
+    window.Title.Visible = false
+    local surface = K.box(window.Root, 0, 0, w, h, base, 14, "Artwork")
+    surface.ZIndex = 3
+    window.Root:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, 14)
+    if options.Replay then
+        local input = game:GetService("UserInputService")
+        local cursor = K.box(window.Surface, 0, 0, 14, 14, "FFFFFF", 7, "Pointer")
+        cursor.Visible = false
+        cursor.AnchorPoint = Vector2.new(0.5, 0.5)
+        cursor.ZIndex = 100
+        cursor.BackgroundTransparency = 0.22
+        local rim = K.stroke(cursor, "101524", 1.5)
+        window.Scope:Connect(input.InputChanged, function(event)
+            if event.UserInputType == Enum.UserInputType.MouseMovement then
+                cursor.Visible = true
+                cursor.Position = offset(event.Position.X, event.Position.Y)
+            end
+        end)
+        local function press(event, down)
+            if event.UserInputType == Enum.UserInputType.MouseButton1 then
+                rim.Color = C(if down then accent else "101524")
+                cursor.Size = if down then offset(10, 10) else offset(14, 14)
+            end
+        end
+        window.Scope:Connect(input.InputBegan, function(e)
+            press(e, true)
+        end)
+        window.Scope:Connect(input.InputEnded, function(e)
+            press(e, false)
+        end)
+    end
+    return window, surface, tab
+end
+-- Arrange actual Monolith sections in a fixed-size artboard. Tab and window still own them.
+function K.section(tab, p, x, y, w)
+    local section = tab:Section({})
+    section.Root.Parent = p
+    section.Root.Position = offset(x, y)
+    section.Root.Size = offset(w, 0)
+    return section
+end
+function K.line(parent, x1, y1, x2, y2, t, color)
+    local dx, dy = x2 - x1, y2 - y1
+    local segment = K.box(parent, (x1 + x2) / 2, (y1 + y2) / 2, math.sqrt(dx * dx + dy * dy) + 0.7, t, color, t / 2)
+    segment.AnchorPoint = Vector2.new(0.5, 0.5)
+    segment.Rotation = math.deg(math.atan2(dy, dx))
+    return segment
+end
+function K.mark(p, brand, x, y, size)
+    local slot = K.box(p, x, y, size, size, nil, nil, brand .. "Mark")
+    if brand == "Monolith" then
+        Branding.Stone(slot, size)
+        return slot
+    end
+    local function bar(a, b, w, h, c, r, angle)
+        local f = K.box(slot, a * size, b * size, w * size, h * size, c, r and size * r)
+        f.Rotation = angle or 0
+        return f
+    end
+    if brand == "Spectre" then
+        local ring = bar(0.165, 0.165, 0.67, 0.67, nil, 0.5)
+        K.stroke(ring, "6AB8FF", size * 0.072)
+        for i = 0, 3 do
+            local dir = K.box(slot, 0, 0, size, size)
+            dir.Rotation = i * 90
+            K.box(dir, size * 0.456, 0, size * 0.088, size * 0.31, "B6DDFF", size * 0.02)
+        end
+        bar(0.44, 0.44, 0.12, 0.12, "6AB8FF", 0.1)
+    elseif brand == "Ascend" then
+        local function edge(a, b, c, d, t)
+            K.line(slot, a * size, b * size, c * size, d * size, t * size, "F1CE8B")
+        end
+        edge(0.1, 0.19, 0.1, 0.61, 0.055)
+        edge(0.9, 0.19, 0.9, 0.61, 0.055)
+        edge(0.1, 0.61, 0.5, 0.94, 0.055)
+        edge(0.9, 0.61, 0.5, 0.94, 0.055)
+        edge(0.27, 0.59, 0.5, 0.12, 0.091)
+        edge(0.73, 0.59, 0.5, 0.12, 0.091)
+        bar(0.435, 0.56, 0.13, 0.13, "F1CE8B", nil, 45)
+    elseif brand == "Velocity" then
+        for i, c in { "FF6022", "FF9B50", "FFEAD7" } do
+            bar(0.1 + (i - 1) * 0.274, 0.18, 0.185, 0.64, c, 0.02, 24)
+        end
+    elseif brand == "Universal" then
+        bar(0.04, 0.08, 0.397, 0.60, "293039", 0.2)
+        bar(0.54, 0.08, 0.397, 0.60, "5272CE", 0.2)
+        bar(0.29, 0.52, 0.397, 0.397, "7B98EC", 0.2)
+    end
+    return slot
+end
+return K

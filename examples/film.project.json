@@ -1,0 +1,12 @@
+{
+  "name": "Monolith Film",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Monolith": { "$path": "../src" },
+      "FilmIcons": { "$className": "Folder", "Raster": { "$path": "../src/Icons/Raster.luau" }, "Masks": { "$path": "../.dev-tools/film/Masks.luau" } },
+      "FilmKit": { "$path": "film/Kit.luau" }
+    }
+  }
+}
