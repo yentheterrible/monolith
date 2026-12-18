@@ -4,6 +4,14 @@ local function check(library)
     local target = Instance.new("ScreenGui")
     local window = library.CreateWindow(target)
     local section = window:CreateTab({ Title = "Standard" }):Section({ Title = "Regression" })
+    window.Relayout(false, false)
+    assert(window.Rail.Size.X.Offset == 178)
+    local extra = window:CreateTab({ Title = "Another" })
+    window.Relayout(false, false)
+    assert(window.Rail.Size.X.Offset == 231)
+    extra:Destroy()
+    window.Relayout(false, false)
+    assert(window.Rail.Size.X.Offset == 178)
     local tri = section:TriStateCheckbox({ Title = "Inherit", Id = "inherited" })
     assert(tri:SetValue("mixed"))
     assert(not tri:SetValue("other"))
@@ -206,7 +214,17 @@ local function check(library)
         end
     end
     assert(summary() == "Lap 2  ·  Minimum 10 km/h")
+    local function hasLabel(name, expected)
+        for _, item in ipairs(panel:GetChildren()) do
+            if item:IsA("TextLabel") and item.Visible and item.Text == expected and (not name or item.Name == name) then
+                return true
+            end
+        end
+        return false
+    end
+    assert(hasLabel(nil, "Lap 3") and hasLabel("BarValue", "18"))
     assert(lap:SetValue({ -2, 5 }) and summary() == "Lap 1  ·  Minimum -2 km/h")
+    assert(not hasLabel(nil, "Lap 3") and not hasLabel("BarValue", "18") and hasLabel("BarValue", "-2"))
 
     local copied
     local code = section:CodeViewer({

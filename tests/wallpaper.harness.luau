@@ -221,6 +221,10 @@ local function checkStyle(library, gui)
     assert(window:SetTheme({}, true) and window.Wallpaper.ImageTransparency == 0)
     assert(window:UseTheme("OLED") and window.Wallpaper.ImageColor3.R < 0.17)
     assert(window.Root.BackgroundTransparency == 0)
+    for _, stop in ipairs(window.Rail.MaterialLight.Color.Keypoints) do
+        local c = stop.Value
+        assert(c.R == c.G and c.G == c.B and c.R < 0.09, "Neutral OLED rail")
+    end
     for _, stop in ipairs(window.Root.MaterialLight.Color.Keypoints) do
         assert(stop.Value == Color3.new())
     end
@@ -260,6 +264,25 @@ local function checkCrop()
     layer.AbsoluteSize = Vector2.new(400, 450)
     Wallpaper.crop(layer, style)
     assert(layer.ImageRectSize == Vector2.new(400, 450) and layer.ImageRectSize + layer.ImageRectOffset == style.Size)
+    layer.IsLoaded, layer.ContentImageSize = true, Vector2.new(800, 450)
+    Wallpaper.crop(layer, style)
+    assert(
+        layer.ImageRectSize == Vector2.new(200, 225)
+            and layer.ImageRectSize + layer.ImageRectOffset == layer.ContentImageSize
+    )
+    style.ExplicitSize, style.CheckedTexture, style.Size = true, nil, Vector2.new(1600, 900)
+    Wallpaper.crop(layer, style)
+    assert(layer.ImageRectSize == Vector2.new(400, 450))
+    style.Alpha, style.Dim, style.Zoom = 0, 0, 1
+    layer.AbsoluteSize = Vector2.new(800, 450)
+    Wallpaper.contrast(layer, style, {}, "Graphite")
+    local normal = layer.ImageColor3.R
+    style.Zoom = 2
+    Wallpaper.contrast(layer, style, {}, "Graphite")
+    assert(layer.ImageColor3.R < normal)
+    style.Sidebar, style.Exposure = true, 0.75
+    Wallpaper.contrast(layer, style, { Text = Color3.new() }, "Light")
+    assert(layer.ImageTransparency < 0.86 and layer.ImageTransparency >= 0.68)
 end
 
 return function()

@@ -45,6 +45,13 @@ local function check(library, playerGui)
     local first = window:CreateTab({ Title = "A" })
     local second = window:CreateTab({ Title = "B" })
     local third = window:CreateTab({ Title = "C" })
+    assert(window:UseTheme("Graphite", { Accent = Color3.fromHex("BFA7FC") }))
+    local purple = window:GetTheme().Selected
+    assert(purple.R > purple.G and purple.B > purple.R)
+    assert(window:SetTheme({ Accent = Color3.fromHex("52F6AA") }) and window:GetTheme().Selected.G > purple.G)
+    assert(window:SetTheme({ Selected = purple }) and window:SetTheme({ Accent = Color3.new(1, 0, 0) }))
+    assert(window:GetTheme().Selected == purple)
+    assert(window:UseTheme("Graphite"))
     local accent = Color3.fromRGB(110, 130, 235)
     local section = first:Section({ Title = "Settings", Collapsible = true })
     local toggle = section:Toggle({ Title = "Family override", Default = true })
@@ -109,13 +116,19 @@ local function checkTouchGeometry(library, gui)
     end
     local window = mount()
     local phone = viewport.AbsoluteSize
+    local testPage = window:CreateTab({ Title = "Display" }).Page
     viewport.AbsoluteSize = Vector2.new(1366, 966)
     window.Geometry:Layout()
     assert(window.Root.Size.X.Offset > 1000 and window.Root.Size.Y.Offset > 700)
+    assert(window.Root.Size.X.Offset + testPage.Size.X.Offset <= 664, "Tablet rows exceed the page limit")
     viewport.AbsoluteSize = phone
     window.Geometry:Layout()
     assert(window:SetBranding({ Enabled = false, Title = false, Subtitle = false }))
     assert(window.HorizontalNavigation and not window.Rail.Visible and window.PageTop < 70)
+    assert(
+        testPage.Position.X.Offset + testPage.Size.X.Offset < window.Root.WindowResizeGrip.Position.X.Offset,
+        "The page overlaps the resize grip"
+    )
     assert(window:SetBackground({ Image = "rbxasset://test.jpg", Target = "Sidebar" }))
     assert(window.Rail.Visible and not window.HorizontalNavigation)
     assert(window:SetBackground(false) and window.HorizontalNavigation)

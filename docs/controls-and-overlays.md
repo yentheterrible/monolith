@@ -45,7 +45,7 @@ Tooltips show on hover or GUI selection. The handle exposes `Show`, `Hide` and `
 
 Set `VisibleRows` to an integer from 1 to 12. Each of the one to four columns can set a relative `Weight` from 0.5 to 4. Tables paginate results and support sorting and query filtering. Line and bar charts accept optional `Gridlines = true` and a `Unit` string for the range label.
 
-For a labeled chart, pass `Category = "Lap"`. This adds vertical scale values, plus numbered categories on line charts or numeric values under bars. Point labels hide when there are more than 16 values or less than 46 logical pixels per value. Set `Highlight = "Minimum"` or `"Maximum"` to identify the first matching sample and show its value in the footer. See [the lap timing example](../examples/ChartDetails.story.luau).
+For a labeled chart, pass `Category = "Lap"`. This adds vertical scale values, numbered categories under both chart types and numeric values above bars. Point labels hide when there are more than 16 values or less than 46 logical pixels per value. Set `Highlight = "Minimum"` or `"Maximum"` to identify the first matching sample and show its value in the footer. See [the lap timing example](../examples/ChartDetails.story.luau).
 
 ## Code viewer
 

@@ -198,6 +198,17 @@ function Wallpaper.validPosition(position, zoom)
 end
 
 function Wallpaper.crop(layer, style)
+    -- A host may downsample large files. Prefer explicit texture dimensions,
+    -- then the loaded texture (when readable), then the original file header.
+    if not style.ExplicitSize and layer.IsLoaded and not style.CheckedTexture then
+        style.CheckedTexture = true
+        local ok, loaded = pcall(function()
+            return layer.ContentImageSize
+        end)
+        if ok and typeof(loaded) == "Vector2" and loaded.X > 0 and loaded.Y > 0 then
+            style.Size = loaded
+        end
+    end
     -- Crop the source rectangle so the rounded label never extends outside its surface.
     if style.Scale ~= Enum.ScaleType.Crop or (style.Position == center and style.Zoom == 1) then
         layer.ImageRectOffset = Vector2.zero
@@ -206,14 +217,6 @@ function Wallpaper.crop(layer, style)
         return
     end
     local size = style.Size
-    if not size then
-        local ok, loaded = pcall(function()
-            return layer.ContentImageSize
-        end)
-        if ok and loaded and loaded.X > 0 and loaded.Y > 0 then
-            size = loaded
-        end
-    end
     local box = layer.AbsoluteSize
     if not size or box.X <= 0 or box.Y <= 0 then
         layer.ImageRectOffset = Vector2.zero
@@ -286,13 +289,24 @@ function Wallpaper.contrast(layer, style, colors, preset)
     -- A full-window photo sits behind unboxed headings. Limit its brightest
     -- possible contribution even after panning to an unsampled part of it.
     local minimum = if style.Sidebar then 0.54 else 0.63
-    local dim = if dark then math.max(style.Dim, minimum + (style.Exposure or 0.5) * 0.20) else style.Dim
+    local adaptive = minimum + (style.Exposure or 0.5) * 0.20
+    -- A portrait photo on a wide window can magnify a small, high-contrast
+    -- detail across several rows. Fade tight crops without darkening normal ones.
+    local box, size = layer.AbsoluteSize, style.Size
+    if dark and not style.Sidebar and size and style.Scale == Enum.ScaleType.Crop and box.X > 0 and box.Y > 0 then
+        local ratio = (size.X / size.Y) / (box.X / box.Y)
+        local coverage = math.min(ratio, 1 / ratio) / (style.Zoom * style.Zoom)
+        local tight = math.clamp((0.60 - coverage) / 0.22, 0, 1)
+        adaptive += tight * 0.12
+    end
+    local dim = if dark then math.max(style.Dim, adaptive) else style.Dim
     if oled then
         dim = math.max(dim, 0.84)
     end
     local brightness = 1 - dim
     layer.ImageColor3 = Color3.new(brightness, brightness, brightness)
-    layer.ImageTransparency = if contrast then 1 elseif not dark then math.max(style.Alpha, 0.86) else style.Alpha
+    local veil = if style.Sidebar and style.Exposure then 0.86 - 0.18 * style.Exposure else 0.86
+    layer.ImageTransparency = if contrast then 1 elseif not dark then math.max(style.Alpha, veil) else style.Alpha
     return dark
 end
 

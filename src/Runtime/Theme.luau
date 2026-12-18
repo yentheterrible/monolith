@@ -101,7 +101,7 @@ local presets = {
     OLED = {
         Accent = "84BDF6",
         Window = "000000",
-        Sidebar = "0B0D10",
+        Sidebar = "101010",
         Group = "131519",
         Popup = "181B21",
         Control = "22262E",
@@ -146,18 +146,18 @@ local presets = {
     },
     Light = {
         Accent = "285FAD",
-        Window = "F3F5F9",
-        Sidebar = "DCE4EF",
+        Window = "F8F8F9",
+        Sidebar = "EFEFF1",
         Group = "FFFFFF",
-        Popup = "F8FAFD",
-        Control = "D8E2EF",
-        Input = "F3F7FC",
-        Hover = "C7D7EB",
-        Pressed = "B0C8E6",
-        Selected = "B0C9E9",
+        Popup = "FFFFFF",
+        Control = "E7E8EB",
+        Input = "FAFBFC",
+        Hover = "E1E6EF",
+        Pressed = "CFD9EA",
+        Selected = "CEDFF8",
         Inactive = "63758D",
-        Border = "899CB5",
-        Separator = "98ABC2",
+        Border = "A2A7B0",
+        Separator = "B4B8BF",
         Muted = "48566A",
         Placeholder = "475971",
         Icon = "233C5C",
@@ -227,6 +227,11 @@ function Theme.Presets(custom)
     return names
 end
 
+function Theme.Selection(name, accent, sidebar)
+    local surface = sidebar or Color3.fromHex("232832")
+    return surface:Lerp(accent, if name == "Light" then 0.18 else 0.26)
+end
+
 function Theme.Resolve(name, overrides, custom)
     local preset = presets[name]
     local registered = custom and custom[name]
@@ -242,6 +247,17 @@ function Theme.Resolve(name, overrides, custom)
     end
     for role, color in pairs(overrides or {}) do
         result[role] = color
+    end
+    if
+        preset
+        and overrides
+        and typeof(overrides.Accent) == "Color3"
+        and overrides.Selected == nil
+        and name ~= "HighContrastDark"
+    then
+        if result.Sidebar == nil or typeof(result.Sidebar) == "Color3" then
+            result.Selected = Theme.Selection(name, overrides.Accent, result.Sidebar)
+        end
     end
     return result
 end

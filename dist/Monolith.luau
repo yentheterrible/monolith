@@ -12493,15 +12493,16 @@ return function(Controls, row, make)
         local annotated = type(options.Category) == "string"
         local width, height = 210, if annotated then 68 else 88
         local inset = if annotated then 49 else 8
-        local plot = UI.Frame(nil, 0, 0, width, 110, C.Surface, 7)
-        plot.Size = UDim2.new(1, 0, 0, 110)
-        local drawing = UI.Frame(plot, inset, if annotated then 9 else 5, width - 16, height)
+        local headroom = if bars and annotated then 16 else 0
+        local plot = UI.Frame(nil, 0, 0, width, 110 + headroom, C.Surface, 7)
+        plot.Size = UDim2.new(1, 0, 0, 110 + headroom)
+        local drawing = UI.Frame(plot, inset, if annotated then 9 + headroom else 5, width - 16, height)
         drawing.Name = "ChartDrawing"
         drawing.Size = UDim2.new(1, if annotated then -76 else -16, 0, height)
-        local ticks, labels = {}, {}
+        local ticks, labels, readings = {}, {}, {}
         if annotated then
             for i = 0, 2 do
-                local tick = UI.Label(plot, "", 3, 5 + i * (height - 8) / 2, 40, 16, 12, C.Muted)
+                local tick = UI.Label(plot, "", 3, 5 + headroom + i * (height - 8) / 2, 40, 16, 12, C.Muted)
                 tick.TextXAlignment = Enum.TextXAlignment.Right
                 tick.TextTruncate = Enum.TextTruncate.AtEnd
                 table.insert(ticks, tick)
@@ -12514,7 +12515,7 @@ return function(Controls, row, make)
                 line.BackgroundTransparency = 0.4
             end
         end
-        local footer = UI.Label(plot, "", 8, 92, width - 16, 16, 12, C.Muted)
+        local footer = UI.Label(plot, "", 8, 92 + headroom, width - 16, 16, 12, C.Muted)
         footer.Size = UDim2.new(1, -16, 0, 16)
         local units = if type(options.Unit) == "string" and options.Unit ~= "" then " " .. options.Unit else ""
         footer.TextTruncate = Enum.TextTruncate.AtEnd
@@ -12559,6 +12560,9 @@ return function(Controls, row, make)
             local showLabels = annotated and #value <= 16 and w / #value >= 46
             for i, label in ipairs(labels) do
                 label.Visible = showLabels and i <= #value
+                if readings[i] then
+                    readings[i].Visible = label.Visible
+                end
             end
             local function y(number)
                 return height - 4 - (number - low) / span * (height - 8)
@@ -12574,10 +12578,23 @@ return function(Controls, row, make)
                         label.TextTruncate = Enum.TextTruncate.AtEnd
                         labels[i] = label
                     end
-                    label.Position = UDim2.fromOffset(inset + x - 23, 76)
-                    label.Text = if bars then string.format("%.4g", number) else options.Category .. " " .. i
+                    label.Position = UDim2.fromOffset(inset + x - 23, 76 + headroom)
+                    label.Text = options.Category .. " " .. i
                     label.TextColor3 = if best == i then accent else muted
                     label.FontFace = if best == i then UI.Bold else UI.Font
+                    if bars then
+                        local reading = readings[i]
+                        if not reading then
+                            reading = label:Clone()
+                            reading.Name = "BarValue"
+                            reading.Parent = plot
+                            readings[i] = reading
+                        end
+                        reading.Position = UDim2.fromOffset(inset + x - 23, headroom + y(math.max(0, number)) - 8)
+                        reading.Text = string.format("%.4g", number)
+                        reading.TextColor3 = label.TextColor3
+                        reading.FontFace = label.FontFace
+                    end
                 end
                 if bars then
                     local cell = w / #value
@@ -12889,15 +12906,17 @@ function Branding.Stone(parent, size)
     local stone = UI.Frame(parent, 0, 0, math.round(size * 22 / 38), math.round(size * 26 / 38))
     stone.AnchorPoint = Vector2.new(0.5, 0.5)
     stone.Position = UDim2.fromScale(0.5, 0.5)
-    -- Staggered facets stay distinct at launcher sizes.
+    -- A single stone portal with a recessed opening and a shaded return.
     local function facet(x, y, w, h, color)
-        local part = UI.Frame(stone, 0, 0, 0, 0, Color3.fromHex(color), 1)
+        local part = UI.Frame(stone, 0, 0, 0, 0, Color3.fromHex(color))
         part.Size = UDim2.fromScale(w, h)
         part.Position = UDim2.fromScale(x, y)
     end
-    facet(0, 0.24, 0.26, 0.76, "8CAACC")
-    facet(0.36, 0, 0.29, 1, "E1EEFF")
-    facet(0.75, 0.12, 0.25, 0.88, "B2CBE9")
+    facet(0.07, 0, 0.67, 0.40, "E1EEFF")
+    facet(0.07, 0.38, 0.20, 0.62, "E1EEFF")
+    facet(0.54, 0.38, 0.20, 0.62, "E1EEFF")
+    facet(0.74, 0, 0.19, 1, "86A9CE")
+    facet(0.27, 0.40, 0.10, 0.60, "577799")
     return stone
 end
 
@@ -13158,7 +13177,23 @@ function Editor.Open(host, anchor, current, options, recent, finish)
     checker(currentSwatch, 78, 28, 7)
     local active = UI.Frame(currentSwatch, 0, 0, 78, 28, current.Color, 4)
     UI.Label(fields, "Hex", 205, 246, 100, 17, 13, C.Muted)
-    local hex = UI.Entry(fields, "", 200, 266, 90, 28)
+    local function outlinedEntry(left, y, width, height)
+        local input = UI.Entry(fields, "", left, y, width, height)
+        local border = UI.New("UIStroke", input, { ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+        local theme = options.Window.Theme
+        local function paint()
+            border.Color = if input:IsFocused()
+                then theme:Color("Focus", theme.Colors.Accent)
+                else theme:Color("Border", C.Edge):Lerp(theme:Color("Text", C.Text), 0.16)
+            border.Transparency = if input:IsFocused() then 0 else 0.18
+        end
+        theme:BindColors(scope, nil, paint)
+        scope:Connect(input.Focused, paint)
+        scope:Connect(input.FocusLost, paint)
+        paint()
+        return input
+    end
+    local hex = outlinedEntry(200, 266, 90, 28)
     local status = UI.Label(fields, "", 16, 298, 350, 17, 13, C.Muted)
     local rgb, hsv = {}, {}
     UI.Label(fields, "RGB", 16, 317, 45, 18, 13, C.Muted).FontFace = UI.Medium
@@ -13166,8 +13201,8 @@ function Editor.Open(host, anchor, current, options, recent, finish)
     for i, name in ipairs({ "R", "G", "B", "H", "S", "V" }) do
         local column = (i - 1) % 3
         local left = (if i <= 3 then 16 else 196) + column * 58
-        UI.Label(fields, name, left, 337, 12, 30, 13, C.Muted)
-        local input = UI.Entry(fields, "", left + 12, 337, 42, 30)
+        UI.Label(fields, name, left, 339, 12, 30, 13, C.Muted)
+        local input = outlinedEntry(left + 14, 339, 38, 30)
         table.insert(if i <= 3 then rgb else hsv, input)
     end
     local function paint(live)
@@ -16886,6 +16921,7 @@ type Targets = typeof(setmetatable({} :: TargetEntries, { __mode = "k" }))
 
 export type Settings = {
     Opacity: number,
+    DefaultOpacity: boolean,
     SidebarOpacity: number?,
     GroupOpacity: number?,
     PopupOpacity: number?,
@@ -16979,6 +17015,7 @@ function Material.new(options: Options?, colors: { [string]: Color3 }?): Setting
     assert(supplied.Tint == nil or typeof(supplied.Tint) == "Color3", "Material.Tint must be a Color3")
     return table.freeze({
         Opacity = if supplied.Opaque then 1 else math.clamp(opacity, 0.80, 1),
+        DefaultOpacity = supplied.Opacity == nil and not supplied.Opaque,
         SidebarOpacity = surfaceOpacity(supplied.SidebarOpacity, 0.55),
         GroupOpacity = surfaceOpacity(supplied.GroupOpacity, 0.55),
         PopupOpacity = surfaceOpacity(supplied.PopupOpacity, 0.90) or 1,
@@ -17021,9 +17058,13 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
         transmission = 0
     end
     base = tint(base)
+    local neutralRail = baseRole == "Sidebar" and base.R == base.G and base.G == base.B
+    local bright = base.R > 0.85 and base.G > 0.85 and base.B > 0.85
+    if bright and baseRole == "Window" and settings.DefaultOpacity then
+        transmission = 0.04
+    end
     target.BackgroundColor3 = base
     target.BackgroundTransparency = transmission
-
     if settings.Lighting then
         local light = (target:FindFirstChild("MaterialLight") :: UIGradient?) or Instance.new("UIGradient")
         light.Name = "MaterialLight"
@@ -17031,9 +17072,13 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
         target.BackgroundColor3 = Color3.new(1, 1, 1)
         local highlight = if black
             then base
+            elseif neutralRail then base
             elseif chosen then base:Lerp(Color3.new(1, 1, 1), 0.07)
             else tint(profile.Highlight)
-        local shade = if chosen then base:Lerp(Color3.new(), 0.12) else tint(profile.Shade)
+        local shade = if neutralRail
+            then base
+            elseif chosen then base:Lerp(Color3.new(), if bright then 0.028 else 0.12)
+            else tint(profile.Shade)
         local stops = {
             ColorSequenceKeypoint.new(0, if profile.HighlightAt then base:Lerp(highlight, 0.45) else highlight),
             ColorSequenceKeypoint.new(0.39, base),
@@ -17075,7 +17120,7 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
             shadow.Name = "MaterialShadow"
             shadow.Color = (settings.Colors and settings.Colors.Shadow) or Color3.new()
             shadow.Offset = UDim2.fromOffset(0, shadowProfile[2])
-            shadow.Transparency = shadowProfile[3]
+            shadow.Transparency = if bright then 0.77 else shadowProfile[3]
             shadow.ShowBehindParent = true
             shadow.Parent = target
         end
@@ -17708,9 +17753,18 @@ function Navigation:Refresh()
     for _, row in ipairs(rows) do
         row.Item.UpdateIndent(if self.Window.HorizontalNavigation then 0 else math.min(row.Depth, 4) * 9, aligned)
     end
-    if self.VisibleCount ~= visibleCount then
+    -- Base the narrow rail on real entries, never on transient search results.
+    local only = self.Entries[1]
+    local single = #self.Entries == 1
+        and not only.IsCategory
+        and not only.IsGroup
+        and #only.Children == 0
+        and #only.Title <= 10
+    local widthChanged = single ~= (self.SingleShortTab == true)
+    self.SingleShortTab = single
+    if self.VisibleCount ~= visibleCount or widthChanged then
         self.VisibleCount = visibleCount
-        if self.Window.LandscapeSidebar and self.Window.Geometry then
+        if (self.Window.LandscapeSidebar or widthChanged) and self.Window.Geometry then
             self.Window.Geometry:Layout()
         end
     end
@@ -20187,7 +20241,7 @@ local presets = {
     OLED = {
         Accent = "84BDF6",
         Window = "000000",
-        Sidebar = "0B0D10",
+        Sidebar = "101010",
         Group = "131519",
         Popup = "181B21",
         Control = "22262E",
@@ -20232,18 +20286,18 @@ local presets = {
     },
     Light = {
         Accent = "285FAD",
-        Window = "F3F5F9",
-        Sidebar = "DCE4EF",
+        Window = "F8F8F9",
+        Sidebar = "EFEFF1",
         Group = "FFFFFF",
-        Popup = "F8FAFD",
-        Control = "D8E2EF",
-        Input = "F3F7FC",
-        Hover = "C7D7EB",
-        Pressed = "B0C8E6",
-        Selected = "B0C9E9",
+        Popup = "FFFFFF",
+        Control = "E7E8EB",
+        Input = "FAFBFC",
+        Hover = "E1E6EF",
+        Pressed = "CFD9EA",
+        Selected = "CEDFF8",
         Inactive = "63758D",
-        Border = "899CB5",
-        Separator = "98ABC2",
+        Border = "A2A7B0",
+        Separator = "B4B8BF",
         Muted = "48566A",
         Placeholder = "475971",
         Icon = "233C5C",
@@ -20313,6 +20367,11 @@ function Theme.Presets(custom)
     return names
 end
 
+function Theme.Selection(name, accent, sidebar)
+    local surface = sidebar or Color3.fromHex("232832")
+    return surface:Lerp(accent, if name == "Light" then 0.18 else 0.26)
+end
+
 function Theme.Resolve(name, overrides, custom)
     local preset = presets[name]
     local registered = custom and custom[name]
@@ -20328,6 +20387,17 @@ function Theme.Resolve(name, overrides, custom)
     end
     for role, color in pairs(overrides or {}) do
         result[role] = color
+    end
+    if
+        preset
+        and overrides
+        and typeof(overrides.Accent) == "Color3"
+        and overrides.Selected == nil
+        and name ~= "HighContrastDark"
+    then
+        if result.Sidebar == nil or typeof(result.Sidebar) == "Color3" then
+            result.Selected = Theme.Selection(name, overrides.Accent, result.Sidebar)
+        end
     end
     return result
 end
@@ -21951,6 +22021,17 @@ function Wallpaper.validPosition(position, zoom)
 end
 
 function Wallpaper.crop(layer, style)
+    -- A host may downsample large files. Prefer explicit texture dimensions,
+    -- then the loaded texture (when readable), then the original file header.
+    if not style.ExplicitSize and layer.IsLoaded and not style.CheckedTexture then
+        style.CheckedTexture = true
+        local ok, loaded = pcall(function()
+            return layer.ContentImageSize
+        end)
+        if ok and typeof(loaded) == "Vector2" and loaded.X > 0 and loaded.Y > 0 then
+            style.Size = loaded
+        end
+    end
     -- Crop the source rectangle so the rounded label never extends outside its surface.
     if style.Scale ~= Enum.ScaleType.Crop or (style.Position == center and style.Zoom == 1) then
         layer.ImageRectOffset = Vector2.zero
@@ -21959,14 +22040,6 @@ function Wallpaper.crop(layer, style)
         return
     end
     local size = style.Size
-    if not size then
-        local ok, loaded = pcall(function()
-            return layer.ContentImageSize
-        end)
-        if ok and loaded and loaded.X > 0 and loaded.Y > 0 then
-            size = loaded
-        end
-    end
     local box = layer.AbsoluteSize
     if not size or box.X <= 0 or box.Y <= 0 then
         layer.ImageRectOffset = Vector2.zero
@@ -22039,13 +22112,24 @@ function Wallpaper.contrast(layer, style, colors, preset)
     -- A full-window photo sits behind unboxed headings. Limit its brightest
     -- possible contribution even after panning to an unsampled part of it.
     local minimum = if style.Sidebar then 0.54 else 0.63
-    local dim = if dark then math.max(style.Dim, minimum + (style.Exposure or 0.5) * 0.20) else style.Dim
+    local adaptive = minimum + (style.Exposure or 0.5) * 0.20
+    -- A portrait photo on a wide window can magnify a small, high-contrast
+    -- detail across several rows. Fade tight crops without darkening normal ones.
+    local box, size = layer.AbsoluteSize, style.Size
+    if dark and not style.Sidebar and size and style.Scale == Enum.ScaleType.Crop and box.X > 0 and box.Y > 0 then
+        local ratio = (size.X / size.Y) / (box.X / box.Y)
+        local coverage = math.min(ratio, 1 / ratio) / (style.Zoom * style.Zoom)
+        local tight = math.clamp((0.60 - coverage) / 0.22, 0, 1)
+        adaptive += tight * 0.12
+    end
+    local dim = if dark then math.max(style.Dim, adaptive) else style.Dim
     if oled then
         dim = math.max(dim, 0.84)
     end
     local brightness = 1 - dim
     layer.ImageColor3 = Color3.new(brightness, brightness, brightness)
-    layer.ImageTransparency = if contrast then 1 elseif not dark then math.max(style.Alpha, 0.86) else style.Alpha
+    local veil = if style.Sidebar and style.Exposure then 0.86 - 0.18 * style.Exposure else 0.86
+    layer.ImageTransparency = if contrast then 1 elseif not dark then math.max(style.Alpha, veil) else style.Alpha
     return dark
 end
 
@@ -22146,6 +22230,9 @@ function Window.new(parent, options)
     for role, color in pairs(colors or {}) do
         overrides[role] = color
     end
+    if not options.ThemePreset and overrides.Accent and not overrides.Selected then
+        overrides.Selected = Theme.Selection(nil, overrides.Accent, overrides.Sidebar)
+    end
     colors = overrides
     local theme = Theme.new(colors, C.Accent)
     local localization = Localization.new(options.Localization)
@@ -22162,6 +22249,11 @@ function Window.new(parent, options)
     )
     assert(navigationMode ~= "Custom" or type(nav.Render) == "function", "Custom navigation requires Render")
     assert(nav.History == nil or type(nav.History) == "boolean", "Invalid navigation History")
+    local maxContentWidth = if options.MaxContentWidth == nil then 664 else options.MaxContentWidth
+    assert(
+        type(maxContentWidth) == "number" and maxContentWidth >= 320 and maxContentWidth <= 1920,
+        "MaxContentWidth must be 320–1920"
+    )
     local railWidth = nav.SidebarWidth or appearance.Settings.Geometry.SidebarWidth or RAIL
     assert(type(railWidth) == "number" and railWidth >= 148 and railWidth <= 300, "Invalid sidebar width")
     assert(options.Title == nil or options.Title == false or type(options.Title) == "string", "Invalid window title")
@@ -22246,6 +22338,8 @@ function Window.new(parent, options)
         Appearance = appearance,
         Theme = theme,
         ThemePreset = options.ThemePreset,
+        SelectionOverride = options.Theme and options.Theme.Selected ~= nil
+            or appearance.Settings.Colors.Selected ~= nil,
         Localization = localization,
         ReduceMotionOverride = options.ReducedMotion == true,
         ReducedMotion = options.ReducedMotion == true or motionSettings.ReducedMotion or Motion.SystemReduced(),
@@ -22533,10 +22627,29 @@ function Window.new(parent, options)
         subtitle.Size = UDim2.new(subtitle.Size.X.Scale, subtitle.Size.X.Offset, 0, if landscape then 26 else 16)
         local sidebarWidth = if landscape
             then math.min(railWidth, math.clamp(math.round(root.Size.X.Offset * 0.26), 132, 204))
+            elseif
+                navigationMode == "Auto"
+                and window.Navigation.SingleShortTab
+                and not search
+                and not nav.SidebarWidth
+                and not appearance.Settings.Geometry.SidebarWidth
+                and #identity.Text <= 10
+                and #subtitle.Text <= 16
+                and window.BrandSettings.Size <= 38
+            then 178
             else railWidth
         window.UseDrawer = drawer
         window.HideRail = flat or hideNavigation
         local content = if drawer or flat or hideNavigation then 12 else sidebarWidth + (if landscape then 18 else 25)
+        -- Keep the grip's full touch target outside the scrollable controls.
+        local right = if geometry
+                and geometry.TouchMode
+                and geometry:CanResize()
+            then math.ceil(44 / scale.Scale) + 4
+            else 13
+        local surplus = math.max(0, root.Size.X.Offset - content - right - maxContentWidth)
+        content += math.floor(surplus / 2)
+        window.PageRight = right + math.ceil(surplus / 2)
         window.ContentX = content
         contentSurface.Position = UDim2.fromOffset(content, 57)
         contentSurface.Size = UDim2.new(1, -content - 8, 1, -65)
@@ -22622,7 +22735,7 @@ function Window.new(parent, options)
         for _, tab in ipairs(window.Tabs) do
             window.Motion:Cancel(tab.Page)
             tab.Page.Position = UDim2.fromOffset(content, top)
-            tab.Page.Size = UDim2.new(1, -content - 13, 1, -top - 11)
+            tab.Page.Size = window:_pageSize()
         end
         window:_fitFocusedInput()
         if refreshResizeGrip then
@@ -22911,7 +23024,25 @@ function Window:GetTheme()
 end
 
 function Window:SetTheme(colors, reset)
-    return self:_applyTheme(colors, reset, if reset == true then nil else self.ThemePreset)
+    local preset = if reset == true then nil else self.ThemePreset
+    local pinned = (reset ~= true and self.SelectionOverride) or (type(colors) == "table" and colors.Selected ~= nil)
+    if
+        not pinned
+        and preset ~= "HighContrastDark"
+        and type(colors) == "table"
+        and typeof(colors.Accent) == "Color3"
+        and (colors.Sidebar == nil or typeof(colors.Sidebar) == "Color3")
+    then
+        local base = self.wallpaperStyle and self.wallpaperStyle.Base or self.Theme.Colors
+        colors = table.clone(colors)
+        colors.Selected =
+            Theme.Selection(preset, colors.Accent, colors.Sidebar or (if reset then nil else base.Sidebar))
+    end
+    local ok, reason = self:_applyTheme(colors, reset, preset)
+    if ok then
+        self.SelectionOverride = pinned
+    end
+    return ok, reason
 end
 
 function Window:_applyTheme(colors, reset, preset)
@@ -22981,7 +23112,11 @@ function Window:UseTheme(name, overrides)
     if not colors then
         return false, reason
     end
-    return self:_applyTheme(colors, true, name)
+    local ok, message = self:_applyTheme(colors, true, name)
+    if ok then
+        self.SelectionOverride = (overrides and overrides.Selected ~= nil) or self.Theme.Custom[name] ~= nil
+    end
+    return ok, message
 end
 
 function Window:ResetTheme()
@@ -23003,6 +23138,7 @@ function Window:SetBackgroundPosition(position, zoom)
     end
     style.Position, style.Zoom = position, zoom
     Wallpaper.crop(self.Wallpaper, style)
+    Wallpaper.contrast(self.Wallpaper, style, self.Theme.Colors, self.ThemePreset)
     return true
 end
 
@@ -23099,6 +23235,7 @@ function Window:SetBackground(options)
         Zoom = zoom,
         Scale = scale,
         Size = size or dimensions,
+        ExplicitSize = size ~= nil,
         Alpha = alpha,
         Dim = dim,
         Sample = sampled,
@@ -23110,6 +23247,7 @@ function Window:SetBackground(options)
         local function refreshCrop()
             if self.Wallpaper == layer then
                 Wallpaper.crop(layer, self.wallpaperStyle)
+                Wallpaper.contrast(layer, self.wallpaperStyle, self.Theme.Colors, self.ThemePreset)
             end
         end
         -- Both signals belong to the label and disconnect when it is destroyed.
@@ -23117,15 +23255,15 @@ function Window:SetBackground(options)
         layer:GetPropertyChangedSignal("IsLoaded"):Connect(refreshCrop)
     end
     self.wallpaperStyle = style
+    layer.Image = image
     if self.LandscapeSidebar then
         self.Relayout(self.Compact, true)
     end
-    layer.Image = image
-    Wallpaper.contrast(layer, style, self.Theme.Colors, self.ThemePreset)
     UI.Round(layer, parent:FindFirstChildOfClass("UICorner").CornerRadius.Offset)
     layer.Parent = parent
     self.Wallpaper = layer
     Wallpaper.crop(layer, style)
+    Wallpaper.contrast(layer, style, self.Theme.Colors, self.ThemePreset)
     if style.Base then
         return self:SetTheme({})
     elseif base then
@@ -23198,7 +23336,7 @@ function Window:_applyBranding(settings)
         self.MobileLauncher:RefreshLogo()
     end
     local hasBranding = settings.Enabled or settings.Title ~= false or settings.Subtitle ~= false
-    if self.Relayout and hadBranding ~= hasBranding then
+    if self.Relayout and (hadBranding ~= hasBranding or self.Navigation.SingleShortTab) then
         self.Relayout(self.Compact == true, self.LandscapeSidebar == true)
     end
     return true
@@ -23611,13 +23749,17 @@ function Window:_historyIndex(step)
     return nil
 end
 
+function Window:_pageSize()
+    return UDim2.new(1, -self.ContentX - (self.PageRight or 13), 1, -(self.PageTop or 67) - 11)
+end
+
 function Window:_fitFocusedInput(reset)
     local active = self.Active
     if not active or self.Scope.closed then
         return
     end
     local page = active.Page
-    local normal = UDim2.new(1, -self.ContentX - 13, 1, -(self.PageTop or 67) - 11)
+    local normal = self:_pageSize()
     local focused = not reset and Input:GetFocusedTextBox()
     if
         not focused
@@ -23863,7 +24005,7 @@ function Window:_createTab(options, parent)
     tab.Page = UI.New("ScrollingFrame", self.Root, {
         Name = options.Title,
         Position = UDim2.fromOffset(self.ContentX, self.PageTop or 67),
-        Size = UDim2.new(1, -self.ContentX - 13, 1, -(self.PageTop or 67) - 11),
+        Size = self:_pageSize(),
         Visible = false,
         BackgroundTransparency = 1,
         BorderSizePixel = 0,

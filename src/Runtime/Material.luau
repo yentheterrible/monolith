@@ -22,6 +22,7 @@ type Targets = typeof(setmetatable({} :: TargetEntries, { __mode = "k" }))
 
 export type Settings = {
     Opacity: number,
+    DefaultOpacity: boolean,
     SidebarOpacity: number?,
     GroupOpacity: number?,
     PopupOpacity: number?,
@@ -115,6 +116,7 @@ function Material.new(options: Options?, colors: { [string]: Color3 }?): Setting
     assert(supplied.Tint == nil or typeof(supplied.Tint) == "Color3", "Material.Tint must be a Color3")
     return table.freeze({
         Opacity = if supplied.Opaque then 1 else math.clamp(opacity, 0.80, 1),
+        DefaultOpacity = supplied.Opacity == nil and not supplied.Opaque,
         SidebarOpacity = surfaceOpacity(supplied.SidebarOpacity, 0.55),
         GroupOpacity = surfaceOpacity(supplied.GroupOpacity, 0.55),
         PopupOpacity = surfaceOpacity(supplied.PopupOpacity, 0.90) or 1,
@@ -157,9 +159,13 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
         transmission = 0
     end
     base = tint(base)
+    local neutralRail = baseRole == "Sidebar" and base.R == base.G and base.G == base.B
+    local bright = base.R > 0.85 and base.G > 0.85 and base.B > 0.85
+    if bright and baseRole == "Window" and settings.DefaultOpacity then
+        transmission = 0.04
+    end
     target.BackgroundColor3 = base
     target.BackgroundTransparency = transmission
-
     if settings.Lighting then
         local light = (target:FindFirstChild("MaterialLight") :: UIGradient?) or Instance.new("UIGradient")
         light.Name = "MaterialLight"
@@ -167,9 +173,13 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
         target.BackgroundColor3 = Color3.new(1, 1, 1)
         local highlight = if black
             then base
+            elseif neutralRail then base
             elseif chosen then base:Lerp(Color3.new(1, 1, 1), 0.07)
             else tint(profile.Highlight)
-        local shade = if chosen then base:Lerp(Color3.new(), 0.12) else tint(profile.Shade)
+        local shade = if neutralRail
+            then base
+            elseif chosen then base:Lerp(Color3.new(), if bright then 0.028 else 0.12)
+            else tint(profile.Shade)
         local stops = {
             ColorSequenceKeypoint.new(0, if profile.HighlightAt then base:Lerp(highlight, 0.45) else highlight),
             ColorSequenceKeypoint.new(0.39, base),
@@ -211,7 +221,7 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
             shadow.Name = "MaterialShadow"
             shadow.Color = (settings.Colors and settings.Colors.Shadow) or Color3.new()
             shadow.Offset = UDim2.fromOffset(0, shadowProfile[2])
-            shadow.Transparency = shadowProfile[3]
+            shadow.Transparency = if bright then 0.77 else shadowProfile[3]
             shadow.ShowBehindParent = true
             shadow.Parent = target
         end

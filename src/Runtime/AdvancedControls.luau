@@ -564,15 +564,16 @@ return function(Controls, row, make)
         local annotated = type(options.Category) == "string"
         local width, height = 210, if annotated then 68 else 88
         local inset = if annotated then 49 else 8
-        local plot = UI.Frame(nil, 0, 0, width, 110, C.Surface, 7)
-        plot.Size = UDim2.new(1, 0, 0, 110)
-        local drawing = UI.Frame(plot, inset, if annotated then 9 else 5, width - 16, height)
+        local headroom = if bars and annotated then 16 else 0
+        local plot = UI.Frame(nil, 0, 0, width, 110 + headroom, C.Surface, 7)
+        plot.Size = UDim2.new(1, 0, 0, 110 + headroom)
+        local drawing = UI.Frame(plot, inset, if annotated then 9 + headroom else 5, width - 16, height)
         drawing.Name = "ChartDrawing"
         drawing.Size = UDim2.new(1, if annotated then -76 else -16, 0, height)
-        local ticks, labels = {}, {}
+        local ticks, labels, readings = {}, {}, {}
         if annotated then
             for i = 0, 2 do
-                local tick = UI.Label(plot, "", 3, 5 + i * (height - 8) / 2, 40, 16, 12, C.Muted)
+                local tick = UI.Label(plot, "", 3, 5 + headroom + i * (height - 8) / 2, 40, 16, 12, C.Muted)
                 tick.TextXAlignment = Enum.TextXAlignment.Right
                 tick.TextTruncate = Enum.TextTruncate.AtEnd
                 table.insert(ticks, tick)
@@ -585,7 +586,7 @@ return function(Controls, row, make)
                 line.BackgroundTransparency = 0.4
             end
         end
-        local footer = UI.Label(plot, "", 8, 92, width - 16, 16, 12, C.Muted)
+        local footer = UI.Label(plot, "", 8, 92 + headroom, width - 16, 16, 12, C.Muted)
         footer.Size = UDim2.new(1, -16, 0, 16)
         local units = if type(options.Unit) == "string" and options.Unit ~= "" then " " .. options.Unit else ""
         footer.TextTruncate = Enum.TextTruncate.AtEnd
@@ -630,6 +631,9 @@ return function(Controls, row, make)
             local showLabels = annotated and #value <= 16 and w / #value >= 46
             for i, label in ipairs(labels) do
                 label.Visible = showLabels and i <= #value
+                if readings[i] then
+                    readings[i].Visible = label.Visible
+                end
             end
             local function y(number)
                 return height - 4 - (number - low) / span * (height - 8)
@@ -645,10 +649,23 @@ return function(Controls, row, make)
                         label.TextTruncate = Enum.TextTruncate.AtEnd
                         labels[i] = label
                     end
-                    label.Position = UDim2.fromOffset(inset + x - 23, 76)
-                    label.Text = if bars then string.format("%.4g", number) else options.Category .. " " .. i
+                    label.Position = UDim2.fromOffset(inset + x - 23, 76 + headroom)
+                    label.Text = options.Category .. " " .. i
                     label.TextColor3 = if best == i then accent else muted
                     label.FontFace = if best == i then UI.Bold else UI.Font
+                    if bars then
+                        local reading = readings[i]
+                        if not reading then
+                            reading = label:Clone()
+                            reading.Name = "BarValue"
+                            reading.Parent = plot
+                            readings[i] = reading
+                        end
+                        reading.Position = UDim2.fromOffset(inset + x - 23, headroom + y(math.max(0, number)) - 8)
+                        reading.Text = string.format("%.4g", number)
+                        reading.TextColor3 = label.TextColor3
+                        reading.FontFace = label.FontFace
+                    end
                 end
                 if bars then
                     local cell = w / #value

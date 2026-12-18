@@ -38,15 +38,17 @@ function Branding.Stone(parent, size)
     local stone = UI.Frame(parent, 0, 0, math.round(size * 22 / 38), math.round(size * 26 / 38))
     stone.AnchorPoint = Vector2.new(0.5, 0.5)
     stone.Position = UDim2.fromScale(0.5, 0.5)
-    -- Staggered facets stay distinct at launcher sizes.
+    -- A single stone portal with a recessed opening and a shaded return.
     local function facet(x, y, w, h, color)
-        local part = UI.Frame(stone, 0, 0, 0, 0, Color3.fromHex(color), 1)
+        local part = UI.Frame(stone, 0, 0, 0, 0, Color3.fromHex(color))
         part.Size = UDim2.fromScale(w, h)
         part.Position = UDim2.fromScale(x, y)
     end
-    facet(0, 0.24, 0.26, 0.76, "8CAACC")
-    facet(0.36, 0, 0.29, 1, "E1EEFF")
-    facet(0.75, 0.12, 0.25, 0.88, "B2CBE9")
+    facet(0.07, 0, 0.67, 0.40, "E1EEFF")
+    facet(0.07, 0.38, 0.20, 0.62, "E1EEFF")
+    facet(0.54, 0.38, 0.20, 0.62, "E1EEFF")
+    facet(0.74, 0, 0.19, 1, "86A9CE")
+    facet(0.27, 0.40, 0.10, 0.60, "577799")
     return stone
 end
 

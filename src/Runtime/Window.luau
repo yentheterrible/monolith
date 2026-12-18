@@ -64,6 +64,9 @@ function Window.new(parent, options)
     for role, color in pairs(colors or {}) do
         overrides[role] = color
     end
+    if not options.ThemePreset and overrides.Accent and not overrides.Selected then
+        overrides.Selected = Theme.Selection(nil, overrides.Accent, overrides.Sidebar)
+    end
     colors = overrides
     local theme = Theme.new(colors, C.Accent)
     local localization = Localization.new(options.Localization)
@@ -80,6 +83,11 @@ function Window.new(parent, options)
     )
     assert(navigationMode ~= "Custom" or type(nav.Render) == "function", "Custom navigation requires Render")
     assert(nav.History == nil or type(nav.History) == "boolean", "Invalid navigation History")
+    local maxContentWidth = if options.MaxContentWidth == nil then 664 else options.MaxContentWidth
+    assert(
+        type(maxContentWidth) == "number" and maxContentWidth >= 320 and maxContentWidth <= 1920,
+        "MaxContentWidth must be 320–1920"
+    )
     local railWidth = nav.SidebarWidth or appearance.Settings.Geometry.SidebarWidth or RAIL
     assert(type(railWidth) == "number" and railWidth >= 148 and railWidth <= 300, "Invalid sidebar width")
     assert(options.Title == nil or options.Title == false or type(options.Title) == "string", "Invalid window title")
@@ -164,6 +172,8 @@ function Window.new(parent, options)
         Appearance = appearance,
         Theme = theme,
         ThemePreset = options.ThemePreset,
+        SelectionOverride = options.Theme and options.Theme.Selected ~= nil
+            or appearance.Settings.Colors.Selected ~= nil,
         Localization = localization,
         ReduceMotionOverride = options.ReducedMotion == true,
         ReducedMotion = options.ReducedMotion == true or motionSettings.ReducedMotion or Motion.SystemReduced(),
@@ -451,10 +461,29 @@ function Window.new(parent, options)
         subtitle.Size = UDim2.new(subtitle.Size.X.Scale, subtitle.Size.X.Offset, 0, if landscape then 26 else 16)
         local sidebarWidth = if landscape
             then math.min(railWidth, math.clamp(math.round(root.Size.X.Offset * 0.26), 132, 204))
+            elseif
+                navigationMode == "Auto"
+                and window.Navigation.SingleShortTab
+                and not search
+                and not nav.SidebarWidth
+                and not appearance.Settings.Geometry.SidebarWidth
+                and #identity.Text <= 10
+                and #subtitle.Text <= 16
+                and window.BrandSettings.Size <= 38
+            then 178
             else railWidth
         window.UseDrawer = drawer
         window.HideRail = flat or hideNavigation
         local content = if drawer or flat or hideNavigation then 12 else sidebarWidth + (if landscape then 18 else 25)
+        -- Keep the grip's full touch target outside the scrollable controls.
+        local right = if geometry
+                and geometry.TouchMode
+                and geometry:CanResize()
+            then math.ceil(44 / scale.Scale) + 4
+            else 13
+        local surplus = math.max(0, root.Size.X.Offset - content - right - maxContentWidth)
+        content += math.floor(surplus / 2)
+        window.PageRight = right + math.ceil(surplus / 2)
         window.ContentX = content
         contentSurface.Position = UDim2.fromOffset(content, 57)
         contentSurface.Size = UDim2.new(1, -content - 8, 1, -65)
@@ -540,7 +569,7 @@ function Window.new(parent, options)
         for _, tab in ipairs(window.Tabs) do
             window.Motion:Cancel(tab.Page)
             tab.Page.Position = UDim2.fromOffset(content, top)
-            tab.Page.Size = UDim2.new(1, -content - 13, 1, -top - 11)
+            tab.Page.Size = window:_pageSize()
         end
         window:_fitFocusedInput()
         if refreshResizeGrip then
@@ -829,7 +858,25 @@ function Window:GetTheme()
 end
 
 function Window:SetTheme(colors, reset)
-    return self:_applyTheme(colors, reset, if reset == true then nil else self.ThemePreset)
+    local preset = if reset == true then nil else self.ThemePreset
+    local pinned = (reset ~= true and self.SelectionOverride) or (type(colors) == "table" and colors.Selected ~= nil)
+    if
+        not pinned
+        and preset ~= "HighContrastDark"
+        and type(colors) == "table"
+        and typeof(colors.Accent) == "Color3"
+        and (colors.Sidebar == nil or typeof(colors.Sidebar) == "Color3")
+    then
+        local base = self.wallpaperStyle and self.wallpaperStyle.Base or self.Theme.Colors
+        colors = table.clone(colors)
+        colors.Selected =
+            Theme.Selection(preset, colors.Accent, colors.Sidebar or (if reset then nil else base.Sidebar))
+    end
+    local ok, reason = self:_applyTheme(colors, reset, preset)
+    if ok then
+        self.SelectionOverride = pinned
+    end
+    return ok, reason
 end
 
 function Window:_applyTheme(colors, reset, preset)
@@ -899,7 +946,11 @@ function Window:UseTheme(name, overrides)
     if not colors then
         return false, reason
     end
-    return self:_applyTheme(colors, true, name)
+    local ok, message = self:_applyTheme(colors, true, name)
+    if ok then
+        self.SelectionOverride = (overrides and overrides.Selected ~= nil) or self.Theme.Custom[name] ~= nil
+    end
+    return ok, message
 end
 
 function Window:ResetTheme()
@@ -921,6 +972,7 @@ function Window:SetBackgroundPosition(position, zoom)
     end
     style.Position, style.Zoom = position, zoom
     Wallpaper.crop(self.Wallpaper, style)
+    Wallpaper.contrast(self.Wallpaper, style, self.Theme.Colors, self.ThemePreset)
     return true
 end
 
@@ -1017,6 +1069,7 @@ function Window:SetBackground(options)
         Zoom = zoom,
         Scale = scale,
         Size = size or dimensions,
+        ExplicitSize = size ~= nil,
         Alpha = alpha,
         Dim = dim,
         Sample = sampled,
@@ -1028,6 +1081,7 @@ function Window:SetBackground(options)
         local function refreshCrop()
             if self.Wallpaper == layer then
                 Wallpaper.crop(layer, self.wallpaperStyle)
+                Wallpaper.contrast(layer, self.wallpaperStyle, self.Theme.Colors, self.ThemePreset)
             end
         end
         -- Both signals belong to the label and disconnect when it is destroyed.
@@ -1035,15 +1089,15 @@ function Window:SetBackground(options)
         layer:GetPropertyChangedSignal("IsLoaded"):Connect(refreshCrop)
     end
     self.wallpaperStyle = style
+    layer.Image = image
     if self.LandscapeSidebar then
         self.Relayout(self.Compact, true)
     end
-    layer.Image = image
-    Wallpaper.contrast(layer, style, self.Theme.Colors, self.ThemePreset)
     UI.Round(layer, parent:FindFirstChildOfClass("UICorner").CornerRadius.Offset)
     layer.Parent = parent
     self.Wallpaper = layer
     Wallpaper.crop(layer, style)
+    Wallpaper.contrast(layer, style, self.Theme.Colors, self.ThemePreset)
     if style.Base then
         return self:SetTheme({})
     elseif base then
@@ -1116,7 +1170,7 @@ function Window:_applyBranding(settings)
         self.MobileLauncher:RefreshLogo()
     end
     local hasBranding = settings.Enabled or settings.Title ~= false or settings.Subtitle ~= false
-    if self.Relayout and hadBranding ~= hasBranding then
+    if self.Relayout and (hadBranding ~= hasBranding or self.Navigation.SingleShortTab) then
         self.Relayout(self.Compact == true, self.LandscapeSidebar == true)
     end
     return true
@@ -1529,13 +1583,17 @@ function Window:_historyIndex(step)
     return nil
 end
 
+function Window:_pageSize()
+    return UDim2.new(1, -self.ContentX - (self.PageRight or 13), 1, -(self.PageTop or 67) - 11)
+end
+
 function Window:_fitFocusedInput(reset)
     local active = self.Active
     if not active or self.Scope.closed then
         return
     end
     local page = active.Page
-    local normal = UDim2.new(1, -self.ContentX - 13, 1, -(self.PageTop or 67) - 11)
+    local normal = self:_pageSize()
     local focused = not reset and Input:GetFocusedTextBox()
     if
         not focused
@@ -1781,7 +1839,7 @@ function Window:_createTab(options, parent)
     tab.Page = UI.New("ScrollingFrame", self.Root, {
         Name = options.Title,
         Position = UDim2.fromOffset(self.ContentX, self.PageTop or 67),
-        Size = UDim2.new(1, -self.ContentX - 13, 1, -(self.PageTop or 67) - 11),
+        Size = self:_pageSize(),
         Visible = false,
         BackgroundTransparency = 1,
         BorderSizePixel = 0,

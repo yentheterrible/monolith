@@ -234,9 +234,18 @@ function Navigation:Refresh()
     for _, row in ipairs(rows) do
         row.Item.UpdateIndent(if self.Window.HorizontalNavigation then 0 else math.min(row.Depth, 4) * 9, aligned)
     end
-    if self.VisibleCount ~= visibleCount then
+    -- Base the narrow rail on real entries, never on transient search results.
+    local only = self.Entries[1]
+    local single = #self.Entries == 1
+        and not only.IsCategory
+        and not only.IsGroup
+        and #only.Children == 0
+        and #only.Title <= 10
+    local widthChanged = single ~= (self.SingleShortTab == true)
+    self.SingleShortTab = single
+    if self.VisibleCount ~= visibleCount or widthChanged then
         self.VisibleCount = visibleCount
-        if self.Window.LandscapeSidebar and self.Window.Geometry then
+        if (self.Window.LandscapeSidebar or widthChanged) and self.Window.Geometry then
             self.Window.Geometry:Layout()
         end
     end

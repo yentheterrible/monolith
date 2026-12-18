@@ -118,6 +118,15 @@ local function check(Monolith, target)
     opaquePicker:Open()
     local opaquePopup = opaque.Overlay:FindFirstChild("ColorEditor", true)
     assert(opaquePopup.BackgroundTransparency == 0 and not opaquePopup:FindFirstChild("MaterialLight"))
+    local entries = 0
+    for _, item in ipairs(opaquePopup:GetDescendants()) do
+        if item:IsA("TextBox") then
+            entries += 1
+            local edge = assert(item:FindFirstChildOfClass("UIStroke"))
+            assert(edge.ApplyStrokeMode == Enum.ApplyStrokeMode.Border and edge.Transparency < 0.25)
+        end
+    end
+    assert(entries == 7)
     opaque:Destroy()
 
     local window = Monolith.CreateWindow(target, { Storage = Monolith.MemoryStorage() })
