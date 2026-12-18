@@ -70,7 +70,8 @@ function K.search(parent, x, y, w, h, hint, bg, ink, muted)
     t.PlaceholderColor3 = C(muted)
     t.FontFace = K.font("Medium")
     t.TextXAlignment = Enum.TextXAlignment.Left
-    local pad = Instance.new("UIPadding", t)
+    local pad = Instance.new("UIPadding")
+    pad.Parent = t
     pad.PaddingLeft = UDim.new(0, 32)
     pad.PaddingRight = UDim.new(0, 9)
     return t
@@ -83,33 +84,49 @@ function K.icon(window, p, id, x, y, size, col)
     )
     return slot
 end
-function K.window(props, name, w, h, preset, base, accent, group, control)
+function K.window(props, name, w, h, preset, base, accent, group, control, config)
     local options = props.controls
     local back = K.box(props.target, 0, 0, 0, 0, options.Matte or "202125", nil, "Matte")
     back.Size = UDim2.fromScale(1, 1)
-    local window = M.CreateWindow(props.target, {
+    local settings = {
         Title = name,
         Size = Vector2.new(w, h),
         MaxContentWidth = w,
         Resizable = false,
         Responsive = false,
         Navigation = { Mode = "None", History = false },
-        WindowControls = { Style = "None" },
+        WindowControls = { Style = "TrafficLights" },
         CommandPalette = name == "Universal",
         ThemePreset = preset,
-        Theme = { Window = C(base), Group = C(group), Control = C(control), Accent = C(accent), Input = C(control) },
-        Appearance = { Geometry = { Gap = 3, Padding = 7, Radius = 8 }, Typography = { Size = 14 } },
-        Material = { Opaque = true, Lighting = false, Shadows = false, Borders = false },
+        Theme = {
+            Window = C(base),
+            Sidebar = if name == "Spectre" then C("0D0E11") else nil,
+            Group = C(group),
+            Control = C(control),
+            Accent = C(accent),
+            Input = C(control),
+        },
+        Appearance = {
+            Density = "Compact",
+            Geometry = { Gap = 3, Padding = 7, Radius = 10 },
+            Typography = { Size = 15, HeadingSize = 22 },
+        },
+        Material = { Opaque = true },
         Motion = { WindowOpen = false },
-    })
+    }
+    for key, value in config or {} do
+        settings[key] = value
+    end
+    local window = M.CreateWindow(props.target, settings)
     window.Scope:Give(function()
         back:Destroy()
     end)
-    local tab = window:CreateTab({ Title = name })
-    window.Title.Visible = false
-    local surface = K.box(window.Root, 0, 0, w, h, base, 14, "Artwork")
+    local surface = K.box(window.Root, 0, 0, w, h, nil, nil, "Workspace")
     surface.ZIndex = 3
-    window.Root:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, 14)
+    if settings.Navigation.Mode == "Sidebar" then
+        window.Brand.Stone.Visible = false
+        K.mark(window.Brand.Parent, name, 4, 4, 30)
+    end
     if options.Replay then
         local input = game:GetService("UserInputService")
         local cursor = K.box(window.Surface, 0, 0, 14, 14, "FFFFFF", 7, "Pointer")
@@ -137,7 +154,16 @@ function K.window(props, name, w, h, preset, base, accent, group, control)
             press(e, false)
         end)
     end
-    return window, surface, tab
+    return window, surface
+end
+function K.page(win, p, tab, x, y, w, h)
+    local frame = K.box(p, x, y, w, h, nil, nil, "Page")
+    local function refresh()
+        frame.Visible = tab.Page.Visible
+    end
+    win.Scope:Connect(tab.Page:GetPropertyChangedSignal("Visible"), refresh)
+    refresh()
+    return frame
 end
 -- Arrange actual Monolith sections in a fixed-size artboard. Tab and window still own them.
 function K.section(tab, p, x, y, w)

@@ -4,47 +4,36 @@ local blue, white, muted = "76B8FF", "F1F5FD", "9CA6B7"
 return {
     controls = { Matte = "24272C", Detail = false, Replay = false },
     story = function(props)
-        local win, p, tab = K.window(props, "Spectre", 820, 490, "OLED", "000000", blue, "111315", "23262B")
+        local win, p = K.window(props, "Spectre", 820, 490, "OLED", "000000", blue, "0D0E11", "21242A", {
+            Navigation = { Mode = "Sidebar", SidebarWidth = 168, GroupSpacing = 5 },
+            Branding = { Title = "Spectre", Subtitle = "v2.4.1", BackgroundColor = Color3.fromHex("162434") },
+            SidebarSearch = true,
+        })
         local function icon(parent, id, x, y, col)
             return K.icon(win, parent, id, x, y, 16, col or muted)
         end
-        box(p, 1, 1, 176, 488, "0B0D10", 14)
-        box(p, 163, 1, 14, 488, "0B0D10")
-        box(p, 177, 1, 1, 488, "22252B")
-        K.mark(p, "Spectre", 17, 19, 30)
-        text(p, "Spectre", 55, 14, 110, 27, 22, white, "Bold")
-        text(p, "v2.4.1", 56, 38, 90, 14, 11, muted, "Regular", nil, "BuilderMono")
-        local search = K.search(p, 13, 72, 150, 32, "Find settings", "191C21", white, muted)
-        icon(p, "search", 23, 80)
-        local status = text(p, "Changes saved", 39, 448, 130, 21, 13, muted, "Medium")
-        icon(p, "check-check", 17, 451, blue)
-        local pages, nav = {}, {}
-        local function selectPage(i)
-            for n, f in pages do
-                f.Visible = n == i
-                nav[n].BackgroundTransparency = if n == i then 0 else 1
-            end
-        end
+        local status = text(p, "Ranked   /   Saved", 478, 10, 216, 39, 14, muted, "Medium", "Right")
+        icon(p, "check-check", 704, 21, blue)
+        local tabs, pages = {}, {}
+        local category = win:CreateGroup({ Title = "Visuals", Spacing = 0 })
         for i, data in
             {
-                { "Display", "monitor", 150 },
-                { "Crosshair", "crosshair", 187 },
-                { "Interface", "panels-top-left", 224 },
-                { "Mouse", "mouse", 303 },
-                { "Keybinds", "keyboard", 340 },
-                { "Accessibility", "accessibility", 377 },
+                { "Display", "sun" },
+                { "Crosshair", "radio" },
+                { "Interface", "layout-grid" },
+                { "Mouse", "sliders-horizontal" },
+                { "Keybinds", "keyboard" },
+                { "Accessibility", "activity" },
             }
         do
-            local b = button(p, "Nav" .. i, 12, data[3], 152, 34, "182A40", 7, function()
-                selectPage(i)
-            end)
-            nav[i] = b
-            icon(b, data[2], 11, 9, if i == 2 then blue else muted)
-            text(b, data[1], 37, 0, 114, 34, 14, if i == 2 then blue else "D5DAE4", "Medium")
-            local page = box(p, 194, 0, 608, 490, nil, nil, data[1])
+            if i == 4 then
+                category = win:CreateGroup({ Title = "Controls", Spacing = 0 })
+            end
+            local tab = category:CreateTab({ Title = data[1], Icon = "lucide:" .. data[2] })
+            tabs[i] = tab
+            local page = K.page(win, p, tab, 194, 0, 608, 490)
             pages[i] = page
             if i ~= 2 then
-                text(page, data[1], 0, 14, 315, 40, 22, white, "Bold")
                 local s = K.section(tab, page, 0, 70, 608)
                 if i == 5 then
                     s:Keybind({ Title = "Toggle HUD", Default = Enum.KeyCode.H })
@@ -65,22 +54,11 @@ return {
                 end
             end
         end
-        for _, t in { { "VISUALS", 119 }, { "CONTROLS", 272 } } do
-            text(p, t[1], 22, t[2], 143, 24, 11, "8591A3", "Bold")
-        end
-        search:GetPropertyChangedSignal("Text"):Connect(function()
-            for i, page in pages do
-                nav[i].Visible = page.Name:lower():find(search.Text:lower(), 1, true) ~= nil
-            end
-        end)
-        selectPage(2)
-        local main = pages[2]
-        text(main, "Crosshair", 3, 11, 250, 40, 22, white, "Bold")
-        text(main, "Ranked   /   Profile 01", 300, 13, 304, 36, 13, muted, "Medium", "Right")
-        box(main, 3, 57, 602, 1, "24272B")
+        local main, tab = pages[2], tabs[2]
+        win:SelectTab(tab)
         local function group(y, title, ico)
             icon(main, ico, 5, y + 3, blue)
-            text(main, title, 29, y, 210, 22, 15, white, "Bold")
+            text(main, title, 29, y, 210, 22, 17, white, "Medium")
             return K.section(tab, main, 3, y + 32, 242)
         end
         local hud = group(78, "HUD visibility", "eye")
@@ -88,7 +66,7 @@ return {
             Title = "Show crosshair",
             Default = true,
             Callback = function(v)
-                main.Preview.Visible = v
+                main.Preview.Reticle.Visible = v
             end,
         })
         hud:Toggle({ Title = "Hit indicator", Default = true })
@@ -137,7 +115,7 @@ return {
                 end
             end
             dot.BackgroundColor3 = Color3.fromHex(chosen)
-            status.Text = "Changes saved"
+            status.Text = "Ranked   /   Saved"
         end
         local s = K.section(tab, main, 263, 267, 342)
         local picker = s:ColorPicker({
