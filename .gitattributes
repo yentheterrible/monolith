@@ -3,3 +3,5 @@
 *.mjs text eol=lf
 *.rbxmx text eol=lf
 *.rbxlx text eol=lf
+*.sh text eol=lf
+*.sha256 text eol=lf

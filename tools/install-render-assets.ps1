@@ -17,6 +17,12 @@ function Install-RenderPackage($name, $digest, $directory, $pattern) {
             $relative = $entry.FullName.Replace('\','/')
             if ($relative -notmatch $pattern) { continue }
             $path = Join-Path $root $directory $relative
+            if ((Test-Path -LiteralPath $path) -and (Get-Item -LiteralPath $path).Length -eq $entry.Length) {
+                $stream = $entry.Open()
+                try {
+                    if ((Get-FileHash -InputStream $stream).Hash -eq (Get-FileHash -LiteralPath $path).Hash) { continue }
+                } finally { $stream.Dispose() }
+            }
             New-Item -ItemType Directory -Force -Path (Split-Path $path) | Out-Null
             [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $path, $true)
         }
