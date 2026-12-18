@@ -53,6 +53,16 @@ Group labels and dividers scroll with the tabs. Scroll and touch swipe reach ent
 
 ## Branding, controls, and icons
 
+Set `Title = "Pine"` in `Monolith.CreateWindow` to use your own name. Omitting the title keeps the default “Monolith”. Set `Title = false` to hide the name or `Subtitle = false` to hide the tagline. An empty string also hides either label. Explicit branding labels take precedence. To start navigation directly below the window controls, hide all three elements.
+
+```lua
+local window = Monolith.CreateWindow(parent, {
+    Title = false,
+    Subtitle = false,
+    Branding = { Enabled = false },
+})
+```
+
 - `Branding.Enabled = false` hides the mark and reclaims its space. `Branding.Title` and `Branding.Subtitle` accept text or `false` independently. Disable all three to start sidebar navigation directly below any window controls. `Icon`, `IconColor`, `Size`, `IconSize`, `BackgroundColor`, and `BackgroundTransparency` control the mark. The default mark is the Monolith stone.
 - `SetBranding(options)` applies a new branding configuration. Use `SetLogo(identifier, color)` for a logo-only update, or `SetLogo(false)` to remove the mark.
 - The topbar is independent. Set `Launcher.Topbar.Icon` for a separate app icon, or disable the launcher with `Launcher.Mobile.Enabled = false`. Keep an appropriate restore path if the UI can be minimized on touch.
@@ -111,7 +121,10 @@ local ok, reason = window:SetBackground({
     URL = "https://example.com/wallpaper.jpg",
     Target = "Window",
     ScaleType = "Crop",
-    Transparency = 0.65,
+    Position = Vector2.new(0.5, 0.35),
+    Zoom = 1.5,
+    AutoColors = true,
+    Transparency = 0.35,
     Dim = 0.15,
 })
 if not ok then
@@ -127,3 +140,21 @@ Use one source per call. For an existing file use `window:SetBackground({ File =
 - URL loading uses the host's `request` or `http_request` for GET, falling back to `game:HttpGet` when available. Caching uses `isfolder`, `makefolder`, `readfile` and `writefile`. Both file sources use `getcustomasset` or an explicit `Resolve = function(path) ... end` that returns an image URI. To supply host functions explicitly, pass a `Host` table with those same names. Stock Roblox clients do not expose these file services.
 - The response body must be at most 8 MiB, with dimensions up to 8192 per side and 16,777,216 pixels total. These checks happen after retrieval. Use trusted links, since the host controls network access and redirects. Monolith only treats downloaded bytes as image data.
 - Missing services, invalid settings, download failures and rejected files return `false, reason` and leave the current background intact. Success means the image URI was assigned. Final decoding and display depend on the host.
+
+### Moving the wallpaper
+
+In `Crop` mode, `Position` selects the portion of the photo to show. Each axis runs from 0 (left or top) to 1 (right or bottom) and defaults to 0.5. An axis moves only when there is extra image to crop. Use `Zoom` from 1 to 8 to make room on both axes. The default is 1. The crop follows window and sidebar resizing.
+
+```lua
+window:SetBackgroundPosition(Vector2.new(1, 0), 2) -- Top right at 2×
+window:SetBackgroundPosition(Vector2.new(0.5, 0.5)) -- Center, keeping 2×
+window:SetBackgroundPosition(Vector2.new(0.5, 0.5), 1) -- Reset
+```
+
+Moving an existing wallpaper does not download or sample it again. URL images supply the original dimensions from their headers. For a local file or an asset whose dimensions the host cannot report, include the source pixel size, for example `ImageSize = Vector2.new(1920, 1280)`. Until dimensions are available the image uses a centered crop. Omit position and zoom for `Fit` or `Stretch`.
+
+### Automatic colors
+
+`AutoColors` is off by default. When enabled, Monolith samples 25 points across the image once, weighting saturated, opaque pixels. It uses the resulting hue for the accent and focus colors and adjusts wallpaper brightness and transparency for the current theme. Light text gets at least 42% dimming and 28% transparency. Dark text gets at least 72% transparency. Switching themes recalculates the colors. Removing the wallpaper or replacing it with `AutoColors = false` restores the latest underlying theme.
+
+Sampling requires permission to read pixels with `AssetService:CreateEditableImageAsync`. A custom host can provide `Host.OpenImage(uri)` returning a temporary object with `Size`, `ReadPixelsBuffer` and `Destroy`. Monolith destroys it after sampling. When pixels are unavailable or the image has little color, Monolith keeps the theme accent and still adjusts the wallpaper for contrast.

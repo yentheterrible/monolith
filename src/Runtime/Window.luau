@@ -12,7 +12,7 @@ local Chrome = require(script.Parent.WindowControls)
 local Mobile = require(script.Parent.Mobile)
 local Appearance = require(script.Parent.Appearance)
 local Branding = require(script.Parent.Branding)
-local resolveWallpaper = require(script.Parent.Wallpaper)
+local Wallpaper = require(script.Parent.Wallpaper)
 local Theme = require(script.Parent.Theme)
 local Tooltip = require(script.Parent.Tooltip)
 local ContextMenu = require(script.Parent.ContextMenu)
@@ -82,6 +82,13 @@ function Window.new(parent, options)
     assert(nav.History == nil or type(nav.History) == "boolean", "Invalid navigation History")
     local railWidth = nav.SidebarWidth or appearance.Settings.Geometry.SidebarWidth or RAIL
     assert(type(railWidth) == "number" and railWidth >= 148 and railWidth <= 300, "Invalid sidebar width")
+    assert(options.Title == nil or options.Title == false or type(options.Title) == "string", "Invalid window title")
+    assert(
+        options.Subtitle == nil or options.Subtitle == false or type(options.Subtitle) == "string",
+        "Invalid window subtitle"
+    )
+    local title = if options.Title == nil then "Monolith" else options.Title or ""
+    local tagline = if options.Subtitle == nil then "Local interface" else options.Subtitle or ""
     local brandSettings = Branding.Validate(options.Branding)
     if not options.Branding then
         brandSettings.Icon, brandSettings.IconColor = options.Logo, options.LogoColor
@@ -110,7 +117,7 @@ function Window.new(parent, options)
     local owner = parent
     if parent:IsA("PlayerGui") then
         owner = UI.New("ScreenGui", parent, {
-            Name = options.Title or "Monolith",
+            Name = if title == "" then "Window" else title,
             ResetOnSpawn = false,
             ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
             DisplayOrder = options.DisplayOrder or 20,
@@ -226,16 +233,17 @@ function Window.new(parent, options)
         0
     )
     window.Brand = { Parent = mark, Size = 28, Stone = stone }
-    local identity = UI.Label(rail, options.Title or "Monolith", 61, 60, RAIL - 73, 26, 20)
+    local identity = UI.Label(rail, title, 61, 60, RAIL - 73, 26, 20)
     identity.FontFace = UI.Medium
     identity.TextTruncate = Enum.TextTruncate.AtEnd
-    local subtitle = UI.Label(rail, options.Subtitle or "Local interface", 61, 86, RAIL - 73, 16, 14, C.Muted)
+    local subtitle = UI.Label(rail, tagline, 61, 86, RAIL - 73, 16, 14, C.Muted)
     subtitle.TextTruncate = Enum.TextTruncate.AtEnd
     window.Brand.Title, window.Brand.Subtitle = identity, subtitle
     window.Brand.DefaultTitle, window.Brand.DefaultSubtitle = identity.Text, subtitle.Text
     local logoOk, logoReason = window:_applyBranding(brandSettings)
     if not logoOk then
-        window:_applyBranding(Branding.Validate())
+        brandSettings.Icon, brandSettings.IconColor = nil, nil
+        window:_applyBranding(brandSettings)
         warn("[Monolith] Logo: " .. tostring(logoReason))
     end
     window.Nav = UI.New("ScrollingFrame", rail, {
@@ -815,6 +823,22 @@ function Window:SetTheme(colors, reset)
     if self.Scope.closed or self.Destroying then
         return false, "Window is destroyed"
     end
+    local style = self.wallpaperStyle
+    if style and style.Base then
+        local valid, reason = Theme.Validate(colors)
+        if not valid then
+            return false, reason
+        end
+        -- Preserve the user's latest unmodified palette for removal or replacement.
+        if reset == true then
+            style.Base = {}
+        end
+        for role, color in pairs(colors) do
+            style.Base[role] = color
+        end
+        colors = Wallpaper.palette(self.Wallpaper, style)
+        reset = true
+    end
     local ok, changed = self.Theme:Update(colors, reset == true)
     if not ok then
         return false, changed
@@ -864,6 +888,22 @@ end
 
 local wallpaperScales = { Crop = Enum.ScaleType.Crop, Fit = Enum.ScaleType.Fit, Stretch = Enum.ScaleType.Stretch }
 
+function Window:SetBackgroundPosition(position, zoom)
+    local style = self.wallpaperStyle
+    if self.Scope.closed or self.Destroying or not style or style.Scale ~= Enum.ScaleType.Crop then
+        return false, "Expected a live cropped wallpaper"
+    end
+    if zoom == nil then
+        zoom = style.Zoom
+    end
+    if not Wallpaper.validPosition(position, zoom) then
+        return false, "Expected a normalized position and zoom from 1 to 8"
+    end
+    style.Position, style.Zoom = position, zoom
+    Wallpaper.crop(self.Wallpaper, style)
+    return true
+end
+
 function Window:SetBackground(options)
     if self.Scope.closed or self.Destroying then
         return false, "Window is destroyed"
@@ -871,8 +911,12 @@ function Window:SetBackground(options)
     if options == false then
         self.wallpaperRequest = nil
         if self.Wallpaper then
+            local base = self.wallpaperStyle.Base
             self.Wallpaper:Destroy()
-            self.Wallpaper = nil
+            self.Wallpaper, self.wallpaperStyle = nil, nil
+            if base then
+                return self:SetTheme(base, true)
+            end
         end
         return true
     end
@@ -881,9 +925,16 @@ function Window:SetBackground(options)
     end
     local alpha = if options.Transparency == nil then 0.65 else options.Transparency
     local dim = if options.Dim == nil then 0 else options.Dim
-    local scale = wallpaperScales[options.ScaleType or "Crop"]
+    local scale = wallpaperScales[if options.ScaleType == nil then "Crop" else options.ScaleType]
+    local position = if options.Position == nil then Vector2.new(0.5, 0.5) else options.Position
+    local zoom = if options.Zoom == nil then 1 else options.Zoom
+    local size = options.ImageSize
     if
         not scale
+        or not Wallpaper.validPosition(position, zoom)
+        or (scale ~= Enum.ScaleType.Crop and (options.Position ~= nil or options.Zoom ~= nil))
+        or (options.AutoColors ~= nil and type(options.AutoColors) ~= "boolean")
+        or (size ~= nil and not Wallpaper.validSize(size))
         or type(alpha) ~= "number"
         or not (alpha >= 0 and alpha <= 1)
         or type(dim) ~= "number"
@@ -895,7 +946,18 @@ function Window:SetBackground(options)
     -- Host HTTP and file operations can yield while another update replaces this one.
     local request = {}
     self.wallpaperRequest = request
-    local ok, image, reason = pcall(resolveWallpaper, options)
+    local ok, image, reason, dimensions = pcall(Wallpaper.resolve, options)
+    local sampled
+    if
+        ok
+        and type(image) == "string"
+        and image:match("%S")
+        and options.AutoColors
+        and self.wallpaperRequest == request
+        and not self.Scope.closed
+    then
+        sampled = Wallpaper.sample(image, options.Host)
+    end
     if self.Scope.closed or self.Destroying or self.wallpaperRequest ~= request then
         return false, "Wallpaper request canceled"
     end
@@ -915,13 +977,40 @@ function Window:SetBackground(options)
             Active = false,
             ZIndex = 0,
         })
+    local base = self.wallpaperStyle and self.wallpaperStyle.Base
+    local style = {
+        Position = position,
+        Zoom = zoom,
+        Scale = scale,
+        Size = size or dimensions,
+        Alpha = alpha,
+        Dim = dim,
+        Sample = sampled,
+        Base = if options.AutoColors then base or self.Theme:Get() else nil,
+    }
+    if not self.Wallpaper then
+        local function refreshCrop()
+            if self.Wallpaper == layer then
+                Wallpaper.crop(layer, self.wallpaperStyle)
+            end
+        end
+        -- Both signals belong to the label and disconnect when it is destroyed.
+        layer:GetPropertyChangedSignal("AbsoluteSize"):Connect(refreshCrop)
+        layer:GetPropertyChangedSignal("IsLoaded"):Connect(refreshCrop)
+    end
+    self.wallpaperStyle = style
     layer.Image = image
-    layer.ScaleType = scale
     layer.ImageTransparency = alpha
     layer.ImageColor3 = Color3.new(1 - dim, 1 - dim, 1 - dim)
     UI.Round(layer, parent:FindFirstChildOfClass("UICorner").CornerRadius.Offset)
     layer.Parent = parent
     self.Wallpaper = layer
+    Wallpaper.crop(layer, style)
+    if style.Base then
+        return self:SetTheme({})
+    elseif base then
+        return self:SetTheme(base, true)
+    end
     return true
 end
 
@@ -951,6 +1040,12 @@ end
 
 function Window:_applyBranding(settings)
     local brand = self.Brand
+    if settings.Title == "" or (settings.Title == nil and brand.DefaultTitle == "") then
+        settings.Title = false
+    end
+    if settings.Subtitle == "" or (settings.Subtitle == nil and brand.DefaultSubtitle == "") then
+        settings.Subtitle = false
+    end
     local previousSize = brand.Size
     brand.Size = settings.IconSize
     local ok, reason = Branding.Set(self, brand, if settings.Enabled then settings.Icon else nil, settings.IconColor)
@@ -971,10 +1066,10 @@ function Window:_applyBranding(settings)
     local offset = if settings.Enabled then 23 + settings.Size else 14
     brand.Title.Visible = settings.Title ~= false and not self.CondensedSidebar
     brand.Subtitle.Visible = settings.Subtitle ~= false and not self.CondensedSidebar
-    brand.Title.Text = if type(settings.Title) == "string" then settings.Title else brand.DefaultTitle
-    brand.Subtitle.Text = if type(settings.Subtitle) == "string" then settings.Subtitle else brand.DefaultSubtitle
-    brand.Title.Position = UDim2.fromOffset(offset, 60)
-    brand.Subtitle.Position = UDim2.fromOffset(offset, 86)
+    brand.Title.Text = if settings.Title == false then "" else settings.Title or brand.DefaultTitle
+    brand.Subtitle.Text = if settings.Subtitle == false then "" else settings.Subtitle or brand.DefaultSubtitle
+    brand.Title.Position = UDim2.fromOffset(offset, if settings.Subtitle == false then 68 else 60)
+    brand.Subtitle.Position = UDim2.fromOffset(offset, if settings.Title == false then 73 else 86)
     brand.Title.Size = UDim2.new(1, -offset - 12, 0, 26)
     brand.Subtitle.Size = UDim2.new(1, -offset - 12, 0, if self.LandscapeSidebar then 26 else 16)
     self.LogoIdentifier = if settings.Enabled then settings.Icon else nil

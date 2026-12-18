@@ -47,6 +47,7 @@ local function check(library, gui)
     assert(not set("file:///tmp/a.png") and not set("https://example.org/\nx"))
     assert(not window.Wallpaper and not folder and downloads == 0)
     assert(set(url))
+    assert(window.wallpaperStyle.Size == Vector2.new(1, 1))
     local first = window.Wallpaper.Image
     assert(first:sub(-4) == ".png" and downloads == 1 and writes == 1)
     window:Destroy()
@@ -63,6 +64,7 @@ local function check(library, gui)
 
     response.Body = jpeg
     assert(set(url .. "3") and window.Wallpaper.Image:sub(-4) == ".jpg")
+    assert(window.wallpaperStyle.Size == Vector2.new(1, 1))
     local previous = window.Wallpaper.Image
     response.StatusCode = 404
     assert(not set(url .. "4"))
@@ -104,10 +106,109 @@ local function check(library, gui)
     window:Destroy()
 end
 
+local function checkStyle(library, gui)
+    local window = library.CreateWindow(gui, { Title = false, Subtitle = false, Branding = { Enabled = false } })
+    window.Relayout(false, false)
+    assert(not window.Brand.Title.Visible and window.Brand.Title.Text == "")
+    assert(not window.Brand.Subtitle.Visible and window.Nav.Position.Y.Offset <= 50)
+    assert(window:SetBranding({ Title = "Lakeside", Enabled = false }))
+    assert(window.Brand.Title.Visible and window.Brand.Title.Text == "Lakeside")
+    assert(window:SetBranding({ Enabled = false }) and not window.Brand.Title.Visible)
+    local reads, released = 0, 0
+    local host = {
+        OpenImage = function()
+            return {
+                Size = Vector2.new(20, 10),
+                ReadPixelsBuffer = function(_, point, size)
+                    assert(point.X < 20 and point.Y < 10 and size == Vector2.new(1, 1))
+                    reads += 1
+                    return buffer.fromstring("\20\190\120\255")
+                end,
+                Destroy = function()
+                    released += 1
+                end,
+            }
+        end,
+    }
+    local uri = "rbxassetid://12345"
+    local base = window:GetTheme()
+    assert(window:SetBackground({
+        Image = uri,
+        Host = host,
+        AutoColors = true,
+        Transparency = 0.1,
+        Position = Vector2.new(0, 0),
+        Zoom = 2,
+        ImageSize = Vector2.new(1600, 900),
+    }))
+    local layer = window.Wallpaper
+    local accent = window:GetTheme().Accent
+    assert(reads == 25 and released == 1 and accent ~= base.Accent and accent.G > accent.B, "Wallpaper sampling")
+    assert(window:GetTheme().Focus == accent and layer.ImageColor3.R < 0.6)
+    assert(window:SetBackgroundPosition(Vector2.new(1, 1)))
+    assert(window.wallpaperStyle.Position == Vector2.new(1, 1) and window.wallpaperStyle.Zoom == 2)
+    assert(not window:SetBackgroundPosition(Vector2.new(-1, 1)))
+    assert(not window:SetBackgroundPosition(Vector2.zero, 0))
+    assert(not window:SetBackground({ Image = uri, ScaleType = "Fit", Zoom = 2 }))
+    assert(not window:SetBackground({ Image = uri, AutoColors = 1 }))
+    assert(window:SetBackgroundPosition(Vector2.new(0.5, 0.5), 1))
+    assert(layer.ImageRectSize == Vector2.zero and layer.ScaleType == Enum.ScaleType.Crop)
+    assert(window:UseTheme("Light") and window:GetTheme().Accent.G < accent.G)
+    assert(layer.ImageTransparency >= 0.71 and reads == 25)
+    local custom = Color3.fromHex("884433")
+    assert(window:SetTheme({ Accent = custom }))
+    assert(window:SetBackground(false))
+    assert(window:GetTheme().Accent == custom and window:GetTheme().Text == Color3.fromHex("1C2635"))
+    host.OpenImage = function()
+        error("No pixel access")
+    end
+    assert(window:SetBackground({ Image = uri, AutoColors = true, Host = host, Transparency = 0.1 }))
+    assert(window:GetTheme().Accent == custom and window.Wallpaper.ImageTransparency >= 0.71)
+    host.OpenImage = function()
+        return {
+            Size = Vector2.new(1, 1),
+            ReadPixelsBuffer = function()
+                error("Unavailable")
+            end,
+            Destroy = function()
+                released += 1
+            end,
+        }
+    end
+    assert(window:SetBackground({ Image = uri, AutoColors = true, Host = host }))
+    assert(released == 2 and window:GetTheme().Accent == custom)
+    assert(window:SetBackground({ Image = uri, ScaleType = "Fit", Transparency = 0 }))
+    assert(not window:SetBackgroundPosition(Vector2.zero) and window.Wallpaper.ImageTransparency == 0)
+    window:Destroy()
+    assert(not window:SetBackgroundPosition(Vector2.zero))
+    local alternate = library.CreateWindow(gui, { Title = "Pine", Subtitle = false })
+    assert(alternate.Brand.Title.Text == "Pine")
+    assert(alternate:SetBranding({ Title = false }) and alternate.Brand.Title.Text == "")
+    assert(alternate:SetBranding({}) and alternate.Brand.Title.Text == "Pine")
+    alternate:Destroy()
+end
+
+local function checkCrop()
+    -- The emulator has no layout pass. Supply the measured label bounds explicitly.
+    local Wallpaper = require(storage.Monolith.Runtime.Wallpaper)
+    local layer = { AbsoluteSize = Vector2.new(800, 450) }
+    local style = { Scale = Enum.ScaleType.Crop, Size = Vector2.new(1600, 900), Position = Vector2.zero, Zoom = 2 }
+    Wallpaper.crop(layer, style)
+    assert(layer.ImageRectOffset == Vector2.zero and layer.ImageRectSize == Vector2.new(800, 450))
+    style.Position = Vector2.new(1, 1)
+    Wallpaper.crop(layer, style)
+    assert(layer.ImageRectSize + layer.ImageRectOffset == style.Size)
+    layer.AbsoluteSize = Vector2.new(400, 450)
+    Wallpaper.crop(layer, style)
+    assert(layer.ImageRectSize == Vector2.new(400, 450) and layer.ImageRectSize + layer.ImageRectOffset == style.Size)
+end
+
 return function()
+    checkCrop()
     local gui = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
     for _, module in ipairs({ storage.Monolith, storage.MonolithBundle }) do
         check(require(module), gui)
+        checkStyle(require(module), gui)
     end
     print("WallpaperPassed")
 end
