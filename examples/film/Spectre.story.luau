@@ -2,7 +2,7 @@ local K = require(game:GetService("ReplicatedStorage").FilmKit)
 local box, text, button = K.box, K.text, K.button
 local blue, white, muted = "76B8FF", "F1F5FD", "9CA6B7"
 return {
-    controls = { Matte = "24272C", Detail = false, Replay = false },
+    controls = { Matte = "24272C", Detail = false, Isolate = false, Replay = false },
     story = function(props)
         local win, p = K.window(props, "Spectre", 820, 490, "OLED", "000000", blue, "0D0E11", "21242A", {
             Navigation = { Mode = "Sidebar", SidebarWidth = 168, GroupSpacing = 5 },
@@ -162,6 +162,7 @@ return {
             picker:Open()
         end
         interactive = true
+        K.isolate(props, win, preview)
         return function()
             win:Destroy()
         end

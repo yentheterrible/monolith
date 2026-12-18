@@ -371,6 +371,17 @@ try {
     $map = Join-Path $output 'sourcemap.json'
     & "$cache/rojo/rojo$suffix" sourcemap showcase.project.json --output $map
     if ($LASTEXITCODE) { throw 'Rojo sourcemap generation failed' }
+    # Film stories have their own Rojo mounts. Extend only the analysis map, so
+    # the public gallery doesn't ship FilmKit or depend on generated icon masks.
+    $analysisMap = Get-Content -Raw $map | ConvertFrom-Json
+    $storage = $analysisMap.children | Where-Object name -eq 'ReplicatedStorage'
+    $package = $storage.children | Where-Object name -eq 'Monolith'
+    $icons = $package.children | Where-Object name -eq 'Icons'
+    $storage.children += @(
+        @{ name = 'FilmKit'; className = 'ModuleScript'; filePaths = @('examples/film/Kit.luau') }
+        @{ name = 'FilmIcons'; className = 'Folder'; children = @($icons.children | Where-Object { $_.name -in 'Raster', 'Masks' }) }
+    )
+    $analysisMap | ConvertTo-Json -Depth 64 -Compress | Set-Content -Encoding utf8 $map
     $diagnostics = Join-Path $output 'luau-lsp.log'
     $lsp = (Resolve-Path "$cache/luau-lsp/luau-lsp$suffix").Path
     $analysis = Start-Process -FilePath $lsp -ArgumentList @('analyze', '--formatter', 'gnu', '--definitions', "@roblox=$definitions", '--sourcemap', $map, 'src', 'examples') -RedirectStandardError $diagnostics -RedirectStandardOutput (Join-Path $output 'luau-lsp.stdout.log') -Wait -PassThru

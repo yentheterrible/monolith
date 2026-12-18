@@ -11,5 +11,4 @@ Brand) viewport=360x360 ;;
 esac
 dest=".dev-tools/film/${2:-$1}"
 mkdir -p "$dest"
-shift_args=2
 .dev-tools/rur/rur-native render --offline --rojo examples/film.project.json --story "examples/film/$1.story.luau" --dir "$dest" --viewport "$viewport" --scale "${SCALE:-1}" "${@:3}" > "$dest/report.json"

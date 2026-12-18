@@ -44,7 +44,7 @@ local inventory = {
     },
 }
 return {
-    controls = { Matte = "1C1924", Detail = false, Replay = false },
+    controls = { Matte = "1C1924", Detail = false, Isolate = false, Replay = false },
     story = function(props)
         local win, p = K.window(props, "Ascend", 900, 560, "Midnight", "181324", gold, "292137", "383048", {
             Navigation = { Mode = "Sidebar", SidebarWidth = 186, GroupSpacing = 12 },
@@ -150,11 +150,15 @@ return {
             text(inspect, "Attributes", 18, 99, 141, 26, 16, ink, "Medium")
             text(inspect, "vs. equipped", 155, 100, 117, 24, 13, muted, nil, "Right")
             for i, title in
-                ({ { "Attack", "Critical rate", "Agility" }, { "Defense", "Vitality", "Agility" }, {
-                    "Spirit",
-                    "Focus",
-                    "Fortune",
-                } })[category]
+                ({
+                    { "Attack", "Critical rate", "Agility" },
+                    { "Defense", "Vitality", "Agility" },
+                    {
+                        "Spirit",
+                        "Focus",
+                        "Fortune",
+                    },
+                })[category]
             do
                 local j = i + 2
                 local delta = item[j] - previous[j]
@@ -193,7 +197,12 @@ return {
                 end
                 equipped[category] = selected
                 draw()
-                win:Notify({ Title = item[1] .. " equipped", Description = "Loadout 1 updated", Kind = "Success", Duration = 2 })
+                win:Notify({
+                    Title = item[1] .. " equipped",
+                    Description = "Loadout 1 updated",
+                    Kind = "Success",
+                    Duration = 2,
+                })
             end)
             text(
                 equip,
@@ -233,7 +242,11 @@ return {
                         { Id = "vault", Title = "Return to the vault" },
                     },
                 },
-                { Id = "hunt", Title = "Bounties", Children = { { Id = "wolves", Title = "Clear the mountain pass" } } },
+                {
+                    Id = "hunt",
+                    Title = "Bounties",
+                    Children = { { Id = "wolves", Title = "Clear the mountain pass" } },
+                },
                 { Id = "daily", Title = "Daily requests", Children = { { Id = "ore", Title = "Deliver iron ore" } } },
             },
         })
@@ -264,6 +277,7 @@ return {
         if props.controls.Detail then
             win:SelectTab(tabs[3])
         end
+        K.isolate(props, win, inspect)
         return function()
             win:Destroy()
         end

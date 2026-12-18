@@ -12,7 +12,7 @@ function K.font(weight, family)
     if not faces[key] then
         faces[key] = Font.new(
             "rbxasset://fonts/families/" .. (family or "BuilderSans") .. ".json",
-            Enum.FontWeight[weight or "Regular"]
+            Enum.FontWeight[weight or "Regular"] :: Enum.FontWeight
         )
     end
     return faces[key]
@@ -111,7 +111,7 @@ function K.window(props, name, w, h, preset, base, accent, group, control, confi
             Geometry = { Gap = 3, Padding = 7, Radius = 10 },
             Typography = { Size = 15, HeadingSize = 22 },
         },
-        Material = { Opaque = true },
+        Material = { Opaque = true, Shadows = not K.plate(props) },
         Motion = { WindowOpen = false },
     }
     for key, value in config or {} do
@@ -156,6 +156,18 @@ function K.window(props, name, w, h, preset, base, accent, group, control, confi
     end
     return window, surface
 end
+-- Matte passes leave room for a compositor to add its own drop shadow.
+function K.plate(props)
+    return props.controls.Matte == "000000" or props.controls.Matte == "FFFFFF"
+end
+function K.isolate(props, win, component)
+    if props.controls.Isolate then
+        component.Parent = props.target.Matte
+        component.AnchorPoint = Vector2.new(0.5, 0.5)
+        component.Position = UDim2.fromScale(0.5, 0.5)
+        win.Surface.Visible = false
+    end
+end
 function K.page(win, p, tab, x, y, w, h)
     local frame = K.box(p, x, y, w, h, nil, nil, "Page")
     local function refresh()
@@ -175,7 +187,9 @@ function K.section(tab, p, x, y, w)
 end
 function K.line(parent, x1, y1, x2, y2, t, color)
     local dx, dy = x2 - x1, y2 - y1
-    local segment = K.box(parent, (x1 + x2) / 2, (y1 + y2) / 2, math.sqrt(dx * dx + dy * dy) + 0.7, t, color, t / 2)
+    local overlap = if t < 3 then 0.7 else t
+    local length = math.sqrt(dx * dx + dy * dy) + overlap
+    local segment = K.box(parent, (x1 + x2) / 2, (y1 + y2) / 2, length, t, color, t / 2)
     segment.AnchorPoint = Vector2.new(0.5, 0.5)
     segment.Rotation = math.deg(math.atan2(dy, dx))
     return segment

@@ -12,7 +12,7 @@ local roster = {
     { "Nina Ford", "nina", "Guest", "NF", "D5ECEF" },
 }
 return {
-    controls = { Matte = "D1D5DE", Detail = false, Replay = false },
+    controls = { Matte = "D1D5DE", Detail = false, Isolate = false, Replay = false },
     story = function(props)
         local win, p = K.window(props, "Universal", 680, 480, "Light", "F4F5F8", blue, "FFFFFF", "E0E6F1", {
             WindowControls = { Style = "Minimal" },
@@ -107,26 +107,23 @@ return {
         end
         local menu
         menu = button(right, "More", 237, 7, 40, 36, "E5E9F1", 8, function()
-            win:OpenContextMenu(
-                menu,
-                {
-                    Actions = {
-                        {
-                            Title = "Find by username",
-                            Callback = function()
-                                search.Text = roster[selected][2]
-                            end,
-                        },
-                        { Title = "Set player role", Disabled = roster[selected][3] == "Player", Callback = changeRole },
-                        {
-                            Title = "Clear search",
-                            Callback = function()
-                                search.Text = ""
-                            end,
-                        },
+            win:OpenContextMenu(menu, {
+                Actions = {
+                    {
+                        Title = "Find by username",
+                        Callback = function()
+                            search.Text = roster[selected][2]
+                        end,
                     },
-                }
-            )
+                    { Title = "Set player role", Disabled = roster[selected][3] == "Player", Callback = changeRole },
+                    {
+                        Title = "Clear search",
+                        Callback = function()
+                            search.Text = ""
+                        end,
+                    },
+                },
+            })
         end)
         K.icon(win, menu, "ellipsis", 10, 8, 20, ink)
         text(right, "Session profile", 1, 68, 241, 25, 16, ink, "Medium")
@@ -146,27 +143,24 @@ return {
         end
         local profileButton
         profileButton = button(right, "Profile", 0, 99, 278, 39, "FFFFFF", 9, function()
-            win:OpenContextMenu(
-                profileButton,
-                {
-                    Actions = {
-                        {
-                            Title = "Studio",
-                            Disabled = current == "Studio",
-                            Callback = function()
-                                switch("Studio")
-                            end,
-                        },
-                        {
-                            Title = "Focus",
-                            Disabled = current == "Focus",
-                            Callback = function()
-                                switch("Focus")
-                            end,
-                        },
+            win:OpenContextMenu(profileButton, {
+                Actions = {
+                    {
+                        Title = "Studio",
+                        Disabled = current == "Studio",
+                        Callback = function()
+                            switch("Studio")
+                        end,
                     },
-                }
-            )
+                    {
+                        Title = "Focus",
+                        Disabled = current == "Focus",
+                        Callback = function()
+                            switch("Focus")
+                        end,
+                    },
+                },
+            })
         end)
         label = text(profileButton, current, 14, 0, 210, 39, 16, blue, "Medium")
         K.icon(win, profileButton, "chevron-down", 246, 12, 16, muted)
@@ -242,7 +236,15 @@ return {
         })
         if props.controls.Detail then
             assert(palette:Open())
+            if K.plate(props) then
+                -- Retain the dimming inside the composited window only.
+                win.Overlay.CommandPaletteShield.BackgroundTransparency = 1
+                local shade = box(win.Root, 0, 0, 680, 480, "000000", 10)
+                shade.BackgroundTransparency = 0.55
+                shade.ZIndex = 29
+            end
         end
+        K.isolate(props, win, left)
         return function()
             win:Destroy()
         end

@@ -20,7 +20,7 @@ local function clock(t)
     return string.format("%d:%05.2f", math.floor(t / 60), t % 60)
 end
 return {
-    controls = { Matte = "232327", Detail = false, Replay = false },
+    controls = { Matte = "232327", Detail = false, Isolate = false, Replay = false },
     story = function(props)
         local win, p = K.window(props, "Velocity", 760, 420, "Graphite", "17181C", accent, "24252A", "35363B", {
             Navigation = { Mode = "Horizontal", History = false },
@@ -111,7 +111,7 @@ return {
             text(info, "vs. best lap", 222, 81, 116, 25, 14, muted, nil, "Right")
             for j, value in laps[index] do
                 local y = 113 + (j - 1) * 44
-                local delta = value - laps[table.find(times, best)][j]
+                local delta = value - laps[assert(table.find(times, best))][j]
                 text(info, "S" .. j, 18, y, 80, 33, 18, ink, "Medium")
                 text(info, string.format("%.2f s", value), 82, y, 133, 33, 17, ink, "Medium", "Right", "BuilderMono")
                 text(
@@ -164,7 +164,7 @@ return {
                 "Right"
             )
         end
-        show(if props.controls.Detail then 8 else 7)
+        show(if props.controls.Detail or props.controls.Isolate then 8 else 7)
         local garage = K.page(win, p, settings, 20, 78, 720, 324)
         local prefs = K.section(settings, garage, 0, 0, 720)
         prefs:Dropdown({
@@ -179,6 +179,7 @@ return {
         prefs:Toggle({ Title = "Automatic shifting", Default = true })
         prefs:Toggle({ Title = "Traction control", Default = true })
         win:SelectTab(if props.controls.Detail then history else live)
+        K.isolate(props, win, info)
         return function()
             win:Destroy()
         end
