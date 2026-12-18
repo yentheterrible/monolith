@@ -8,6 +8,30 @@ local function check(library, playerGui)
         WindowControls = { Style = "Custom", Close = { Icon = 12345 } },
         Appearance = { Components = { Toggle = { Accent = Color3.fromRGB(40, 180, 120) } } },
     })
+    assert(not window.Root:FindFirstChild("Wallpaper"))
+    assert(window:SetBackground({
+        File = "wall.png",
+        Resolve = function(path)
+            return "rbxasset://textures/" .. path
+        end,
+        Transparency = 0.5,
+    }))
+    local layer = window.Root:FindFirstChild("Wallpaper")
+    assert(layer.Image == "rbxasset://textures/wall.png" and layer.ImageTransparency == 0.5)
+    assert(layer.ScaleType == Enum.ScaleType.Crop and layer.ZIndex == 0 and not layer.Active)
+    assert(not window:SetBackground({
+        File = "missing.png",
+        Resolve = function()
+            error("missing")
+        end,
+    }))
+    assert(not window:SetBackground({ Image = "bad", Dim = 2 }))
+    assert(layer.Image == "rbxasset://textures/wall.png")
+    assert(window:SetBackground({ Image = "rbxassetid://12345", Target = "Sidebar", ScaleType = "Fit" }))
+    assert(layer.Parent == window.Rail and layer.ScaleType == Enum.ScaleType.Fit)
+    assert(window:UseTheme("OLED") and layer.Parent == window.Rail)
+    assert(window:SetBackground(false) and layer.Parent == nil)
+    assert(window:UseTheme("Graphite"))
     assert(window.VisibilityKey == "K" and window.CommandPalette == nil)
     assert(window:SetVisibilityKeybind("Shift+Ctrl+L") and window.VisibilityKey == "Ctrl + Shift + L")
     assert(not window:SetVisibilityKeybind("Ctrl + BadKey"))

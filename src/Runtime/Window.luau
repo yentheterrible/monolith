@@ -12,6 +12,7 @@ local Chrome = require(script.Parent.WindowControls)
 local Mobile = require(script.Parent.Mobile)
 local Appearance = require(script.Parent.Appearance)
 local Branding = require(script.Parent.Branding)
+local resolveWallpaper = require(script.Parent.Wallpaper)
 local Theme = require(script.Parent.Theme)
 local Tooltip = require(script.Parent.Tooltip)
 local ContextMenu = require(script.Parent.ContextMenu)
@@ -538,6 +539,9 @@ function Window.new(parent, options)
         local dimensions = appearanceSettings.Geometry
         railWidth = nav.SidebarWidth or dimensions.SidebarWidth or RAIL
         UI.Round(root, dimensions.Radius or 22)
+        if window.Wallpaper and window.Wallpaper.Parent == root then
+            UI.Round(window.Wallpaper, dimensions.Radius or 22)
+        end
         window.Title.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Medium)
         identity.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Medium)
         subtitle.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Font)
@@ -856,6 +860,69 @@ end
 
 function Window:ResetTheme()
     return self:SetTheme({}, true)
+end
+
+local wallpaperScales = { Crop = Enum.ScaleType.Crop, Fit = Enum.ScaleType.Fit, Stretch = Enum.ScaleType.Stretch }
+
+function Window:SetBackground(options)
+    if self.Scope.closed or self.Destroying then
+        return false, "Window is destroyed"
+    end
+    if options == false then
+        self.wallpaperRequest = nil
+        if self.Wallpaper then
+            self.Wallpaper:Destroy()
+            self.Wallpaper = nil
+        end
+        return true
+    end
+    if type(options) ~= "table" then
+        return false, "Expected background options or false"
+    end
+    local alpha = if options.Transparency == nil then 0.65 else options.Transparency
+    local dim = if options.Dim == nil then 0 else options.Dim
+    local scale = wallpaperScales[options.ScaleType or "Crop"]
+    if
+        not scale
+        or type(alpha) ~= "number"
+        or not (alpha >= 0 and alpha <= 1)
+        or type(dim) ~= "number"
+        or not (dim >= 0 and dim <= 1)
+        or (options.Target ~= nil and options.Target ~= "Window" and options.Target ~= "Sidebar")
+    then
+        return false, "Invalid wallpaper settings"
+    end
+    -- Host HTTP and file operations can yield while another update replaces this one.
+    local request = {}
+    self.wallpaperRequest = request
+    local ok, image, reason = pcall(resolveWallpaper, options)
+    if self.Scope.closed or self.Destroying or self.wallpaperRequest ~= request then
+        return false, "Wallpaper request canceled"
+    end
+    self.wallpaperRequest = nil
+    if not ok then
+        return false, "Could not resolve wallpaper"
+    end
+    if type(image) ~= "string" or not image:match("%S") then
+        return false, reason or "Expected an image URI"
+    end
+    local parent = if options.Target == "Sidebar" then self.Rail else self.Root
+    local layer = self.Wallpaper
+        or UI.New("ImageLabel", nil, {
+            Name = "Wallpaper",
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            Active = false,
+            ZIndex = 0,
+        })
+    layer.Image = image
+    layer.ScaleType = scale
+    layer.ImageTransparency = alpha
+    layer.ImageColor3 = Color3.new(1 - dim, 1 - dim, 1 - dim)
+    UI.Round(layer, parent:FindFirstChildOfClass("UICorner").CornerRadius.Offset)
+    layer.Parent = parent
+    self.Wallpaper = layer
+    return true
 end
 
 function Window:SetLogo(identifier, color)

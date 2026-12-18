@@ -101,3 +101,29 @@ The native renderer exercises desktop and mobile landscape layouts, and suppress
 | Sections | Headers and row separators are independent. Section style cascades through nested sections and generated controls. | Direct `Components` calls may still use the lower-level `Theme` token set. Generic appearance applies to built-in row layouts, while custom UI owns its layout and theme paint. |
 | Bare and custom content | Pages can mount arbitrary Roblox UI without a section or built-in navigation. Custom navigation and content receive an ownership scope. | Roblox instance constraints, safe areas, texture permissions, input routing and device resolution still apply. |
 | Performance | Groups reuse the existing tree and scroller. An anonymous group with zero spacing and no presentation has no header instance. Icon and theme bindings are removed with the owning scope. | The instance count fixture measures retained descendants in the emulator. It cannot measure physical-device memory, frame timing or network asset access. |
+
+## Wallpaper
+
+An ordinary window needs no filesystem or network access. To add a wallpaper on a host that supports downloading and displaying local images, supply a trusted direct HTTPS link. Replace the example URL with a PNG or JPEG you control.
+
+```lua
+local ok, reason = window:SetBackground({
+    URL = "https://example.com/wallpaper.jpg",
+    Target = "Window",
+    ScaleType = "Crop",
+    Transparency = 0.65,
+    Dim = 0.15,
+})
+if not ok then
+    warn(reason)
+end
+```
+
+On first use the call can yield. Monolith downloads the image, checks the format and dimensions, creates `MonolithWallpapers` in the host workspace, writes the file and verifies the stored bytes. Later calls with the same URL can use the cache offline. Changing the URL, including a version query such as `?v=2`, selects a different file. Replacing the image at the same URL requires a new version or clearing the cached file. Cached files remain until removed from the workspace.
+
+Use one source per call. For an existing file use `window:SetBackground({ File = "Monolith/wallpaper.png" })`. For a resolved image URI use `window:SetBackground({ Image = uri })`. Call `window:SetBackground(false)` to remove the wallpaper and prevent late results from restoring it.
+
+- `Target` accepts `Window` (default) or `Sidebar`. One layer is active per window. `ScaleType` accepts `Crop` (default), `Fit` or `Stretch`. `Transparency` and `Dim` each range from 0 to 1 and default to 0.65 and 0.
+- URL loading uses the host's `request` or `http_request` for GET, falling back to `game:HttpGet` when available. Caching uses `isfolder`, `makefolder`, `readfile` and `writefile`. Both file sources use `getcustomasset` or an explicit `Resolve = function(path) ... end` that returns an image URI. To supply host functions explicitly, pass a `Host` table with those same names. Stock Roblox clients do not expose these file services.
+- The response body must be at most 8 MiB, with dimensions up to 8192 per side and 16,777,216 pixels total. These checks happen after retrieval. Use trusted links, since the host controls network access and redirects. Monolith only treats downloaded bytes as image data.
+- Missing services, invalid settings, download failures and rejected files return `false, reason` and leave the current background intact. Success means the image URI was assigned. Final decoding and display depend on the host.

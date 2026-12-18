@@ -35,6 +35,7 @@ try {
     foreach ($fixture in @(
         @{ File = 'standard-components'; Marker = 'StandardComponentsPassed'; Seconds = 3 },
         @{ File = 'core-experience'; Marker = 'CoreExperiencePassed'; Seconds = 3 },
+        @{ File = 'wallpaper'; Marker = 'WallpaperPassed'; Seconds = 2 },
         @{ File = 'navigation-groups'; Marker = 'NavigationGroupsPassed'; Seconds = 2 },
         @{ File = 'stability'; Marker = 'StabilityPassed'; Seconds = 63 },
         @{ File = 'performance'; Marker = 'PerformancePassed'; Seconds = 5 }
