@@ -207,7 +207,7 @@ function Navigation:Refresh()
                     if self.Window.CondensedSidebar
                         then compactRow
                         elseif item.IsCategory then 32
-                        elseif self.Window.LandscapeSidebar then 44
+                        elseif self.Window.LandscapeSidebar or self.Window.Geometry.Tablet then UI.Metrics.Touch
                         else 43
                 )
             button.Visible = visible
@@ -235,14 +235,24 @@ function Navigation:Refresh()
         row.Item.UpdateIndent(if self.Window.HorizontalNavigation then 0 else math.min(row.Depth, 4) * 9, aligned)
     end
     -- Base the narrow rail on real entries, never on transient search results.
-    local only = self.Entries[1]
-    local single = #self.Entries == 1
-        and not only.IsCategory
-        and not only.IsGroup
-        and #only.Children == 0
-        and #only.Title <= 10
-    local widthChanged = single ~= (self.SingleShortTab == true)
-    self.SingleShortTab = single
+    local count = #self.Entries
+    local narrow
+    if count > 0 and count <= 3 then
+        narrow = if count == 1 then 178 else 204
+        for _, item in ipairs(self.Entries) do
+            if
+                item.IsCategory
+                or item.IsGroup
+                or #item.Children > 0
+                or #item.Title > (if count == 1 then 10 else 12)
+            then
+                narrow = nil
+                break
+            end
+        end
+    end
+    local widthChanged = narrow ~= self.NarrowWidth
+    self.NarrowWidth = narrow
     if self.VisibleCount ~= visibleCount or widthChanged then
         self.VisibleCount = visibleCount
         if self.Window.LandscapeSidebar and self.Window.Geometry then

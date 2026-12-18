@@ -332,7 +332,8 @@ return function(Controls, row, make)
             section.Window.Theme:Bind(scope, paint)
             filter()
         end
-        control = UI.Button(handle.Scope, nil, "", open, options.Width or 170, 32)
+        local height = UI.ControlHeight(section.Window)
+        control = UI.Button(handle.Scope, nil, "", open, options.Width or 170, height)
         control.BackgroundTransparency = 0.4
         control.TextTransparency = 1
         UI.New("UIStroke", control, {
@@ -341,10 +342,10 @@ return function(Controls, row, make)
             Transparency = 0.15,
         })
         local valueLabel = UI.Label(control, "", 14, 0, 1, 32, 16)
-        valueLabel.Size = UDim2.new(1, -46, 0, 32)
+        valueLabel.Size = UDim2.new(1, -46, 0, height)
         valueLabel.FontFace = UI.Medium
         valueLabel.TextTruncate = Enum.TextTruncate.AtEnd
-        local slot = UI.Frame(control, 0, 0, 26, 32)
+        local slot = UI.Frame(control, 0, 0, 26, height)
         slot.Position = UDim2.new(1, -30, 0, 0)
         local glyph = section.Window.Icons:CreateInterface(slot, "lucide:chevron-down", C.Muted)
         local function tint(colors)
@@ -532,7 +533,7 @@ return function(Controls, row, make)
             UI.BindOverlay(scope, panel, section.Window, apply)
             sync()
         end
-        control = UI.Button(handle.Scope, nil, "", open, options.Width or 170, 32)
+        control = UI.Button(handle.Scope, nil, "", open, options.Width or 170, UI.ControlHeight(section.Window))
         control.BackgroundColor3 = C.Control
         local edge = UI.New("UIStroke", control, {
             ApplyStrokeMode = Enum.ApplyStrokeMode.Border,

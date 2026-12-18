@@ -23,6 +23,12 @@ Monolith assigns a material by function. Theme colors still come from the existi
 
 Use `Material.Opacity`, `SidebarOpacity`, `GroupOpacity` and `PopupOpacity` in the window options for independent opacity control. `Opaque = true` takes precedence. `Lighting`, `Shadows` and `Borders` control decorative effects. The focus indicator stays visible when borders are off. Shadows are optional on hosts without UIShadow support. Glass uses native fills, highlights and edges and requires no blur API.
 
+## Layout and input
+
+Standard row buttons, single-line fields and pickers default to 32 logical pixels tall. On touch tablets with a landscape viewport of at least 1024 × 560, Monolith constructs those controls with 44-pixel targets. Switches and checkboxes keep their compact artwork inside a larger button. Explicit control height overrides still apply to buttons and inputs. Group descriptions default to 16 pixels.
+
+On touch screens a slim scroll indicator stays visible while content extends beyond the page. It follows the current scroll position and disappears when the page fits. Dropdowns use the space above or below the trigger and scroll through full-height options when possible. Popups reposition when the on-screen keyboard changes the usable area.
+
 ## Motion
 
 | Interaction | Motion option | Default duration |

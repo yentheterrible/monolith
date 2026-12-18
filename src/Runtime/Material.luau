@@ -52,12 +52,12 @@ local recipes: { [Kind]: Recipe } = {
         Angle = 112,
         Highlight = 0.05,
         Shade = 0.12,
-        Rim = 0.58,
-        Shadow = { 40, 16, 0.36 },
+        Rim = 0.66,
+        Shadow = { 48, 14, 0.48 },
     },
     Surface = { Transmission = 0.45, Angle = 0, Highlight = 0, Shade = 0, Rim = 0.72 },
-    Glass = { Transmission = 1.35, Angle = 112, Highlight = 0.085, Shade = 0.09, Rim = 0.63, Shadow = { 18, 7, 0.50 } },
-    Elevated = { Transmission = 0, Angle = 96, Highlight = 0.048, Shade = 0.045, Rim = 0.43, Shadow = { 32, 12, 0.31 } },
+    Glass = { Transmission = 1.35, Angle = 112, Highlight = 0.085, Shade = 0.09, Rim = 0.63, Shadow = { 21, 7, 0.54 } },
+    Elevated = { Transmission = 0, Angle = 96, Highlight = 0.048, Shade = 0.045, Rim = 0.36, Shadow = { 34, 10, 0.40 } },
 }
 local kinds: { [Role]: Kind } = {
     Window = "Foundation",
@@ -222,6 +222,11 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
         rim.Transparency = if baseRole == "Group" and not (settings.Colors and settings.Colors.Border)
             then 0.90
             else recipe.Rim
+        -- Avoid a second bright outline parallel to the window edge.
+        -- Keep strong user-supplied and high-contrast borders intact.
+        if role == "Sidebar" and rim.Color.G < 0.65 then
+            rim.Transparency = 0.82
+        end
         if settings.Lighting and kind ~= "Surface" and not rim:FindFirstChildOfClass("UIGradient") then
             local falloff = Instance.new("UIGradient")
             falloff.Rotation = recipe.Angle

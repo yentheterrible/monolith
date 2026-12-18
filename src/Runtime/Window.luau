@@ -435,6 +435,18 @@ function Window.new(parent, options)
         history.Visible = nav.History == true or (nav.History == nil and not inline and navigationMode ~= "None")
         local flat = horizontal or customNav ~= nil
         local hideNavigation = navigationMode == "None"
+            or (
+                navigationMode == "Auto"
+                and not compact
+                and not search
+                and window.Navigation.NarrowWidth == 178
+                and not nav.SidebarWidth
+                and not appearance.Settings.Geometry.SidebarWidth
+                and not window.BrandSettings.Enabled
+                and window.BrandSettings.Title == false
+                and window.BrandSettings.Subtitle == false
+                and not (window.wallpaperStyle and window.wallpaperStyle.Sidebar)
+            )
         local drawer = compact and not flat and not landscape and not hideNavigation
         local navTop, navGap = if search then 148 else 122, 4
         local condensed, tabsOnly = false, false
@@ -461,14 +473,14 @@ function Window.new(parent, options)
             then math.min(railWidth, math.clamp(math.round(root.Size.X.Offset * 0.26), 132, 204))
             elseif
                 navigationMode == "Auto"
-                and window.Navigation.SingleShortTab
+                and window.Navigation.NarrowWidth
                 and not search
                 and not nav.SidebarWidth
                 and not appearance.Settings.Geometry.SidebarWidth
                 and #identity.Text <= 10
                 and #subtitle.Text <= 16
                 and window.BrandSettings.Size <= 38
-            then 178
+            then window.Navigation.NarrowWidth
             else railWidth
         window.UseDrawer = drawer
         window.HideRail = flat or hideNavigation
@@ -992,8 +1004,8 @@ function Window:SetBackground(options)
             local base = self.wallpaperStyle.Base
             self.Wallpaper:Destroy()
             self.Wallpaper, self.wallpaperStyle = nil, nil
-            if self.LandscapeSidebar then
-                self.Relayout(self.Compact, true)
+            if self.LandscapeSidebar or self.Navigation.NarrowWidth then
+                self.Relayout(self.Compact, self.LandscapeSidebar)
             end
             if base then
                 return self:_applyTheme(base, true, self.ThemePreset)
@@ -1030,18 +1042,15 @@ function Window:SetBackground(options)
     local request = {}
     self.wallpaperRequest = request
     local ok, image, reason, dimensions = pcall(Wallpaper.resolve, options)
-    local sampled, exposure
+    local sampled, exposure, grid
     if
         ok
         and type(image) == "string"
         and image:match("%S")
-        and (options.AutoColors or options.Blur)
         and self.wallpaperRequest == request
         and not self.Scope.closed
     then
-        if options.AutoColors then
-            sampled, exposure = Wallpaper.sample(image, options.Host)
-        end
+        sampled, exposure, grid = Wallpaper.sample(image, options.Host)
         local blur = options.Host and options.Host.BlurImage
         if options.Blur and type(blur) == "function" and self.wallpaperRequest == request and not self.Scope.closed then
             local blurred, uri = pcall(blur, image)
@@ -1078,7 +1087,8 @@ function Window:SetBackground(options)
         ExplicitSize = size ~= nil,
         Alpha = alpha,
         Dim = dim,
-        Sample = sampled,
+        Sample = if options.AutoColors then sampled else nil,
+        Grid = grid,
         Exposure = exposure,
         Sidebar = parent == self.Rail,
         Base = if options.AutoColors then base or self.Theme:Get() else nil,
@@ -1096,8 +1106,8 @@ function Window:SetBackground(options)
     end
     self.wallpaperStyle = style
     layer.Image = image
-    if self.LandscapeSidebar then
-        self.Relayout(self.Compact, true)
+    if self.LandscapeSidebar or self.Navigation.NarrowWidth then
+        self.Relayout(self.Compact, self.LandscapeSidebar)
     end
     UI.Round(layer, parent:FindFirstChildOfClass("UICorner").CornerRadius.Offset)
     layer.Parent = parent
@@ -1176,7 +1186,7 @@ function Window:_applyBranding(settings)
         self.MobileLauncher:RefreshLogo()
     end
     local hasBranding = settings.Enabled or settings.Title ~= false or settings.Subtitle ~= false
-    if self.Relayout and (hadBranding ~= hasBranding or self.Navigation.SingleShortTab) then
+    if self.Relayout and (hadBranding ~= hasBranding or self.Navigation.NarrowWidth) then
         self.Relayout(self.Compact == true, self.LandscapeSidebar == true)
     end
     return true
@@ -1856,11 +1866,12 @@ function Window:_createTab(options, parent)
         BorderSizePixel = 0,
         CanvasSize = UDim2.new(),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
-        ScrollBarThickness = if Mobile.IsTouch() then 4 else 2,
+        ScrollBarThickness = 2,
         ScrollBarImageColor3 = C.Muted,
-        ScrollBarImageTransparency = if Mobile.IsTouch() then 0.24 else 0.5,
+        ScrollBarImageTransparency = 0.5,
         ScrollingDirection = Enum.ScrollingDirection.Y,
     })
+    UI.BindScrollIndicator(tab.Scope, tab.Page, self)
     UI.New(
         "UIPadding",
         tab.Page,

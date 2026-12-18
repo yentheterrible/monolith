@@ -11,7 +11,7 @@ return table.freeze({
     Padding = 14,
     Gap = 8,
     Body = 18,
-    Detail = 15,
+    Detail = 16,
     Heading = 20,
     Statistic = 25,
 })

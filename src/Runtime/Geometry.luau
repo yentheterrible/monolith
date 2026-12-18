@@ -117,6 +117,7 @@ function Geometry:Layout()
     local available = viewport - marginPixels * 2
     local touchMode = if touch then (if viewport.X > viewport.Y then "Landscape" else "Portrait") else nil
     self.TouchMode = touchMode
+    self.Tablet = touchMode == "Landscape" and viewport.X >= 1024 and viewport.Y >= 560
     local profile = touchMode and touchProfiles[touchMode]
     local wanted = if self.Maximized or compact then available else self.Size
     local scaleLimit = self.InterfaceScale or 1
@@ -133,8 +134,7 @@ function Geometry:Layout()
         if not self.Maximized then
             -- Use more of the taller landscape safe area without shrinking controls on short screens.
             local extraHeight = if landscape then math.max(0, viewport.Y - 340) * 0.75 else 0
-            local tablet = touchMode == "Landscape" and viewport.X >= 1024 and viewport.Y >= 560
-            local preferred = if tablet
+            local preferred = if self.Tablet
                 then Vector2.new(
                     math.max(self.Size.X, math.round(maximum.X * 0.77)),
                     math.max(self.Size.Y, math.round(maximum.Y * 0.78))
@@ -260,9 +260,18 @@ function Geometry:Move(from, delta, snap)
             near(position.Y, MARGIN + half.Y, viewport.Y - MARGIN - half.Y)
         )
     end
-    self.Position = position
+    -- Touch layouts use their own center. Never overwrite the desktop anchor.
+    if self.TouchMode then
+        self.TouchCenters[self.TouchMode] = position
+    else
+        self.Position = position
+    end
     self:Layout()
-    self.Position = self.Center
+    if self.TouchMode then
+        self.TouchCenters[self.TouchMode] = self.Center
+    else
+        self.Position = self.Center
+    end
 end
 
 function Geometry:CanResize()

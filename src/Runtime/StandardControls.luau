@@ -34,7 +34,7 @@ local function formatValue(options, value)
 end
 
 local function numberEntry(window, scope, parent, handle, x, width, options, read, write)
-    local entry = UI.Entry(parent, "", x, 0, width, 28)
+    local entry = UI.Entry(parent, "", x, 0, width, UI.ControlHeight(window, 28))
     entry.TextSize = 15
     UI.BindFocus(scope, window, entry, 0.3)
     local function paint()
@@ -114,16 +114,16 @@ return function(Controls, row, make)
                 handle:SetValue(not value)
             end
         end, 24, 24)
-        UI.Round(button, 6)
+        local face = UI.ButtonFace(button, section.Window)
+        UI.Round(face, 6)
         button.TextTransparency = 1
-        local tick = section.Window.Icons:CreateInterface(button, "lucide:check", C.Window)
-        local mixed = UI.Frame(button, 6, 11, 12, 2, C.Window, 1)
+        local tick = section.Window.Icons:CreateInterface(face, "lucide:check", C.Window)
+        local mixed = UI.Frame(face, 6, 11, 12, 2, C.Window, 1)
         local border = UI.New(
             "UIStroke",
-            button,
+            face,
             { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = C.Edge, Transparency = 0.12, Thickness = 1.5 }
         )
-        local hovered = false
         handle.Paint = function(value)
             if tick then
                 tick.Visible = value == true
@@ -135,23 +135,22 @@ return function(Controls, row, make)
             local accent = window.Appearance:Overrides(options.AppearanceFamily, options.ItemAppearance).Colors.Accent
                 or theme.Colors.Accent
             local fill = if value
-                then theme:Color("Checked", accent:Lerp(C.Text, if hovered then 0.15 else 0))
-                elseif hovered then theme:Color("Hover", C.Hover)
+                then theme:Color("Checked", accent)
                 else theme:Color("Unchecked", theme:Color("Control", C.Control))
-            window.Motion:Play(scope, "Controls", button, { BackgroundColor3 = fill })
+            UI.StyleButton(
+                button,
+                fill,
+                fill:Lerp(C.Text, 0.09),
+                fill:Lerp(Color3.new(), 0.16),
+                window.Motion,
+                nil,
+                face
+            )
             local ink = theme.Colors.AccentForeground or Theme.Foreground(fill)
             UI.TintIcon(tick, ink)
             mixed.BackgroundColor3 = ink
             border.Enabled = value == false
         end
-        scope:Connect(button.MouseEnter, function()
-            hovered = true
-            handle.Paint(handle:GetValue())
-        end)
-        scope:Connect(button.MouseLeave, function()
-            hovered = false
-            handle.Paint(handle:GetValue())
-        end)
         row(section, options, { button }, scope, handle)
         handle.Paint(handle:GetValue())
         section.Window.Theme:BindColors(scope, nil, function()
@@ -187,18 +186,19 @@ return function(Controls, row, make)
             return if option and not option.Disabled then value else nil
         end)
         local scope = handle.Scope
-        local height = if segmented then 31 else #choices * 30
+        local target = UI.ControlHeight(section.Window, if segmented then 27 else 28)
+        local height = if segmented then target + 4 else #choices * (target + 2)
         local group = UI.Frame(nil, 0, 0, width, height, if segmented then C.Surface else nil, 8)
         local states = {}
         local step = width / #choices
         for index, choice in ipairs(choices) do
             local button = UI.Button(scope, group, "", function()
                 handle:SetValue(choice.Id)
-            end, if segmented then step - 4 else width, if segmented then 27 else 28)
+            end, if segmented then step - 4 else width, target)
             button.Name = choice.Id
             button.Position = if segmented
                 then UDim2.fromOffset((index - 1) * step + 2, 2)
-                else UDim2.fromOffset(0, (index - 1) * 30)
+                else UDim2.fromOffset(0, (index - 1) * (target + 2))
             button.Interactable = not choice.Disabled
             button.Selectable = not choice.Disabled
             local label = UI.Label(
@@ -207,14 +207,14 @@ return function(Controls, row, make)
                 if segmented then 4 else 25,
                 0,
                 if segmented then step - 12 else width - 26,
-                28,
+                target,
                 14
             )
             label.TextTruncate = Enum.TextTruncate.AtEnd
             label.TextXAlignment = if segmented then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
             local bead
             if not segmented then
-                local indicator = UI.Frame(button, 5, 7, 14, 14, C.Control, 7)
+                local indicator = UI.Frame(button, 5, (target - 14) / 2, 14, 14, C.Control, 7)
                 UI.New("UIStroke", indicator, { Color = C.Edge, Transparency = 0.3 })
                 local dot = UI.Frame(indicator, 3, 3, 8, 8, section.Window.Theme.Colors.Accent, 4)
                 bead = dot
@@ -231,10 +231,17 @@ return function(Controls, row, make)
                     then theme:Color("Selected", theme:Color("AccentSurface", C.Hover))
                     elseif hover then theme:Color("Hover", C.Hover)
                     else theme:Color("Control", C.Control)
-                window.Motion:Play(scope, "Controls", button, {
-                    BackgroundColor3 = color,
+                UI.StyleButton(
+                    button,
+                    color,
+                    if selected then color else theme:Color("Hover", C.Hover),
+                    theme:Color("Pressed", C.Edge),
+                    window.Motion
+                )
+                -- Keep the opacity transition separate from press feedback.
+                window.Motion:Play(scope, "Hover", button, {
                     BackgroundTransparency = if selected or hover then 0.05 elseif segmented then 0.32 else 1,
-                })
+                }, nil, label)
                 local text = theme:Color("Text", C.Text)
                 label.TextColor3 = if choice.Disabled
                     then theme:Color("DisabledText", theme:Color("Muted", C.Muted))
@@ -278,29 +285,31 @@ return function(Controls, row, make)
     local function numeric(section, options, stepped)
         validateFormat(options)
         local minimum, maximum, step, normalize = bounds(options, if stepped then 1 else 0.01)
-        local width = options.Width or (if stepped then 142 else 110)
+        local height = UI.ControlHeight(section.Window, 28)
+        local width = options.Width or (if stepped then 86 + 2 * height else 110)
         assert(finite(width) and width >= 86, "Numeric control needs at least 86 pixels")
         local handle = make(section, options, minimum, normalize)
-        local group = UI.Frame(nil, 0, 0, width, 28)
-        local entryWidth = if stepped then width - 64 else width
+        local group = UI.Frame(nil, 0, 0, width, height)
+        local edge = math.min(height, math.floor((width - 30) / 2))
+        local entryWidth = if stepped then width - 2 * (edge + 4) else width
         local function stepBy(direction)
             handle:SetValue(math.clamp(handle:GetValue() + direction * step, minimum, maximum))
         end
         if stepped then
             UI.Button(handle.Scope, group, "−", function()
                 stepBy(-1)
-            end, 28, 28)
+            end, edge, height)
             local plus = UI.Button(handle.Scope, group, "+", function()
                 stepBy(1)
-            end, 28, 28)
-            plus.Position = UDim2.fromOffset(width - 28, 0)
+            end, edge, height)
+            plus.Position = UDim2.fromOffset(width - edge, 0)
         end
         handle.Paint = numberEntry(
             section.Window,
             handle.Scope,
             group,
             handle,
-            if stepped then 32 else 0,
+            if stepped then edge + 4 else 0,
             entryWidth,
             options,
             function()
@@ -341,9 +350,10 @@ return function(Controls, row, make)
             return a.Min == b.Min and a.Max == b.Max
         end)
         local scope = handle.Scope
-        local group = UI.Frame(nil, 0, 0, width, 54)
-        local target = UI.Frame(group, 7, 27, width - 14, 27)
-        local track = UI.Frame(target, 0, 12, width - 14, 4, C.Rule, 2)
+        local height = UI.ControlHeight(section.Window, 27)
+        local group = UI.Frame(nil, 0, 0, width, height * 2)
+        local target = UI.Frame(group, 7, height, width - 14, height)
+        local track = UI.Frame(target, 0, math.round((height - 4) / 2), width - 14, 4, C.Rule, 2)
         local fill = UI.Frame(track, 0, 0, 0, 4, section.Window.Theme.Colors.Accent:Lerp(C.Rule, 0.2), 2)
         section.Window.Theme:Bind(scope, function(accent)
             fill.BackgroundColor3 = accent:Lerp(C.Rule, 0.2)

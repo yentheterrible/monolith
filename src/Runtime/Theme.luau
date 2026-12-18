@@ -55,7 +55,7 @@ local allowed = {
 }
 
 local presets = {
-    Graphite = { Placeholder = "AAB1C0", Input = "20232B", Selected = "34465A", Separator = "505763" },
+    Graphite = { Muted = "C9CCD4", Placeholder = "AAB1C0", Input = "20232B", Selected = "34465A", Separator = "505763" },
     Midnight = {
         Accent = "83A8F6",
         Window = "111622",
@@ -155,10 +155,10 @@ local presets = {
         Hover = "E1E6EF",
         Pressed = "CFD9EA",
         Selected = "CEDFF8",
-        Inactive = "63758D",
+        Inactive = "77797F",
         Border = "A2A7B0",
         Separator = "B4B8BF",
-        Muted = "48566A",
+        Muted = "414B5B",
         Placeholder = "475971",
         Icon = "233C5C",
         Text = "1C2635",

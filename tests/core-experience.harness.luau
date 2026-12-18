@@ -192,18 +192,37 @@ local function checkTouchGeometry(library, gui)
         local window = library.CreateWindow(gui, options)
         window.Geometry.Surface = viewport
         window.Geometry.CompactFor = function(bounds)
-            return true, bounds.X > bounds.Y, true
+            local compact = bounds.X < 1024 or bounds.Y < 560
+            return compact, compact and bounds.X > bounds.Y, true
         end
         window.Geometry:Layout()
         return window
     end
     local window = mount()
     local phone = viewport.AbsoluteSize
-    local testPage = window:CreateTab({ Title = "Display" }).Page
+    local testTab = window:CreateTab({ Title = "Display" })
+    local testPage = testTab.Page
     viewport.AbsoluteSize = Vector2.new(1366, 966)
     window.Geometry:Layout()
     assert(window.Root.Size.X.Offset > 1000 and window.Root.Size.Y.Offset > 700)
     assert(window.Root.Size.X.Offset + testPage.Size.X.Offset <= 664, "Tablet rows exceed the page limit")
+    local geometry = window.Geometry
+    local anchor, desktopPosition = geometry.Center, geometry.Position
+    geometry:Move(anchor, Vector2.new(-20, 18), false)
+    assert(geometry.Center == anchor + Vector2.new(-20, 18) and geometry.Position == desktopPosition)
+    geometry:Move(geometry.Center, Vector2.new(20, -18), false)
+    local section = testTab:Section({ Title = "Tablet" })
+    local toggle = section:Toggle({ Title = "Enabled" })
+    local hit = toggle.Root:FindFirstChildWhichIsA("TextButton", true)
+    assert(hit.Size == UDim2.fromOffset(44, 44))
+    local face = hit:FindFirstChildWhichIsA("Frame")
+    assert(face.Size == UDim2.fromOffset(40, 22) and toggle:SetValue(true))
+    assert(face.BackgroundColor3 == window:GetTheme().Accent)
+    local dropdown = section:Dropdown({ Title = "Menu", Options = { "One", "Two" } })
+    assert(dropdown.Root:FindFirstChildWhichIsA("TextButton", true).Size.Y.Offset == 44)
+    assert(section:Input({ Title = "Alias" }).Root:FindFirstChildWhichIsA("TextBox", true).Size.Y.Offset == 44)
+    assert(window:UseTheme("Light") and toggle:SetValue(false))
+    assert(face.BackgroundColor3 == Color3.fromHex("77797F"))
     viewport.AbsoluteSize = phone
     window.Geometry:Layout()
     assert(window:SetBranding({ Enabled = false, Title = false, Subtitle = false }))
@@ -227,7 +246,6 @@ local function checkTouchGeometry(library, gui)
     assert(window:SetWindowControls({ Style = "Windows", Order = { "Close", "Minimize" } }))
     assert(window.Root.WindowControls.Close.Position.X.Offset == 0)
     local desktop = window:GetGeometry().Size
-    local geometry = window.Geometry
     local from = Vector2.new(window.Root.Size.X.Offset, window.Root.Size.Y.Offset)
     local topLeft = geometry.Center - from / 2
     assert(geometry:Resize(from, topLeft, Vector2.new(-80, -30), 1))

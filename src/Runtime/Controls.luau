@@ -383,7 +383,8 @@ function Controls.Button(section, options)
                 if options.ButtonIcon and options.Text ~= ""
                     then math.max(110, math.min(190, #(options.Text or "Run") * 8 + 38))
                     else nil
-            )
+            ),
+        UI.ControlHeight(section.Window)
     )
     local handle = {}
     local root = row(section, options, { button }, scope, handle)
@@ -408,8 +409,9 @@ function Controls.Toggle(section, options)
     local control = UI.Button(handle.Scope, nil, "", function()
         handle:SetValue(not handle:GetValue())
     end, 40, 22)
-    UI.Round(control, 10)
-    local dot = UI.Frame(control, 3, 3, 16, 16, C.Text, 8)
+    local face = UI.ButtonFace(control, section.Window)
+    UI.Round(face, 11)
+    local dot = UI.Frame(face, 3, 3, 16, 16, C.Text, 8)
     local window = section.Window
     local painted
     handle.Paint = function(value)
@@ -428,7 +430,8 @@ function Controls.Toggle(section, options)
             track:Lerp(C.Text, 0.16),
             track:Lerp(Color3.new(), 0.12),
             window.Motion,
-            if animate then "Toggle" else nil
+            if animate then "Toggle" else nil,
+            face
         )
         dot.BackgroundColor3 = if value
             then colors.AccentForeground or window.Theme.Colors.AccentForeground or Color3.fromHex("F2F5FA")
@@ -471,18 +474,19 @@ function Controls.Slider(section, options)
         end
         return math.min(max, min + math.round((value - min) / step) * step)
     end)
-    local control = UI.Frame(nil, 0, 0, 198, 28)
+    local height = UI.ControlHeight(section.Window, 28)
+    local control = UI.Frame(nil, 0, 0, 198, height)
     control.Name = "Slider"
-    local target = UI.Frame(control, 0, 0, 147, 28)
+    local target = UI.Frame(control, 0, 0, 147, height)
     target.Name = "SliderTrack"
-    local track = UI.Frame(target, 0, 12, 147, 4, C.Rule, 2)
+    local track = UI.Frame(target, 0, height / 2 - 2, 147, 4, C.Rule, 2)
     local fill = UI.Frame(track, 0, 0, 0, 4, section.Window.Theme.Colors.Accent:Lerp(C.Rule, 0.2), 2)
     section.Window.Theme:Bind(handle.Scope, function(accent)
         fill.BackgroundColor3 = accent:Lerp(C.Rule, 0.2)
     end)
     local dot = UI.Frame(track, 0, 2, 13, 13, C.Text, 7)
     dot.AnchorPoint = Vector2.new(0.5, 0.5)
-    local number = UI.Entry(control, "", 155, 2, 43, 24)
+    local number = UI.Entry(control, "", 155, if height == 28 then 2 else 0, 43, UI.ControlHeight(section.Window, 24))
     number.Name = "SliderValue"
     UI.BindFocus(handle.Scope, section.Window, number, 1)
     number.TextSize = 15
@@ -565,24 +569,19 @@ function Controls.Dropdown(section, options)
             close(true)
             return false
         end
-        local rowHeight = if window.Compact or Input.TouchEnabled then 44 else 34
+        local touch = window.Compact or Input.TouchEnabled
+        local rowHeight = if touch then UI.Metrics.Touch else 34
         local visibleRows = math.min(#choices, 6)
-        if window.LandscapeSidebar then
-            local below = window.Overlay.AbsolutePosition.Y
-                + window.Overlay.AbsoluteSize.Y
-                - control.AbsolutePosition.Y
-                - control.AbsoluteSize.Y
-            local rowsBelow = math.floor((below - 23) / rowHeight)
-            if rowsBelow >= 2 then
-                visibleRows = math.min(visibleRows, rowsBelow)
-            end
-        elseif window.UseDrawer then
+        if touch then
+            -- Keep full-height choices on short screens. If neither side fits
+            -- two rows, the popup can sit beside the anchor instead.
+            local bounds = UI.PopupBounds(window.Overlay)
             local top = control.AbsolutePosition.Y - window.Overlay.AbsolutePosition.Y
-            local bottom = window.Overlay.AbsoluteSize.Y - top - control.AbsoluteSize.Y
-            local availableRows = math.floor((math.max(top, bottom) - 27) / rowHeight)
-            if availableRows >= 2 then
-                visibleRows = math.min(visibleRows, availableRows)
-            end
+            local bottom = bounds.Y - top - control.AbsoluteSize.Y
+            local margin = UI.Metrics.PopupInset + UI.Metrics.PopupGap + 12
+            local available = math.floor((math.max(top, bottom) - margin) / rowHeight)
+            local full = math.floor((bounds.Y - 2 * UI.Metrics.PopupInset - 12) / rowHeight)
+            visibleRows = math.min(visibleRows, if available >= 2 then available else math.max(1, full))
         end
         local panel, scope, finish = UI.Popup(window.Overlay, control, 170, visibleRows * rowHeight + 12, function()
             if close then
@@ -591,7 +590,7 @@ function Controls.Dropdown(section, options)
         end, window.Material, "Dropdown", window.Motion)
         handle.Scope:Own(scope)
         local function dismiss(animated)
-            if scope.closed then
+            if scope.closed or close ~= dismiss then
                 return
             end
             local selected = Gui.SelectedObject
@@ -623,7 +622,9 @@ function Controls.Dropdown(section, options)
             BorderSizePixel = 0,
             BackgroundTransparency = 1,
             CanvasSize = UDim2.fromOffset(0, #choices * rowHeight),
-            ScrollBarThickness = 2,
+            ScrollBarThickness = if touch then 4 else 2,
+            ScrollBarImageColor3 = window.Theme:Color("Muted", C.Muted),
+            ScrollBarImageTransparency = 0.15,
             ScrollingDirection = Enum.ScrollingDirection.Y,
         })
         local entries = {}
@@ -637,7 +638,7 @@ function Controls.Dropdown(section, options)
             local entry = { Index = 0, Hovered = false, Selected = false }
             local button = UI.Button(scope, scroll, "", function()
                 local choice = choices[entry.Index]
-                if choice then
+                if close == dismiss and choice and (not entry.PressedIndex or entry.PressedIndex == entry.Index) then
                     dismiss(true)
                     handle:SetValue(choice)
                 end
@@ -661,6 +662,15 @@ function Controls.Dropdown(section, options)
                 end
                 button.BackgroundTransparency = if active then 0 elseif entry.Selected then 0.45 else 1
             end
+            -- A recycled button may represent a different option on release.
+            scope:Connect(button.InputBegan, function(input)
+                if
+                    input.UserInputType == Enum.UserInputType.Touch
+                    or input.UserInputType == Enum.UserInputType.MouseButton1
+                then
+                    entry.PressedIndex = entry.Index
+                end
+            end)
             scope:Connect(button.MouseEnter, function()
                 entry.Hovered = true
                 paint()
@@ -673,7 +683,8 @@ function Controls.Dropdown(section, options)
             entries[slot] = entry
         end
         local function repaint()
-            local first = math.floor(scroll.CanvasPosition.Y / rowHeight) + 1
+            scroll.ScrollBarImageColor3 = window.Theme:Color("Muted", C.Muted)
+            local first = math.floor(math.max(0, scroll.CanvasPosition.Y) / rowHeight) + 1
             local selectedIndex = indices[handle:GetValue()]
             local target
             for slot, entry in ipairs(entries) do
@@ -734,7 +745,8 @@ function Controls.Dropdown(section, options)
         reveal(activeIndex)
         return true
     end
-    control = UI.Button(handle.Scope, nil, "", open, 170, 32)
+    local height = UI.ControlHeight(window)
+    control = UI.Button(handle.Scope, nil, "", open, 170, height)
     control.BackgroundTransparency = 0.4
     handle.Root = row(section, options, { control }, handle.Scope, handle)
     control.TextTransparency = 1
@@ -743,10 +755,10 @@ function Controls.Dropdown(section, options)
         Color = C.Rule,
         Transparency = 0.15,
     })
-    local valueLabel = UI.Label(control, "", 10, 0, 129, 32, 15)
+    local valueLabel = UI.Label(control, "", 10, 0, 129, height, 15)
     valueLabel.FontFace = UI.Medium
     valueLabel.TextTruncate = Enum.TextTruncate.AtEnd
-    local glyphSlot = UI.Frame(control, 139, 0, 26, 32)
+    local glyphSlot = UI.Frame(control, 139, 0, 26, height)
     chevron = icons:CreateInterface(glyphSlot, "lucide:chevron-down", C.Muted)
     handle.Scope:Connect(control.SelectionGained, function()
         focused = true
@@ -831,7 +843,7 @@ local function textInput(section, options, search)
         0,
         0,
         options.Width or (if options.Multiline then 244 elseif search then 196 else 170),
-        if search then 36 elseif options.Multiline then (options.Height or 78) else nil
+        if options.Multiline then options.Height or 78 else UI.ControlHeight(section.Window, if search then 36 else 32)
     )
     control.TextSize = 15
     control.MultiLine = not search and options.Multiline == true
@@ -931,7 +943,7 @@ function Controls.Keybind(section, options)
         then
             control.Text = "Press a key"
         end
-    end, 104, 28)
+    end, 104, UI.ControlHeight(section.Window))
     control.FontFace = UI.Medium
     control.TextSize = 14
     control.TextTruncate = Enum.TextTruncate.AtEnd
@@ -1044,8 +1056,9 @@ function Controls.ColorPicker(section, options)
         )
         section.Window:TrackPopup(close)
     end
-    control = UI.Button(handle.Scope, nil, "", open, 116)
-    swatch = UI.Frame(control, 9, 8, 14, 14, C.Accent, 4)
+    local height = UI.ControlHeight(section.Window)
+    control = UI.Button(handle.Scope, nil, "", open, 116, height)
+    swatch = UI.Frame(control, 9, (height - 14) / 2, 14, 14, C.Accent, 4)
     handle.Paint = function(value)
         if close then
             painting = true

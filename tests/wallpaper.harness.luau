@@ -131,11 +131,36 @@ local function checkStyle(library, gui)
         end,
     }
     local uri = "rbxassetid://12345"
+    -- Brightness is independent of accent extraction, including grayscale images.
+    local base = window:GetTheme()
+    local tone = 0
+    local probeReads, releases = 0, 0
+    local probe = {
+        OpenImage = function()
+            return {
+                Size = Vector2.new(5, 5),
+                ReadPixelsBuffer = function()
+                    probeReads += 1
+                    return buffer.fromstring(string.char(tone, tone, tone, 255))
+                end,
+                Destroy = function()
+                    releases += 1
+                end,
+            }
+        end,
+    }
+    assert(window:SetBackground({ Image = uri, Host = probe }))
+    local dark = window.Wallpaper.ImageColor3.R
+    tone = 255
+    assert(window:SetBackground({ Image = uri, Host = probe, AutoColors = false }))
+    assert(window.Wallpaper.ImageColor3.R < dark - 0.19)
+    assert(window:GetTheme().Accent == base.Accent and window.wallpaperStyle.Sample == nil)
+    assert(window:SetBackgroundPosition(Vector2.zero, 2))
+    assert(probeReads == 50 and releases == 2)
     local category = window:CreateCategory({ Title = "Settings" })
     local arrow = category.Button:FindFirstChild("lucide:chevron-down", true)
     local tab = category:CreateTab({ Title = "Display", Icon = "lucide:house" })
     local glyph = tab.Button.NavigationIcon:FindFirstChild("lucide:house", true)
-    local base = window:GetTheme()
     assert(window:SetBackground({
         Image = uri,
         Host = host,
@@ -194,7 +219,7 @@ local function checkStyle(library, gui)
     assert(glyph.ImageColor3 ~= custom and window:GetTheme().Sidebar ~= custom)
     assert(window:SetBackground({ Image = uri, Host = host, Target = "Sidebar", AutoColors = false }))
     assert(glyph.ImageColor3 == custom and arrow.ImageColor3 == custom and window:GetTheme().Sidebar == custom)
-    assert(reads == 50 and released == 2)
+    assert(reads == 75 and released == 3)
     host.OpenImage = function()
         error("No pixel access")
     end
@@ -213,7 +238,7 @@ local function checkStyle(library, gui)
         }
     end
     assert(window:SetBackground({ Image = uri, AutoColors = true, Host = host }))
-    assert(released == 3 and window:GetTheme().Accent == custom)
+    assert(released == 4 and window:GetTheme().Accent == custom)
     assert(window:SetBackground({ Image = uri, ScaleType = "Fit", Transparency = 0 }))
     assert(not window:SetBackgroundPosition(Vector2.zero) and window.Wallpaper.ImageTransparency >= 0.85)
     assert(window:UseTheme("Graphite") and window.Wallpaper.ImageTransparency == 0)
@@ -280,6 +305,18 @@ local function checkCrop()
     style.Zoom = 2
     Wallpaper.contrast(layer, style, {}, "Graphite")
     assert(layer.ImageColor3.R < normal)
+    style.Grid, style.Exposure = table.create(25, 0), 0.7
+    for i = 1, 25 do
+        if (i - 1) % 5 >= 3 then
+            style.Grid[i] = 1
+        end
+    end
+    style.Position, style.Zoom = Vector2.zero, 3
+    Wallpaper.contrast(layer, style, {}, "Graphite")
+    local left = layer.ImageColor3.R
+    style.Position = Vector2.new(1, 0)
+    Wallpaper.contrast(layer, style, {}, "Graphite")
+    assert(layer.ImageColor3.R < left - 0.05)
     style.Sidebar, style.Exposure = true, 0.75
     Wallpaper.contrast(layer, style, { Text = Color3.new() }, "Light")
     assert(layer.ImageTransparency < 0.86 and layer.ImageTransparency >= 0.68)

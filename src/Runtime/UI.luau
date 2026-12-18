@@ -2,6 +2,7 @@ local Scope = require(script.Parent.Scope)
 local Material = require(script.Parent.Material)
 local Input = game:GetService("UserInputService")
 local UI = {}
+local bindPointer
 local buttonStyles = setmetatable({}, { __mode = "k" })
 
 UI.Color = table.freeze({
@@ -16,10 +17,10 @@ UI.Color = table.freeze({
     Edge = Color3.fromHex("747887"),
     Focus = Color3.fromHex("858F9F"),
 })
-local face = "rbxasset://fonts/families/BuilderSans.json"
-UI.Font = Font.new(face)
-UI.Medium = Font.new(face, Enum.FontWeight.Medium)
-UI.Bold = Font.new(face, Enum.FontWeight.Bold)
+local fontFamily = "rbxasset://fonts/families/BuilderSans.json"
+UI.Font = Font.new(fontFamily)
+UI.Medium = Font.new(fontFamily, Enum.FontWeight.Medium)
+UI.Bold = Font.new(fontFamily, Enum.FontWeight.Bold)
 
 function UI.New(class, parent, properties)
     local item = Instance.new(class)
@@ -60,6 +61,26 @@ function UI.Label(parent, content, x, y, w, h, size, color)
     })
 end
 
+UI.Metrics = table.freeze({ Control = 32, Touch = 44, Radius = 8, PopupInset = 8, PopupGap = 7 })
+
+function UI.ControlHeight(window, height)
+    return if window.Geometry.Tablet then UI.Metrics.Touch else height or UI.Metrics.Control
+end
+
+-- Small symbols keep their proportions within a larger press target.
+function UI.ButtonFace(button, window)
+    if not window.Geometry.Tablet then
+        return button
+    end
+    local w, h = button.Size.X.Offset, button.Size.Y.Offset
+    local face = UI.Frame(button, 0, 0, w, h, button.BackgroundColor3)
+    face.AnchorPoint = Vector2.new(0.5, 0.5)
+    face.Position = UDim2.fromScale(0.5, 0.5)
+    button.Size = UDim2.fromOffset(math.max(w, UI.Metrics.Touch), UI.Metrics.Touch)
+    button.BackgroundTransparency = 1
+    return face
+end
+
 function UI.Button(scope, parent, title, action, width, height)
     local button = UI.Round(
         UI.New("TextButton", parent, {
@@ -73,8 +94,9 @@ function UI.Button(scope, parent, title, action, width, height)
             BackgroundColor3 = UI.Color.Control,
             AutoButtonColor = false,
         }),
-        8
+        UI.Metrics.Radius
     )
+    local face = button
     local style = { Rest = UI.Color.Control, Hover = UI.Color.Hover, Pressed = UI.Color.Edge, Motion = nil }
     local hovered, pressed, styled, focused = false, false, false, false
     local function paint(transition)
@@ -83,19 +105,20 @@ function UI.Button(scope, parent, title, action, width, height)
             style.Motion:Play(
                 scope,
                 transition or (if pressed then "Press" else "Hover"),
-                button,
+                face,
                 { BackgroundColor3 = color }
             )
         else
-            button.BackgroundColor3 = color
+            face.BackgroundColor3 = color
         end
     end
-    buttonStyles[button] = function(rest, hover, press, motion, transition)
+    buttonStyles[button] = function(rest, hover, press, motion, transition, target)
+        face = target or button
         local first = not styled
         styled = true
         style.Rest, style.Hover, style.Pressed, style.Motion = rest, hover, press, motion
         if first then
-            button.BackgroundColor3 = rest
+            face.BackgroundColor3 = rest
             scope:Connect(button.SelectionGained, function()
                 focused = true
                 paint()
@@ -104,24 +127,24 @@ function UI.Button(scope, parent, title, action, width, height)
                 focused = false
                 paint()
             end)
-            scope:Connect(button.InputBegan, function(input)
-                if
-                    input.UserInputType == Enum.UserInputType.MouseButton1
-                    or input.UserInputType == Enum.UserInputType.Touch
-                then
-                    pressed = true
-                    paint()
+            -- Track the original pointer through release outside the button,
+            -- cancellation and focus loss. An unrelated finger cannot release it.
+            bindPointer(scope, button, function()
+                if not button.Interactable then
+                    return nil
+                end
+                pressed = true
+                paint()
+                return function() end, function()
+                    if pressed then
+                        pressed = false
+                        paint()
+                    end
                 end
             end)
-            scope:Connect(button.InputEnded, function(input)
-                if
-                    pressed
-                    and (
-                        input.UserInputType == Enum.UserInputType.MouseButton1
-                        or input.UserInputType == Enum.UserInputType.Touch
-                    )
-                then
-                    pressed = false
+            scope:Connect(button:GetPropertyChangedSignal("Interactable"), function()
+                if not button.Interactable then
+                    pressed, hovered, focused = false, false, false
                     paint()
                 end
             end)
@@ -140,7 +163,7 @@ function UI.Button(scope, parent, title, action, width, height)
         action(...)
     end)
     scope:Connect(button.MouseEnter, function()
-        hovered = true
+        hovered = button.Interactable
         paint()
     end)
     scope:Connect(button.MouseLeave, function()
@@ -150,10 +173,10 @@ function UI.Button(scope, parent, title, action, width, height)
     return button
 end
 
-function UI.StyleButton(button, rest, hover, pressed, motion, transition)
+function UI.StyleButton(button, rest, hover, pressed, motion, transition, target)
     local paint = buttonStyles[button]
     if paint then
-        paint(rest, hover, pressed, motion, transition)
+        paint(rest, hover, pressed, motion, transition, target)
     else
         button.BackgroundColor3 = rest
     end
@@ -298,6 +321,68 @@ function UI.Entry(parent, initial, x, y, w, h)
     )
 end
 
+-- A native touch scrollbar fades out after a gesture. Keep the page position
+-- visible in the existing right gutter without obscuring or intercepting rows.
+function UI.BindScrollIndicator(scope, page, window)
+    local track, thumb
+    local function tint(colors)
+        local color = colors.Muted or UI.Color.Muted
+        page.ScrollBarImageColor3 = color
+        if track then
+            track.BackgroundColor3 = color
+            thumb.BackgroundColor3 = color
+        end
+    end
+    local function update()
+        local touch = window.Geometry.TouchMode ~= nil
+        local thickness = if touch then 0 else 2
+        if page.ScrollBarThickness ~= thickness then
+            page.ScrollBarThickness = thickness
+        end
+        local height, canvas = page.AbsoluteWindowSize.Y, page.AbsoluteCanvasSize.Y
+        if not touch or not page.Visible or height < 24 or canvas <= height + 1 then
+            if track then
+                track.Visible = false
+            end
+            return
+        end
+        if not track then
+            track = UI.Frame(window.Root, 0, 0, 3, 0, UI.Color.Muted, 2)
+            track.Name = "PageScrollIndicator"
+            track.BackgroundTransparency = 0.86
+            thumb = UI.Frame(track, 0, 0, 4, 0, UI.Color.Muted, 2)
+            thumb.Name = "ScrollThumb"
+            thumb.BackgroundTransparency = 0.36
+            tint(window.Theme.Colors)
+        end
+        local length = math.clamp(height / canvas, math.min(0.75, 20 / height), 0.75)
+        local progress = math.clamp(page.CanvasPosition.Y / (canvas - height), 0, 1)
+        track.Visible = true
+        track.Position = page.Position + UDim2.new(page.Size.X.Scale, page.Size.X.Offset - 4, 0, 0)
+        track.Size = UDim2.new(0, 3, page.Size.Y.Scale, page.Size.Y.Offset)
+        thumb.Size = UDim2.fromScale(1, length)
+        thumb.Position = UDim2.fromScale(0, progress * (1 - length))
+    end
+    scope:Give(function()
+        if track then
+            track:Destroy()
+        end
+    end)
+    for _, property in ipairs({
+        "CanvasPosition",
+        "AbsoluteCanvasSize",
+        "AbsoluteWindowSize",
+        "Visible",
+        "Position",
+        "Size",
+    }) do
+        scope:Connect(page:GetPropertyChangedSignal(property), update)
+    end
+    window.Theme:BindColors(scope, { Muted = true }, tint)
+    tint(window.Theme.Colors)
+    update()
+end
+
 function UI.Gradient(parent, colors, rotation, transparency)
     return UI.New("UIGradient", parent, {
         Color = colors,
@@ -327,9 +412,9 @@ local function dispatchPointer(input, ending)
                     == (if ending then Enum.UserInputType.MouseButton1 else Enum.UserInputType.MouseMovement)
             )
         if matches then
-            if ending then
+            if ending or (input and input.UserInputState == Enum.UserInputState.Cancel) then
                 release(gesture)
-                gesture.End(input)
+                gesture.End(if input and input.UserInputState ~= Enum.UserInputState.Cancel then input else nil)
             else
                 gesture.Update(input)
             end
@@ -337,7 +422,7 @@ local function dispatchPointer(input, ending)
     end
 end
 
-local function bindPointer(scope, target, begin)
+bindPointer = function(scope, target, begin)
     target.Active = true
     local current
     scope:Connect(target.InputBegan, function(input)
@@ -414,11 +499,37 @@ function UI.PointerGesture(scope, target, begin)
         if not update then
             return nil
         end
-        return function(changed)
-            update(Vector2.new(changed.Position.X, changed.Position.Y) - origin)
-        end,
-            finish
+        local last = origin
+        local function move(changed)
+            local point = Vector2.new(changed.Position.X, changed.Position.Y)
+            if point ~= last then
+                last = point
+                update(point - origin)
+            end
+        end
+        return move,
+            function(finalInput)
+                if finalInput then
+                    move(finalInput)
+                end
+                if finish and not scope.closed then
+                    finish(finalInput)
+                end
+            end
     end)
+end
+
+-- Overlay coordinates exclude the top inset, keyboard coordinates do not.
+function UI.PopupBounds(host)
+    local bounds = host.AbsoluteSize
+    if Input.OnScreenKeyboardVisible and Input.OnScreenKeyboardSize.Y > 0 then
+        local inset = game:GetService("GuiService"):GetGuiInset()
+        local bottom = Input.OnScreenKeyboardPosition.Y - host.AbsolutePosition.Y - inset.Y
+        if bottom > 2 * UI.Metrics.PopupInset then
+            return Vector2.new(bounds.X, math.min(bounds.Y, bottom))
+        end
+    end
+    return bounds
 end
 
 function UI.Popup(host, anchor, width, height, close, material, role, motion, owner)
@@ -435,32 +546,33 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
     local transition = if role == "Dialog" then "Dialog" else "Dropdown"
     panel.Active = true
     local scale = UI.New("UIScale", panel, {})
-    local destination
+    local destination, dismissing
+    local inset, gap = UI.Metrics.PopupInset, UI.Metrics.PopupGap
     local function position()
-        local bounds = cover.AbsoluteSize
-        if bounds.X <= 16 or bounds.Y <= 16 then
+        local bounds = UI.PopupBounds(cover)
+        if dismissing or bounds.X <= 2 * inset or bounds.Y <= 2 * inset then
             return
         end
-        local factor = math.min(1, (bounds.X - 16) / width, (bounds.Y - 16) / height)
+        local factor = math.min(1, (bounds.X - 2 * inset) / width, (bounds.Y - 2 * inset) / height)
         scale.Scale = factor
         local anchorOffset = anchor.AbsolutePosition - cover.AbsolutePosition
         local scaledWidth, scaledHeight = width * factor, height * factor
         local x = anchorOffset.X + anchor.AbsoluteSize.X - scaledWidth
-        local below = anchorOffset.Y + anchor.AbsoluteSize.Y + 7
-        local above = anchorOffset.Y - scaledHeight - 7
+        local below = anchorOffset.Y + anchor.AbsoluteSize.Y + gap
+        local above = anchorOffset.Y - scaledHeight - gap
         local y = below
-        if below + scaledHeight > bounds.Y - 8 then
-            local left = anchorOffset.X - scaledWidth - 8
-            local right = anchorOffset.X + anchor.AbsoluteSize.X + 8
-            if above < 8 and (left >= 8 or right + scaledWidth <= bounds.X - 8) then
-                x = if left >= 8 then left else right
+        if below + scaledHeight > bounds.Y - inset then
+            local left = anchorOffset.X - scaledWidth - gap
+            local right = anchorOffset.X + anchor.AbsoluteSize.X + gap
+            if above < inset and (left >= inset or right + scaledWidth <= bounds.X - inset) then
+                x = if left >= inset then left else right
                 y = anchorOffset.Y + (anchor.AbsoluteSize.Y - scaledHeight) / 2
-            elseif above >= 8 or anchorOffset.Y > bounds.Y - below then
+            elseif above >= inset or anchorOffset.Y > bounds.Y - below then
                 y = above
             end
         end
         local function place(value, size, limit, axis)
-            local low, high = 8, math.max(8, limit - size - 8)
+            local low, high = inset, math.max(inset, limit - size - inset)
             if owner then
                 local origin = owner.AbsolutePosition[axis] - cover.AbsolutePosition[axis]
                 local start = math.max(low, origin + 14)
@@ -486,6 +598,7 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
         motion:Enter(scope, transition, panel, UDim2.fromOffset(0, 4))
     end
     local function dismiss(animated)
+        dismissing = true
         if animated and motion and motion:Enabled(transition) and cover.Parent then
             cover.Interactable = false
             motion:Play(scope, transition, scale, { Scale = scale.Scale * 0.96 }, function()
@@ -494,6 +607,9 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
         else
             scope:Destroy()
         end
+    end
+    for _, property in ipairs({ "OnScreenKeyboardVisible", "OnScreenKeyboardPosition", "OnScreenKeyboardSize" }) do
+        scope:Connect(Input:GetPropertyChangedSignal(property), position)
     end
     scope:Connect(cover:GetPropertyChangedSignal("AbsoluteSize"), position)
     scope:Connect(anchor:GetPropertyChangedSignal("AbsolutePosition"), position)
@@ -515,7 +631,7 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
         end
     end)
     scope:Connect(Input.InputBegan, function(input)
-        if input.KeyCode == Enum.KeyCode.Escape and not Input:GetFocusedTextBox() then
+        if not dismissing and input.KeyCode == Enum.KeyCode.Escape and not Input:GetFocusedTextBox() then
             close()
         end
     end)

@@ -1,4 +1,4 @@
--- Host services are optional. Normal windows and pre-resolved images never use them.
+-- File and network adapters are optional. Resolved images only need pixel access.
 local Material = require(script.Parent.Material)
 
 local Wallpaper = {}
@@ -238,6 +238,7 @@ local function sample(bitmap)
     local size = bitmap.Size
     local total, weight = Vector3.zero, 0
     local light, peakLight = 0, 0
+    local grid = table.create(25)
     for y = 0, 4 do
         for x = 0, 4 do
             local point = Vector2.new(math.floor((x + 0.5) * size.X / 5), math.floor((y + 0.5) * size.Y / 5))
@@ -245,6 +246,7 @@ local function sample(bitmap)
             local r, g, b, a =
                 buffer.readu8(pixel, 0), buffer.readu8(pixel, 1), buffer.readu8(pixel, 2), buffer.readu8(pixel, 3)
             local luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) * a / (255 * 255)
+            grid[y * 5 + x + 1] = luminance
             light += luminance
             peakLight = math.max(peakLight, luminance)
             local peak = math.max(r, g, b)
@@ -258,14 +260,14 @@ local function sample(bitmap)
     local exposure = (peakLight + light / 25) / 2
     if weight > 0 then
         local rgb = total / (weight * 255)
-        return Color3.new(rgb.X, rgb.Y, rgb.Z), exposure
+        return Color3.new(rgb.X, rgb.Y, rgb.Z), exposure, grid
     end
-    return nil, exposure
+    return nil, exposure, grid
 end
 
 function Wallpaper.sample(image, host)
     local bitmap
-    local ok, color, exposure = pcall(function()
+    local ok, color, exposure, grid = pcall(function()
         if host and host.OpenImage then
             bitmap = host.OpenImage(image)
         else
@@ -278,7 +280,31 @@ function Wallpaper.sample(image, host)
             bitmap:Destroy()
         end)
     end
-    return if ok then color else nil, if ok then exposure else nil
+    return if ok then color else nil, if ok then exposure else nil, if ok then grid else nil
+end
+
+-- Weight each sample by the area of its cell visible in the current crop.
+-- A moving crop can raise protection over a bright patch without flickering
+-- at sample boundaries or changing the wallpaper-derived palette.
+local function cropExposure(style, ratio)
+    local exposure = style.Exposure or 0.5
+    if not style.Grid then
+        return exposure
+    end
+    local w = math.min(1, 1 / ratio) / style.Zoom
+    local h = math.min(1, ratio) / style.Zoom
+    local left, top = (1 - w) * style.Position.X, (1 - h) * style.Position.Y
+    local sum = 0
+    for y = 0, 4 do
+        local dy = math.min(top + h, (y + 1) / 5) - math.max(top, y / 5)
+        if dy > 0 then
+            for x = 0, 4 do
+                local dx = math.min(left + w, (x + 1) / 5) - math.max(left, x / 5)
+                sum += math.max(0, dx) * dy * style.Grid[y * 5 + x + 1]
+            end
+        end
+    end
+    return math.max(exposure, math.min(1, sum / (w * h)))
 end
 
 function Wallpaper.contrast(layer, style, colors, preset)
@@ -289,17 +315,18 @@ function Wallpaper.contrast(layer, style, colors, preset)
     -- A full-window photo sits behind unboxed headings. Limit its brightest
     -- possible contribution even after panning to an unsampled part of it.
     local minimum = if style.Sidebar then 0.54 else 0.63
-    local adaptive = minimum + (style.Exposure or 0.5) * 0.20
+    local exposure, extra = style.Exposure or 0.5, 0
     -- A portrait photo on a wide window can magnify a small, high-contrast
     -- detail across several rows. Fade tight crops without darkening normal ones.
     local box, size = layer.AbsoluteSize, style.Size
-    if dark and not style.Sidebar and size and style.Scale == Enum.ScaleType.Crop and box.X > 0 and box.Y > 0 then
+    if dark and size and style.Scale == Enum.ScaleType.Crop and box.X > 0 and box.Y > 0 then
         local ratio = (size.X / size.Y) / (box.X / box.Y)
         local coverage = math.min(ratio, 1 / ratio) / (style.Zoom * style.Zoom)
         local tight = math.clamp((0.60 - coverage) / 0.22, 0, 1)
-        adaptive += tight * 0.12
+        exposure = cropExposure(style, ratio)
+        extra = if style.Sidebar then 0 else tight * 0.12
     end
-    local dim = if dark then math.max(style.Dim, adaptive) else style.Dim
+    local dim = if dark then math.max(style.Dim, minimum + exposure * 0.20 + extra) else style.Dim
     if oled then
         dim = math.max(dim, 0.84)
     end

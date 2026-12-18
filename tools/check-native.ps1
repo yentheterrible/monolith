@@ -108,6 +108,12 @@ try {
             Story = 'MaterialMotion'; Size = '960x640'; Name = "MaterialMotion-$variant"; Test = $true
             Controls = @{ Bundle = $variant -eq 'Bundle' }; Actions = 'tests/material-motion.actions.json'; Selected = 'Focus retained'
         }
+        foreach ($size in @('844x390', '1366x966')) {
+            $captures += @{
+                Story = 'TouchOverflow'; Size = $size; Name = "TouchOverflow-$variant-$size"; Test = $true
+                Controls = @{ Bundle = $variant -eq 'Bundle' }; Device = 'touch'; Time = '1'; Selected = 'Overflow verified'
+            }
+        }
     }
     foreach ($viewport in @('667x375', '844x390', '852x393', '932x430', '1024x768')) {
         $captures += @{
