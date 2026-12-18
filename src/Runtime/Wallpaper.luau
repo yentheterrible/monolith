@@ -1,5 +1,8 @@
 -- Host services are optional. Normal windows and pre-resolved images never use them.
+local Material = require(script.Parent.Material)
+
 local Wallpaper = {}
+local defaultSidebar = Material.defaultColors().Sidebar
 local folder = "MonolithWallpapers"
 local maxBytes = 8 * 1024 * 1024
 
@@ -285,7 +288,12 @@ function Wallpaper.palette(layer, style)
             if dark and accent.G < 0.65 then
                 accent = accent:Lerp(Color3.new(1, 1, 1), (0.65 - accent.G) / (1 - accent.G))
             end
-            colors.Accent, colors.Focus = accent, accent
+            -- Keep the preset's sidebar brightness, especially for OLED and Light.
+            local _, _, value = (colors.Sidebar or defaultSidebar):ToHSV()
+            local tint = if dark then math.clamp(saturation, 0.48, 0.7) else math.clamp(saturation * 0.4, 0.16, 0.26)
+            colors.Sidebar = Color3.fromHSV(hue, tint, value)
+            colors.Accent, colors.Focus, colors.Icon = accent, accent, accent
+            colors.MutedIcon = accent:Lerp(colors.Muted or colors.Sidebar, 0.3)
         end
     end
     return colors

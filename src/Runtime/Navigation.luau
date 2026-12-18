@@ -381,8 +381,9 @@ function Navigation:CreateCategory(parent, options)
         local color = window.Theme:Color("Muted", C.Muted)
         label.TextColor3 = color
         label.TextTransparency = if button.Interactable then 0 else 0.42
-        UI.TintIcon(icon, window.Theme:Color("MutedIcon", color), label.TextTransparency)
-        UI.TintIcon(glyph, color, label.TextTransparency)
+        local iconColor = window.Theme:Color("MutedIcon", color)
+        UI.TintIcon(icon, iconColor, label.TextTransparency)
+        UI.TintIcon(glyph, iconColor, label.TextTransparency)
     end
     window.Theme:BindColors(category.Scope, { Muted = true, MutedIcon = true }, category.Paint)
     category.Scope:Give(function()

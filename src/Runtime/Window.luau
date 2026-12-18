@@ -2169,7 +2169,7 @@ local function themedRow(section, options, create)
             local text, muted = theme:Color("Text", C.Text), theme:Color("Muted", C.Muted)
             row.Label.SetTextColors(text, muted)
             row.Label.SetIconColor(theme:Color("Icon", muted))
-            UI.TintIcon(row.Disclosure, muted)
+            UI.TintIcon(row.Disclosure, theme:Color("MutedIcon", muted))
             if row.Value then
                 row.Value.TextColor3 = text
             end
@@ -2180,7 +2180,7 @@ local function themedRow(section, options, create)
         end
         theme:BindColors(
             scope,
-            { Text = true, Muted = true, Icon = true, Control = true, Group = true, Separator = true },
+            { Text = true, Muted = true, Icon = true, MutedIcon = true, Control = true, Group = true, Separator = true },
             paint
         )
         paint()

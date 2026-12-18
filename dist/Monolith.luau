@@ -17729,8 +17729,9 @@ function Navigation:CreateCategory(parent, options)
         local color = window.Theme:Color("Muted", C.Muted)
         label.TextColor3 = color
         label.TextTransparency = if button.Interactable then 0 else 0.42
-        UI.TintIcon(icon, window.Theme:Color("MutedIcon", color), label.TextTransparency)
-        UI.TintIcon(glyph, color, label.TextTransparency)
+        local iconColor = window.Theme:Color("MutedIcon", color)
+        UI.TintIcon(icon, iconColor, label.TextTransparency)
+        UI.TintIcon(glyph, iconColor, label.TextTransparency)
     end
     window.Theme:BindColors(category.Scope, { Muted = true, MutedIcon = true }, category.Paint)
     category.Scope:Give(function()
@@ -21561,7 +21562,10 @@ end
 
 factories["Runtime/Wallpaper"] = function()
 -- Host services are optional. Normal windows and pre-resolved images never use them.
+local Material = requireModule("Runtime/Material")
+
 local Wallpaper = {}
+local defaultSidebar = Material.defaultColors().Sidebar
 local folder = "MonolithWallpapers"
 local maxBytes = 8 * 1024 * 1024
 
@@ -21847,7 +21851,12 @@ function Wallpaper.palette(layer, style)
             if dark and accent.G < 0.65 then
                 accent = accent:Lerp(Color3.new(1, 1, 1), (0.65 - accent.G) / (1 - accent.G))
             end
-            colors.Accent, colors.Focus = accent, accent
+            -- Keep the preset's sidebar brightness, especially for OLED and Light.
+            local _, _, value = (colors.Sidebar or defaultSidebar):ToHSV()
+            local tint = if dark then math.clamp(saturation, 0.48, 0.7) else math.clamp(saturation * 0.4, 0.16, 0.26)
+            colors.Sidebar = Color3.fromHSV(hue, tint, value)
+            colors.Accent, colors.Focus, colors.Icon = accent, accent, accent
+            colors.MutedIcon = accent:Lerp(colors.Muted or colors.Sidebar, 0.3)
         end
     end
     return colors
@@ -24028,7 +24037,7 @@ local function themedRow(section, options, create)
             local text, muted = theme:Color("Text", C.Text), theme:Color("Muted", C.Muted)
             row.Label.SetTextColors(text, muted)
             row.Label.SetIconColor(theme:Color("Icon", muted))
-            UI.TintIcon(row.Disclosure, muted)
+            UI.TintIcon(row.Disclosure, theme:Color("MutedIcon", muted))
             if row.Value then
                 row.Value.TextColor3 = text
             end
@@ -24039,7 +24048,7 @@ local function themedRow(section, options, create)
         end
         theme:BindColors(
             scope,
-            { Text = true, Muted = true, Icon = true, Control = true, Group = true, Separator = true },
+            { Text = true, Muted = true, Icon = true, MutedIcon = true, Control = true, Group = true, Separator = true },
             paint
         )
         paint()

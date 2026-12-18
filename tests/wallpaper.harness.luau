@@ -131,6 +131,10 @@ local function checkStyle(library, gui)
         end,
     }
     local uri = "rbxassetid://12345"
+    local category = window:CreateCategory({ Title = "Settings" })
+    local arrow = category.Button:FindFirstChild("lucide:chevron-down", true)
+    local tab = category:CreateTab({ Title = "Display", Icon = "lucide:house" })
+    local glyph = tab.Button.NavigationIcon:FindFirstChild("lucide:house", true)
     local base = window:GetTheme()
     assert(window:SetBackground({
         Image = uri,
@@ -153,17 +157,43 @@ local function checkStyle(library, gui)
     assert(not window:SetBackground({ Image = uri, AutoColors = 1 }))
     assert(window:SetBackgroundPosition(Vector2.new(0.5, 0.5), 1))
     assert(layer.ImageRectSize == Vector2.zero and layer.ScaleType == Enum.ScaleType.Crop)
+    for _, preset in ipairs(window:GetThemePresets()) do
+        assert(window:UseTheme(preset))
+        local colors = window:GetTheme()
+        assert(
+            colors.Icon == colors.Accent and glyph.ImageColor3 == colors.Icon,
+            "Wallpaper navigation icon: " .. preset
+        )
+        assert(colors.MutedIcon ~= colors.Icon and colors.MutedIcon.G > colors.MutedIcon.B)
+        assert(arrow.ImageColor3 == colors.MutedIcon)
+        assert(colors.Sidebar.G > colors.Sidebar.B and colors.Sidebar.B > colors.Sidebar.R)
+        assert(window.Rail.MaterialLight.Color.Keypoints[2].Value == colors.Sidebar, "Wallpaper sidebar: " .. preset)
+        if preset == "OLED" then
+            assert(colors.Sidebar.G < 0.1)
+        elseif preset == "Light" then
+            assert(colors.Sidebar.G > 0.8)
+        end
+    end
     assert(window:UseTheme("Light") and window:GetTheme().Accent.G < accent.G)
     assert(layer.ImageTransparency >= 0.71 and reads == 25)
     local custom = Color3.fromHex("884433")
-    assert(window:SetTheme({ Accent = custom }))
+    assert(window:SetTheme({ Accent = custom, Icon = custom, MutedIcon = custom, Sidebar = custom }))
+    assert(glyph.ImageColor3 ~= custom and window:GetTheme().Sidebar ~= custom)
     assert(window:SetBackground(false))
     assert(window:GetTheme().Accent == custom and window:GetTheme().Text == Color3.fromHex("1C2635"))
+    assert(glyph.ImageColor3 == custom and window:GetTheme().MutedIcon == custom)
+    assert(window.Rail.MaterialLight.Color.Keypoints[2].Value == custom)
+    assert(window:SetBackground({ Image = uri, Host = host, Target = "Sidebar", AutoColors = true }))
+    assert(glyph.ImageColor3 ~= custom and window:GetTheme().Sidebar ~= custom)
+    assert(window:SetBackground({ Image = uri, Host = host, Target = "Sidebar", AutoColors = false }))
+    assert(glyph.ImageColor3 == custom and arrow.ImageColor3 == custom and window:GetTheme().Sidebar == custom)
+    assert(reads == 50 and released == 2)
     host.OpenImage = function()
         error("No pixel access")
     end
     assert(window:SetBackground({ Image = uri, AutoColors = true, Host = host, Transparency = 0.1 }))
     assert(window:GetTheme().Accent == custom and window.Wallpaper.ImageTransparency >= 0.71)
+    assert(window:GetTheme().Sidebar == custom and glyph.ImageColor3 == custom)
     host.OpenImage = function()
         return {
             Size = Vector2.new(1, 1),
@@ -176,7 +206,7 @@ local function checkStyle(library, gui)
         }
     end
     assert(window:SetBackground({ Image = uri, AutoColors = true, Host = host }))
-    assert(released == 2 and window:GetTheme().Accent == custom)
+    assert(released == 3 and window:GetTheme().Accent == custom)
     assert(window:SetBackground({ Image = uri, ScaleType = "Fit", Transparency = 0 }))
     assert(not window:SetBackgroundPosition(Vector2.zero) and window.Wallpaper.ImageTransparency == 0)
     window:Destroy()
