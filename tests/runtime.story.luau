@@ -1,5 +1,60 @@
 local storage = game:GetService("ReplicatedStorage")
 
+local function checkQueuedAutosave(Monolith, target)
+    local adapter = Monolith.MemoryStorage()
+    local window = Monolith.CreateWindow(target, { Storage = adapter, ProfileNamespace = "ui" })
+    local profiles = window.Profiles
+    local section = window:CreateTab({ Title = "Settings" }):Section({ Title = "Display" })
+    local size = section:Slider({ Title = "Size", Id = "size", Max = 20 })
+    assert(profiles:Save("first"))
+    assert(profiles:StartAutosave({ Name = "first", Delay = 0.05 }))
+
+    assert(size:SetValue(8))
+    assert(profiles:Rename("first", "renamed"))
+    task.wait(0.1)
+    assert(not adapter.Read("ui:first"), "Queued save recreated the original name")
+    assert(profiles:Inspect("renamed").values.size == 8, "Rename lost pending edits")
+
+    local remove = adapter.Delete
+    adapter.Delete = function(key)
+        if key == "ui:renamed" then
+            task.wait(0.08) -- Let the queued save come due before storage commits.
+        end
+        return remove(key)
+    end
+    assert(size:SetValue(10))
+    assert(profiles:Rename("renamed", "second"))
+    task.wait(0.1)
+    assert(not adapter.Read("ui:renamed") and not adapter.Read("ui:renamed:backup"))
+    assert(profiles:Inspect("second").values.size == 10, "Slow rename lost pending edits")
+
+    adapter.Delete = function(key)
+        if key == "ui:second" then
+            return false
+        end
+        return remove(key)
+    end
+    assert(size:SetValue(12))
+    assert(not profiles:Rename("second", "failed"))
+    task.wait(0.1)
+    assert(not adapter.Read("ui:failed") and not adapter.Read("ui:failed:backup"))
+    assert(profiles:Inspect("second").values.size == 12, "Failed rename dropped the queued save")
+    assert(size:SetValue(14))
+    assert(not profiles:Delete("second"))
+    task.wait(0.1)
+    assert(profiles:Inspect("second").values.size == 14, "Failed deletion dropped the queued save")
+
+    adapter.Delete = remove
+    assert(size:SetValue(16))
+    assert(profiles:Delete("second"))
+    task.wait(0.1)
+    assert(not adapter.Read("ui:second"), "Queued save recreated a deleted profile")
+    assert(size:SetValue(18))
+    task.wait(0.1)
+    assert(not adapter.Read("ui:second") and not adapter.Read("ui:second:backup"))
+    window:Destroy()
+end
+
 local function checkProfileAutomation(Monolith, target)
     local adapter = Monolith.MemoryStorage()
     adapter.Write("settings", '{"version":1,"values":{"old":3}}')
@@ -467,6 +522,8 @@ return function(target)
     checkBasicControls(require(storage.MonolithBundle), target)
     checkManagers(require(storage.Monolith), target)
     checkManagers(require(storage.MonolithBundle), target)
+    checkQueuedAutosave(require(storage.Monolith), target)
+    checkQueuedAutosave(require(storage.MonolithBundle), target)
     checkProfileAutomation(require(storage.Monolith), target)
     checkProfileAutomation(require(storage.MonolithBundle), target)
     check(require(storage.Monolith), target)

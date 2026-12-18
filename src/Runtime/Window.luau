@@ -1229,12 +1229,15 @@ function Window:SetVisible(visible)
             return false
         end
     else
+        -- Keep IsVisible false while close callbacks can try to acquire another modal.
+        self.Closing = true
         if self.Keybinds then
             self.Keybinds:Cancel()
         end
         self:_setDrawer(false)
         self:_closeModal()
         self:_closePopup()
+        self.Closing = false
         if self.Scope.closed or self.Destroying then
             return false
         end

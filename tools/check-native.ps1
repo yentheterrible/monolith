@@ -26,7 +26,7 @@ try {
     if ($LASTEXITCODE) { throw 'Luau compilation failed' }
 
     Write-Host 'Roblox engine emulator runtime tests'
-    $result = & "$cache/ree/ree.exe" run --offline --seconds 1 --rojo tests/runtime.project.json --mount ReplicatedStorage/RuntimeStory=tests/runtime.story.luau --harness tests/runtime.harness.luau
+    $result = & "$cache/ree/ree.exe" run --offline --seconds 3 --rojo tests/runtime.project.json --mount ReplicatedStorage/RuntimeStory=tests/runtime.story.luau --harness tests/runtime.harness.luau
     $report = $result | ConvertFrom-Json
     if ($LASTEXITCODE -or $report.status -ne 'ok' -or $report.errors -ne 0 -or $result -notmatch 'SourceAndBundlePassed') {
         throw 'Engine emulator assertions failed'
@@ -98,6 +98,12 @@ try {
         @{ Story = 'CommandPalette'; Size = '844x390'; Contained = 'CommandPalette' },
         @{ Story = 'DataControls'; Size = '320x568' }
     )
+    foreach ($variant in @('Source', 'Bundle')) {
+        $captures += @{
+            Story = 'ModalRestore'; Size = '1120x760'; Name = "ModalRestore-$variant"; Test = $true
+            Controls = @{ Bundle = $variant -eq 'Bundle' }; Actions = 'tests/modal-restore.actions.json'; Selected = 'Shortcut restored'
+        }
+    }
     foreach ($viewport in @('667x375', '844x390', '852x393', '932x430', '1024x768')) {
         $captures += @{
             Story = 'TopbarLauncher'; Size = $viewport; Device = 'touch'; Launcher = $true
@@ -150,7 +156,9 @@ try {
     foreach ($capture in $captures) {
         $name = if ($capture.Name) { $capture.Name } else { "$($capture.Story)-$($capture.Size)" }
         $destination = Join-Path $output $name
-        $renderArgs = @('render', '--offline', '--rojo', 'showcase.project.json', '--story', "examples/$($capture.Story).story.luau", '--dir', $destination, '--viewport', $capture.Size, '--scale', '1')
+        $project = if ($capture.Test) { 'tests/runtime.project.json' } else { 'showcase.project.json' }
+        $folder = if ($capture.Test) { 'tests' } else { 'examples' }
+        $renderArgs = @('render', '--offline', '--rojo', $project, '--story', "$folder/$($capture.Story).story.luau", '--dir', $destination, '--viewport', $capture.Size, '--scale', '1')
         if ($SceneOnly) { $renderArgs += '--no-png' }
         if ($capture.Actions) { $renderArgs += @('--actions', $capture.Actions) }
         if ($capture.ScrollTarget) { $renderArgs += @('--time', '4.5') }
@@ -183,14 +191,18 @@ try {
         $report = & tools/roblox-ui-renderer/rur-native.exe @renderArgs
         $renderStatus = $LASTEXITCODE
         $artifact = if ($SceneOnly) { 'scene.json' } else { 'render.png' }
-        $summary = $report | ConvertFrom-Json
-        if ($renderStatus -or $summary.status -ne 'ok' -or $summary.renderErrors.Count -or !(Test-Path (Join-Path $destination $artifact))) {
-            throw "Render failed for $destination ($($summary.renderErrors -join ', '))"
+        if (Test-Path $destination) {
+            $report | Set-Content -Encoding UTF8 (Join-Path $destination 'check-output.json')
         }
-        $report | Set-Content -Encoding UTF8 (Join-Path $destination 'check-output.json')
-        $scene = Get-Content -Raw (Join-Path $destination 'scene.json') | ConvertFrom-Json
+        $summary = $report | ConvertFrom-Json
+        $scenePath = Join-Path $destination 'scene.json'
+        $scene = if (Test-Path $scenePath) { Get-Content -Raw $scenePath | ConvertFrom-Json }
         if ($scene.diagnostics.unavailableFonts.Count) {
-            throw "Missing Studio fonts in $destination. Run ./tools/install-render-assets.ps1 in this PowerShell session."
+            $missing = $scene.diagnostics.unavailableFonts -join ', '
+            throw "Missing Studio fonts in $destination ($missing). Run ./tools/install-render-assets.ps1 in this PowerShell session."
+        }
+        if ($renderStatus -or $summary.status -ne 'ok' -or $summary.renderErrors.Count -or !$scene -or !(Test-Path (Join-Path $destination $artifact))) {
+            throw "Render failed for $destination. See renderer output and check-output.json. $($summary.renderErrors -join ', ')"
         }
         if ($capture.LandscapeFit) {
             $window = $scene.nodes | Where-Object { $_.name -eq 'MonolithWindow' -and $_.visible } | Select-Object -First 1
@@ -211,10 +223,21 @@ try {
             $body = $scene.nodes | Where-Object { $_.name -eq 'DialogDescriptionScroll' -and $_.visible }
             if (!$body) { throw "Missing scrolling dialog description in $destination" }
             $offset = $body.scroll.canvasPosition[1]
-            $apply = $scene.nodes | Where-Object { $_.path -like '*.Dialog.Apply' -and $_.visible }
-            if ($offset -le 0 -or ($body.scroll.canvas[3] - $offset) -gt ($body.scroll.window[3] + 1) -or
-                !$apply -or $apply.rect[1] -lt ($body.rect[1] + $body.rect[3])) {
-                throw "Expected touch scrolling to reveal the full dialog body while keeping the footer accessible in $destination"
+            $end = $body.scroll.canvas[3] - $body.scroll.window[3]
+            Write-Host "Landscape dialog scroll offset $offset of $end px"
+            if ($offset -le 0 -or [math]::Abs($end - $offset) -gt 1) {
+                throw "Touch scrolling did not reach the end of the dialog body in $destination"
+            }
+            $dialog = $scene.nodes | Where-Object { $_.name -eq 'Dialog' -and $_.visible }
+            foreach ($action in @('Cancel', 'Apply')) {
+                $button = $scene.nodes | Where-Object { $_.path -like "*.Dialog.$action" -and $_.class -eq 'TextButton' -and $_.visible }
+                if (!$button -or $button.rect[2] -le 0 -or $button.rect[3] -le 0 -or
+                    $button.rect[1] -lt ($body.rect[1] + $body.rect[3]) -or
+                    $button.rect[0] -lt $dialog.rect[0] -or
+                    ($button.rect[0] + $button.rect[2]) -gt ($dialog.rect[0] + $dialog.rect[2]) -or
+                    ($button.rect[1] + $button.rect[3]) -gt ($dialog.rect[1] + $dialog.rect[3])) {
+                    throw "Dialog action $action is missing or clipped in $destination"
+                }
             }
         }
         if ($capture.Launcher) {

@@ -68,6 +68,17 @@ jobs:
       - name: Verify standalone bundle and offline GUI scenes
         shell: pwsh
         run: ./tools/check-native.ps1 -StrictTypes -SceneOnly
+      - name: Upload native check diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-checks-failure
+          retention-days: 3
+          include-hidden-files: true
+          path: |
+            .dev-tools/checks/*/scene.json
+            .dev-tools/checks/*/check-output.json
+            .dev-tools/checks/*/render.png
 
   compare:
     needs: gallery

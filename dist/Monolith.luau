@@ -18644,6 +18644,7 @@ function Profiles.new(values, storage, namespace, options)
         DefaultProfile = options.DefaultProfile,
         Scope = Scope.new(),
         subscriptions = {},
+        profileMutations = 0,
     }, Profiles)
 end
 
@@ -18935,6 +18936,10 @@ function Profiles:_watch(control)
             task.cancel(self.pendingSave)
         end
         self.pendingSave = task.delay(self.autosaveDelay, function()
+            -- A storage adapter may yield past the debounce deadline.
+            while self.profileMutations > 0 do
+                task.wait()
+            end
             self.pendingSave = nil
             if self.autosaveName and not self.Scope.closed then
                 local saved, reason = self:Save(self.autosaveName)
@@ -19032,7 +19037,7 @@ function Profiles:Duplicate(source, destination)
     return self:_write(destination, copy)
 end
 
-function Profiles:Rename(source, destination)
+function Profiles:_renameStored(source, destination)
     local raw, reason = self:_read(source)
     if not raw then
         return false, reason or "Profile not found"
@@ -19056,9 +19061,9 @@ function Profiles:Rename(source, destination)
             return false, backupError
         end
     end
-    local removed, removeError = self:Delete(source)
+    local removed, removeError = self:_deleteStored(source)
     if not removed then
-        if not self:Delete(destination) then
+        if not self:_deleteStored(destination) then
             return false, "Rename failed and destination cleanup failed"
         end
         return false, removeError
@@ -19075,7 +19080,7 @@ function Profiles:_deleteKey(name, backup)
     return true
 end
 
-function Profiles:Delete(name)
+function Profiles:_deleteStored(name)
     if self.Scope.closed or not nameValid(name) then
         return false, "Invalid profile name"
     end
@@ -19096,6 +19101,26 @@ function Profiles:Delete(name)
         end
     end
     return ok, failure
+end
+
+function Profiles:Rename(source, destination)
+    self.profileMutations += 1
+    local ok, reason = self:_renameStored(source, destination)
+    self.profileMutations -= 1
+    if ok and self.autosaveName == source then
+        self.autosaveName = destination
+    end
+    return ok, reason
+end
+
+function Profiles:Delete(name)
+    self.profileMutations += 1
+    local ok, reason = self:_deleteStored(name)
+    self.profileMutations -= 1
+    if ok and self.autosaveName == name then
+        self:StopAutosave()
+    end
+    return ok, reason
 end
 
 function Profiles:List()
@@ -22766,12 +22791,15 @@ function Window:SetVisible(visible)
             return false
         end
     else
+        -- Keep IsVisible false while close callbacks can try to acquire another modal.
+        self.Closing = true
         if self.Keybinds then
             self.Keybinds:Cancel()
         end
         self:_setDrawer(false)
         self:_closeModal()
         self:_closePopup()
+        self.Closing = false
         if self.Scope.closed or self.Destroying then
             return false
         end
