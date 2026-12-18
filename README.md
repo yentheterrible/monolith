@@ -603,7 +603,7 @@ node tools/bundle.mjs
 node tools/bundle.mjs --check
 ```
 
-See the [changelog](CHANGELOG.md) for development progress and the [verification notes](docs/release-verification.md) for remaining release checks.
+For the native toolchain and verification commands, follow [Linux and Codex Cloud](docs/cloud-development.md) or [Windows](docs/native-development.md). See the [changelog](CHANGELOG.md) for development progress and the [verification notes](docs/release-verification.md) for remaining release checks.
 
 Issues, reproducible bug reports and constructive API feedback are welcome via [GitHub Issues](https://github.com/yentheterrible/monolith/issues).
 

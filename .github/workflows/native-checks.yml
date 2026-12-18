@@ -24,18 +24,30 @@ jobs:
       - name: Install software Vulkan and pinned renderer
         run: |
           sudo apt-get update
-          sudo apt-get install -y mesa-vulkan-drivers
-          curl -fsSL --retry 3 https://github.com/Anime-Vanguards/roblox-ui-renderer/releases/download/v0.21.0/rur-native-0.21.0-linux-x86_64.zip -o renderer.zip
-          echo 'f66023be5c894c97cb04085bbdf154927f70fa02460dd978d2853720c9797b2f  renderer.zip' | sha256sum -c -
-          mkdir -p .dev-tools/rur
-          unzip -q renderer.zip rur-native -d .dev-tools/rur
-          chmod +x .dev-tools/rur/rur-native
-          echo "XDG_RUNTIME_DIR=$(mktemp -d)" >> "$GITHUB_ENV"
-      - name: Install pinned Studio fonts and textures
-        shell: pwsh
-        run: ./tools/install-render-assets.ps1
+          sudo apt-get install -y mesa-vulkan-drivers libudev1 imagemagick
+          bash tools/setup-cloud.sh
       - name: Render native gallery
-        run: node tools/gallery.mjs render
+        run: |
+          source tools/cloud-env.sh
+          node tools/gallery.mjs render
+      - name: Exercise Linux runtime, scenes and exact pixel comparison
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          source tools/cloud-env.sh
+          pwsh -NoProfile -File tools/check-native.ps1 -StrictTypes -SceneOnly
+          baseline=.dev-tools/gallery
+          current=.dev-tools/comparison-test
+          for image in "$baseline"/*/render.png; do
+            target="$current/${image#"$baseline/"}"
+            mkdir -p "$(dirname "$target")"
+            cp "$image" "$target"
+          done
+          bash tools/compare-captures.sh "$baseline" "$current"
+          cp "$baseline/Theme-Light/render.png" "$current/Theme-OLED/render.png"
+          if bash tools/compare-captures.sh "$baseline" "$current"; then
+            echo 'Pixel comparison accepted different themes.' >&2
+            exit 1
+          fi
       - uses: actions/upload-artifact@v7
         if: always()
         with:
