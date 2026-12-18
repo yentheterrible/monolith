@@ -2,7 +2,6 @@ local Scope = require(script.Parent.Scope)
 local Material = require(script.Parent.Material)
 local Input = game:GetService("UserInputService")
 local UI = {}
-local bindPointer
 local buttonStyles = setmetatable({}, { __mode = "k" })
 
 UI.Color = table.freeze({
@@ -81,8 +80,10 @@ function UI.ButtonFace(button, window)
     return face
 end
 
-function UI.Button(scope, parent, title, action, width, height)
-    local button = UI.Round(
+-- Tabs and recycled rows paint their own state. Installing the generic
+-- hover handler as well would let it overwrite the themed selection color.
+function UI.ButtonBase(parent, title, width, height)
+    return UI.Round(
         UI.New("TextButton", parent, {
             Name = title,
             Text = title,
@@ -96,6 +97,10 @@ function UI.Button(scope, parent, title, action, width, height)
         }),
         UI.Metrics.Radius
     )
+end
+
+function UI.Button(scope, parent, title, action, width, height)
+    local button = UI.ButtonBase(parent, title, width, height)
     local face = button
     local style = { Rest = UI.Color.Control, Hover = UI.Color.Hover, Pressed = UI.Color.Edge, Motion = nil }
     local hovered, pressed, styled, focused = false, false, false, false
@@ -127,19 +132,10 @@ function UI.Button(scope, parent, title, action, width, height)
                 focused = false
                 paint()
             end)
-            -- Track the original pointer through release outside the button,
-            -- cancellation and focus loss. An unrelated finger cannot release it.
-            bindPointer(scope, button, function()
-                if not button.Interactable then
-                    return nil
-                end
-                pressed = true
-                paint()
-                return function() end, function()
-                    if pressed then
-                        pressed = false
-                        paint()
-                    end
+            UI.BindPress(scope, button, function(down)
+                if pressed ~= down then
+                    pressed = down
+                    paint()
                 end
             end)
             scope:Connect(button:GetPropertyChangedSignal("Interactable"), function()
@@ -422,7 +418,7 @@ local function dispatchPointer(input, ending)
     end
 end
 
-bindPointer = function(scope, target, begin)
+local function bindPointer(scope, target, begin)
     target.Active = true
     local current
     scope:Connect(target.InputBegan, function(input)
@@ -467,6 +463,20 @@ bindPointer = function(scope, target, begin)
         if current then
             release(current)
             current = nil
+        end
+    end)
+end
+
+-- Capture the initiating pointer until it ends, even outside the hit
+-- target. Other fingers must not release a held button.
+function UI.BindPress(scope, button, change)
+    bindPointer(scope, button, function()
+        if not button.Interactable then
+            return nil
+        end
+        change(true)
+        return function() end, function()
+            change(false)
         end
     end)
 end

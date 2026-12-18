@@ -636,13 +636,15 @@ function Controls.Dropdown(section, options)
         local activeIndex = indices[handle:GetValue()]
         for slot = 1, math.min(#choices, visibleRows + 1) do
             local entry = { Index = 0, Hovered = false, Selected = false }
-            local button = UI.Button(scope, scroll, "", function()
+            local pressedIndex: number?
+            local button = UI.ButtonBase(scroll, "", 158, rowHeight)
+            scope:Connect(button.Activated, function()
                 local choice = choices[entry.Index]
-                if close == dismiss and choice and (not entry.PressedIndex or entry.PressedIndex == entry.Index) then
+                if close == dismiss and choice and (not pressedIndex or pressedIndex == entry.Index) then
                     dismiss(true)
                     handle:SetValue(choice)
                 end
-            end, 158, rowHeight)
+            end)
             button.TextTransparency = 1
             button.Selectable = false
             local label = UI.Label(button, "", 10, 0, 115, rowHeight, 16)
@@ -668,7 +670,7 @@ function Controls.Dropdown(section, options)
                     input.UserInputType == Enum.UserInputType.Touch
                     or input.UserInputType == Enum.UserInputType.MouseButton1
                 then
-                    entry.PressedIndex = entry.Index
+                    pressedIndex = entry.Index
                 end
             end)
             scope:Connect(button.MouseEnter, function()

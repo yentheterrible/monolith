@@ -108,6 +108,10 @@ try {
             Story = 'MaterialMotion'; Size = '960x640'; Name = "MaterialMotion-$variant"; Test = $true
             Controls = @{ Bundle = $variant -eq 'Bundle' }; Actions = 'tests/material-motion.actions.json'; Selected = 'Focus retained'
         }
+        $captures += @{
+            Story = 'PressRelease'; Size = '960x640'; Name = "PressRelease-$variant"; Test = $true; Time = '2.1'
+            Controls = @{ Bundle = $variant -eq 'Bundle' }; Actions = 'tests/press-release.actions.json'; Selected = 'Release verified'
+        }
         foreach ($size in @('844x390', '1366x966')) {
             $captures += @{
                 Story = 'TouchOverflow'; Size = $size; Name = "TouchOverflow-$variant-$size"; Test = $true

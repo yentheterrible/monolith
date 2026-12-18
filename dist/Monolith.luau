@@ -14178,13 +14178,15 @@ function Controls.Dropdown(section, options)
         local activeIndex = indices[handle:GetValue()]
         for slot = 1, math.min(#choices, visibleRows + 1) do
             local entry = { Index = 0, Hovered = false, Selected = false }
-            local button = UI.Button(scope, scroll, "", function()
+            local pressedIndex: number?
+            local button = UI.ButtonBase(scroll, "", 158, rowHeight)
+            scope:Connect(button.Activated, function()
                 local choice = choices[entry.Index]
-                if close == dismiss and choice and (not entry.PressedIndex or entry.PressedIndex == entry.Index) then
+                if close == dismiss and choice and (not pressedIndex or pressedIndex == entry.Index) then
                     dismiss(true)
                     handle:SetValue(choice)
                 end
-            end, 158, rowHeight)
+            end)
             button.TextTransparency = 1
             button.Selectable = false
             local label = UI.Label(button, "", 10, 0, 115, rowHeight, 16)
@@ -14210,7 +14212,7 @@ function Controls.Dropdown(section, options)
                     input.UserInputType == Enum.UserInputType.Touch
                     or input.UserInputType == Enum.UserInputType.MouseButton1
                 then
-                    entry.PressedIndex = entry.Index
+                    pressedIndex = entry.Index
                 end
             end)
             scope:Connect(button.MouseEnter, function()
@@ -21120,7 +21122,6 @@ local Scope = requireModule("Runtime/Scope")
 local Material = requireModule("Runtime/Material")
 local Input = game:GetService("UserInputService")
 local UI = {}
-local bindPointer
 local buttonStyles = setmetatable({}, { __mode = "k" })
 
 UI.Color = table.freeze({
@@ -21199,8 +21200,10 @@ function UI.ButtonFace(button, window)
     return face
 end
 
-function UI.Button(scope, parent, title, action, width, height)
-    local button = UI.Round(
+-- Tabs and recycled rows paint their own state. Installing the generic
+-- hover handler as well would let it overwrite the themed selection color.
+function UI.ButtonBase(parent, title, width, height)
+    return UI.Round(
         UI.New("TextButton", parent, {
             Name = title,
             Text = title,
@@ -21214,6 +21217,10 @@ function UI.Button(scope, parent, title, action, width, height)
         }),
         UI.Metrics.Radius
     )
+end
+
+function UI.Button(scope, parent, title, action, width, height)
+    local button = UI.ButtonBase(parent, title, width, height)
     local face = button
     local style = { Rest = UI.Color.Control, Hover = UI.Color.Hover, Pressed = UI.Color.Edge, Motion = nil }
     local hovered, pressed, styled, focused = false, false, false, false
@@ -21245,19 +21252,10 @@ function UI.Button(scope, parent, title, action, width, height)
                 focused = false
                 paint()
             end)
-            -- Track the original pointer through release outside the button,
-            -- cancellation and focus loss. An unrelated finger cannot release it.
-            bindPointer(scope, button, function()
-                if not button.Interactable then
-                    return nil
-                end
-                pressed = true
-                paint()
-                return function() end, function()
-                    if pressed then
-                        pressed = false
-                        paint()
-                    end
+            UI.BindPress(scope, button, function(down)
+                if pressed ~= down then
+                    pressed = down
+                    paint()
                 end
             end)
             scope:Connect(button:GetPropertyChangedSignal("Interactable"), function()
@@ -21540,7 +21538,7 @@ local function dispatchPointer(input, ending)
     end
 end
 
-bindPointer = function(scope, target, begin)
+local function bindPointer(scope, target, begin)
     target.Active = true
     local current
     scope:Connect(target.InputBegan, function(input)
@@ -21585,6 +21583,20 @@ bindPointer = function(scope, target, begin)
         if current then
             release(current)
             current = nil
+        end
+    end)
+end
+
+-- Capture the initiating pointer until it ends, even outside the hit
+-- target. Other fingers must not release a held button.
+function UI.BindPress(scope, button, change)
+    bindPointer(scope, button, function()
+        if not button.Interactable then
+            return nil
+        end
+        change(true)
+        return function() end, function()
+            change(false)
         end
     end)
 end
@@ -24175,11 +24187,12 @@ end
 function Window:_createTab(options, parent)
     self.Navigation:Validate(parent, options)
     local tab = setmetatable({ Window = self, Title = options.Title, order = 0, Scope = Scope.new() }, Tab)
-    local button = UI.Button(tab.Scope, self.Nav, "", function()
+    local button = UI.ButtonBase(self.Nav, "", RAIL - 18, 43)
+    tab.Scope:Connect(button.Activated, function()
         if not self:SelectTab(tab) and self.Compact and self.Active == tab then
             self:_setDrawer(false)
         end
-    end, RAIL - 18, 43)
+    end)
     button.Name = options.Title
     button.BackgroundTransparency = 1
     button.Size = UDim2.new(1, 0, 0, 43)
@@ -24230,7 +24243,7 @@ function Window:_createTab(options, parent)
         local transition = if selected ~= wasSelected then "Navigation" elseif pressed then "Press" else "Hover"
         wasSelected = selected
         local theme = self.Theme
-        local highlight = hovered or focused
+        local highlight = hovered or focused or pressed
         local color = if pressed
             then theme:Color("Pressed", C.Hover)
             elseif selected then theme:Color("Selected", C.Hover)
@@ -24274,21 +24287,9 @@ function Window:_createTab(options, parent)
         focused, pressed = false, false
         paint()
     end)
-    tab.Scope:Connect(button.InputBegan, function(input)
-        if
-            button.Interactable
-            and (
-                input.UserInputType == Enum.UserInputType.Touch
-                or input.UserInputType == Enum.UserInputType.MouseButton1
-            )
-        then
-            pressed = true
-            paint()
-        end
-    end)
-    tab.Scope:Connect(button.InputEnded, function()
-        if pressed then
-            pressed = false
+    UI.BindPress(tab.Scope, button, function(down)
+        if pressed ~= down then
+            pressed = down
             paint()
         end
     end)
@@ -24948,18 +24949,9 @@ function Chrome.Build(window, root, rail, settings)
                 focused, pressed = false, false
                 entry.Paint()
             end)
-            scope:Connect(button.InputBegan, function(input)
-                if
-                    input.UserInputType == Enum.UserInputType.MouseButton1
-                    or input.UserInputType == Enum.UserInputType.Touch
-                then
-                    pressed = true
-                    entry.Paint()
-                end
-            end)
-            scope:Connect(button.InputEnded, function()
-                if pressed then
-                    pressed = false
+            UI.BindPress(scope, button, function(down)
+                if pressed ~= down then
+                    pressed = down
                     entry.Paint()
                 end
             end)

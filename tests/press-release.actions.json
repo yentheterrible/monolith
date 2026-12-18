@@ -1,0 +1,39 @@
+[
+  {
+    "t": 0.3,
+    "type": "drag",
+    "from": {
+      "node": "Apply"
+    },
+    "to": {
+      "node": "Apply",
+      "offset": {
+        "x": -180,
+        "y": 0
+      }
+    },
+    "duration": 0.48,
+    "steps": 12
+  },
+  {
+    "t": 1.1,
+    "type": "drag",
+    "from": {
+      "node": "Video"
+    },
+    "to": {
+      "node": "Video",
+      "offset": {
+        "x": 240,
+        "y": 0
+      }
+    },
+    "duration": 0.48,
+    "steps": 12
+  },
+  {
+    "t": 1.75,
+    "type": "click",
+    "node": "Apply"
+  }
+]

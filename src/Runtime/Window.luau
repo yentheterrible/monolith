@@ -1737,11 +1737,12 @@ end
 function Window:_createTab(options, parent)
     self.Navigation:Validate(parent, options)
     local tab = setmetatable({ Window = self, Title = options.Title, order = 0, Scope = Scope.new() }, Tab)
-    local button = UI.Button(tab.Scope, self.Nav, "", function()
+    local button = UI.ButtonBase(self.Nav, "", RAIL - 18, 43)
+    tab.Scope:Connect(button.Activated, function()
         if not self:SelectTab(tab) and self.Compact and self.Active == tab then
             self:_setDrawer(false)
         end
-    end, RAIL - 18, 43)
+    end)
     button.Name = options.Title
     button.BackgroundTransparency = 1
     button.Size = UDim2.new(1, 0, 0, 43)
@@ -1792,7 +1793,7 @@ function Window:_createTab(options, parent)
         local transition = if selected ~= wasSelected then "Navigation" elseif pressed then "Press" else "Hover"
         wasSelected = selected
         local theme = self.Theme
-        local highlight = hovered or focused
+        local highlight = hovered or focused or pressed
         local color = if pressed
             then theme:Color("Pressed", C.Hover)
             elseif selected then theme:Color("Selected", C.Hover)
@@ -1836,21 +1837,9 @@ function Window:_createTab(options, parent)
         focused, pressed = false, false
         paint()
     end)
-    tab.Scope:Connect(button.InputBegan, function(input)
-        if
-            button.Interactable
-            and (
-                input.UserInputType == Enum.UserInputType.Touch
-                or input.UserInputType == Enum.UserInputType.MouseButton1
-            )
-        then
-            pressed = true
-            paint()
-        end
-    end)
-    tab.Scope:Connect(button.InputEnded, function()
-        if pressed then
-            pressed = false
+    UI.BindPress(tab.Scope, button, function(down)
+        if pressed ~= down then
+            pressed = down
             paint()
         end
     end)

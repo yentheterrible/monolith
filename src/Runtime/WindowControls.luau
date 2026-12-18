@@ -175,18 +175,9 @@ function Chrome.Build(window, root, rail, settings)
                 focused, pressed = false, false
                 entry.Paint()
             end)
-            scope:Connect(button.InputBegan, function(input)
-                if
-                    input.UserInputType == Enum.UserInputType.MouseButton1
-                    or input.UserInputType == Enum.UserInputType.Touch
-                then
-                    pressed = true
-                    entry.Paint()
-                end
-            end)
-            scope:Connect(button.InputEnded, function()
-                if pressed then
-                    pressed = false
+            UI.BindPress(scope, button, function(down)
+                if pressed ~= down then
+                    pressed = down
                     entry.Paint()
                 end
             end)
