@@ -319,7 +319,13 @@ local function checkCrop()
     assert(layer.ImageColor3.R < left - 0.05)
     style.Sidebar, style.Exposure = true, 0.75
     Wallpaper.contrast(layer, style, { Text = Color3.new() }, "Light")
-    assert(layer.ImageTransparency < 0.86 and layer.ImageTransparency >= 0.68)
+    assert(layer.ImageTransparency < 0.86 and layer.ImageTransparency >= 0.82)
+    style.Exposure = 1
+    Wallpaper.contrast(layer, style, { Text = Color3.new() }, "Light")
+    assert(layer.ImageTransparency >= 0.82)
+    style.Alpha = 0.95
+    Wallpaper.contrast(layer, style, { Text = Color3.new() }, "Light")
+    assert(layer.ImageTransparency >= 0.95)
 end
 
 return function()

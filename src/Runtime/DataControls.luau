@@ -57,7 +57,7 @@ end
 
 local function pager(scope, panel, width, y, size, getCount, paint, layout)
     local page = 1
-    local caption = UI.Label(panel, "", 44, y, width - 88, 44, 13, C.Muted)
+    local caption = UI.Label(panel, "", 44, y, width - 88, 44, 15, C.Muted)
     caption.TextXAlignment = Enum.TextXAlignment.Center
     local previous, nextButton
     local function update()
@@ -212,7 +212,7 @@ return function(Controls, row, make)
         local search = UI.Entry(panel, "", 0, 0, width, 36)
         UI.BindFocus(scope, section.Window, search, 0.5)
         search.PlaceholderText = "Filter rows..."
-        search.TextSize = 14
+        search.TextSize = 15
         search.TextXAlignment = Enum.TextXAlignment.Left
         UI.New("UIPadding", search, { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) })
         local heading = UI.Frame(panel, 0, 42, width, 44, C.Control, 6)
@@ -282,7 +282,7 @@ return function(Controls, row, make)
             button.Position = UDim2.fromOffset(column.X, 0)
             button.BackgroundTransparency = 1
             button.FontFace = UI.Medium
-            button.TextSize = 14
+            button.TextSize = 15
             button.TextXAlignment = Enum.TextXAlignment.Left
             UI.New("UIPadding", button, { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) })
             button.TextTruncate = Enum.TextTruncate.AtEnd
@@ -300,7 +300,7 @@ return function(Controls, row, make)
             background.BackgroundTransparency = if index % 2 == 0 then 0.4 else 0.1
             for col, column in ipairs(columns) do
                 local padding = math.min(8, column.Width / 6)
-                local label = UI.Label(background, "", column.X + padding, 0, column.Width - padding * 2, 33, 14)
+                local label = UI.Label(background, "", column.X + padding, 0, column.Width - padding * 2, 33, 15)
                 label.TextTruncate = Enum.TextTruncate.AtEnd
                 labels[col] = label
             end

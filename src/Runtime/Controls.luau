@@ -571,23 +571,28 @@ function Controls.Dropdown(section, options)
         end
         local touch = window.Compact or Input.TouchEnabled
         local rowHeight = if touch then UI.Metrics.Touch else 34
+        local width = 170
         local visibleRows = math.min(#choices, 6)
         if touch then
-            -- Keep full-height choices on short screens. If neither side fits
-            -- two rows, the popup can sit beside the anchor instead.
+            -- Use the full height beside the field when it saves a swipe.
+            -- UI.Popup tries above and below first if the entire list fits.
             local bounds = UI.PopupBounds(window.Overlay)
-            local top = control.AbsolutePosition.Y - window.Overlay.AbsolutePosition.Y
+            local offset = control.AbsolutePosition - window.Overlay.AbsolutePosition
+            local side = math.max(offset.X, bounds.X - offset.X - control.AbsoluteSize.X)
+            local top = offset.Y
             local bottom = bounds.Y - top - control.AbsoluteSize.Y
             local margin = UI.Metrics.PopupInset + UI.Metrics.PopupGap + 12
             local available = math.floor((math.max(top, bottom) - margin) / rowHeight)
             local full = math.floor((bounds.Y - 2 * UI.Metrics.PopupInset - 12) / rowHeight)
-            visibleRows = math.min(visibleRows, if available >= 2 then available else math.max(1, full))
+            local beside = side >= width + UI.Metrics.PopupGap + UI.Metrics.PopupInset
+            visibleRows = math.min(visibleRows, math.max(1, if beside or available < 2 then full else available))
         end
-        local panel, scope, finish = UI.Popup(window.Overlay, control, 170, visibleRows * rowHeight + 12, function()
+        local chrome = window.Root:FindFirstChild("WindowControls") or window.Rail:FindFirstChild("WindowControls")
+        local panel, scope, finish = UI.Popup(window.Overlay, control, width, visibleRows * rowHeight + 12, function()
             if close then
                 close(true)
             end
-        end, window.Material, "Dropdown", window.Motion)
+        end, window.Material, "Dropdown", window.Motion, nil, chrome)
         handle.Scope:Own(scope)
         local function dismiss(animated)
             if scope.closed or close ~= dismiss then
@@ -622,9 +627,10 @@ function Controls.Dropdown(section, options)
             BorderSizePixel = 0,
             BackgroundTransparency = 1,
             CanvasSize = UDim2.fromOffset(0, #choices * rowHeight),
-            ScrollBarThickness = if touch then 4 else 2,
+            ScrollBarThickness = if #choices > visibleRows then 2 else 0,
+            ScrollingEnabled = #choices > visibleRows,
             ScrollBarImageColor3 = window.Theme:Color("Muted", C.Muted),
-            ScrollBarImageTransparency = 0.15,
+            ScrollBarImageTransparency = if touch then 0.5 else 0.15,
             ScrollingDirection = Enum.ScrollingDirection.Y,
         })
         local entries = {}

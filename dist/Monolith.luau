@@ -12511,17 +12511,17 @@ return function(Controls, row, make)
         end, arrayEqual)
         local annotated = type(options.Category) == "string"
         local width, height = 210, if annotated then 68 else 88
-        local inset = if annotated then 49 else 8
+        local inset = if annotated then 55 else 8
         local headroom = if bars and annotated then 16 else 0
         local plot = UI.Frame(nil, 0, 0, width, 110 + headroom, C.Surface, 7)
         plot.Size = UDim2.new(1, 0, 0, 110 + headroom)
         local drawing = UI.Frame(plot, inset, if annotated then 9 + headroom else 5, width - 16, height)
         drawing.Name = "ChartDrawing"
-        drawing.Size = UDim2.new(1, if annotated then -76 else -16, 0, height)
+        drawing.Size = UDim2.new(1, if annotated then -82 else -16, 0, height)
         local ticks, labels, readings = {}, {}, {}
         if annotated then
             for i = 0, 2 do
-                local tick = UI.Label(plot, "", 3, 5 + headroom + i * (height - 8) / 2, 40, 16, 12, C.Muted)
+                local tick = UI.Label(plot, "", 3, 5 + headroom + i * (height - 8) / 2, 46, 16, 14, C.Muted)
                 tick.TextXAlignment = Enum.TextXAlignment.Right
                 tick.TextTruncate = Enum.TextTruncate.AtEnd
                 table.insert(ticks, tick)
@@ -12534,7 +12534,7 @@ return function(Controls, row, make)
                 line.BackgroundTransparency = 0.4
             end
         end
-        local footer = UI.Label(plot, "", 8, 92 + headroom, width - 16, 16, 12, C.Muted)
+        local footer = UI.Label(plot, "", 8, 92 + headroom, width - 16, 16, 14, C.Muted)
         footer.Size = UDim2.new(1, -16, 0, 16)
         local units = if type(options.Unit) == "string" and options.Unit ~= "" then " " .. options.Unit else ""
         footer.TextTruncate = Enum.TextTruncate.AtEnd
@@ -12592,7 +12592,7 @@ return function(Controls, row, make)
                     local x = if bars then (i - 0.5) * w / #value else 3 + (i - 1) / math.max(1, #value - 1) * (w - 6)
                     local label = labels[i]
                     if not label then
-                        label = UI.Label(plot, "", 0, 0, 46, 16, 12)
+                        label = UI.Label(plot, "", 0, 0, 46, 16, 14)
                         label.TextXAlignment = Enum.TextXAlignment.Center
                         label.TextTruncate = Enum.TextTruncate.AtEnd
                         labels[i] = label
@@ -14113,23 +14113,28 @@ function Controls.Dropdown(section, options)
         end
         local touch = window.Compact or Input.TouchEnabled
         local rowHeight = if touch then UI.Metrics.Touch else 34
+        local width = 170
         local visibleRows = math.min(#choices, 6)
         if touch then
-            -- Keep full-height choices on short screens. If neither side fits
-            -- two rows, the popup can sit beside the anchor instead.
+            -- Use the full height beside the field when it saves a swipe.
+            -- UI.Popup tries above and below first if the entire list fits.
             local bounds = UI.PopupBounds(window.Overlay)
-            local top = control.AbsolutePosition.Y - window.Overlay.AbsolutePosition.Y
+            local offset = control.AbsolutePosition - window.Overlay.AbsolutePosition
+            local side = math.max(offset.X, bounds.X - offset.X - control.AbsoluteSize.X)
+            local top = offset.Y
             local bottom = bounds.Y - top - control.AbsoluteSize.Y
             local margin = UI.Metrics.PopupInset + UI.Metrics.PopupGap + 12
             local available = math.floor((math.max(top, bottom) - margin) / rowHeight)
             local full = math.floor((bounds.Y - 2 * UI.Metrics.PopupInset - 12) / rowHeight)
-            visibleRows = math.min(visibleRows, if available >= 2 then available else math.max(1, full))
+            local beside = side >= width + UI.Metrics.PopupGap + UI.Metrics.PopupInset
+            visibleRows = math.min(visibleRows, math.max(1, if beside or available < 2 then full else available))
         end
-        local panel, scope, finish = UI.Popup(window.Overlay, control, 170, visibleRows * rowHeight + 12, function()
+        local chrome = window.Root:FindFirstChild("WindowControls") or window.Rail:FindFirstChild("WindowControls")
+        local panel, scope, finish = UI.Popup(window.Overlay, control, width, visibleRows * rowHeight + 12, function()
             if close then
                 close(true)
             end
-        end, window.Material, "Dropdown", window.Motion)
+        end, window.Material, "Dropdown", window.Motion, nil, chrome)
         handle.Scope:Own(scope)
         local function dismiss(animated)
             if scope.closed or close ~= dismiss then
@@ -14164,9 +14169,10 @@ function Controls.Dropdown(section, options)
             BorderSizePixel = 0,
             BackgroundTransparency = 1,
             CanvasSize = UDim2.fromOffset(0, #choices * rowHeight),
-            ScrollBarThickness = if touch then 4 else 2,
+            ScrollBarThickness = if #choices > visibleRows then 2 else 0,
+            ScrollingEnabled = #choices > visibleRows,
             ScrollBarImageColor3 = window.Theme:Color("Muted", C.Muted),
-            ScrollBarImageTransparency = 0.15,
+            ScrollBarImageTransparency = if touch then 0.5 else 0.15,
             ScrollingDirection = Enum.ScrollingDirection.Y,
         })
         local entries = {}
@@ -14695,7 +14701,7 @@ end
 
 local function pager(scope, panel, width, y, size, getCount, paint, layout)
     local page = 1
-    local caption = UI.Label(panel, "", 44, y, width - 88, 44, 13, C.Muted)
+    local caption = UI.Label(panel, "", 44, y, width - 88, 44, 15, C.Muted)
     caption.TextXAlignment = Enum.TextXAlignment.Center
     local previous, nextButton
     local function update()
@@ -14850,7 +14856,7 @@ return function(Controls, row, make)
         local search = UI.Entry(panel, "", 0, 0, width, 36)
         UI.BindFocus(scope, section.Window, search, 0.5)
         search.PlaceholderText = "Filter rows..."
-        search.TextSize = 14
+        search.TextSize = 15
         search.TextXAlignment = Enum.TextXAlignment.Left
         UI.New("UIPadding", search, { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) })
         local heading = UI.Frame(panel, 0, 42, width, 44, C.Control, 6)
@@ -14920,7 +14926,7 @@ return function(Controls, row, make)
             button.Position = UDim2.fromOffset(column.X, 0)
             button.BackgroundTransparency = 1
             button.FontFace = UI.Medium
-            button.TextSize = 14
+            button.TextSize = 15
             button.TextXAlignment = Enum.TextXAlignment.Left
             UI.New("UIPadding", button, { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) })
             button.TextTruncate = Enum.TextTruncate.AtEnd
@@ -14938,7 +14944,7 @@ return function(Controls, row, make)
             background.BackgroundTransparency = if index % 2 == 0 then 0.4 else 0.1
             for col, column in ipairs(columns) do
                 local padding = math.min(8, column.Width / 6)
-                local label = UI.Label(background, "", column.X + padding, 0, column.Width - padding * 2, 33, 14)
+                local label = UI.Label(background, "", column.X + padding, 0, column.Width - padding * 2, 33, 15)
                 label.TextTruncate = Enum.TextTruncate.AtEnd
                 labels[col] = label
             end
@@ -21463,19 +21469,19 @@ function UI.BindScrollIndicator(scope, page, window)
             return
         end
         if not track then
-            track = UI.Frame(window.Root, 0, 0, 3, 0, UI.Color.Muted, 2)
+            track = UI.Frame(window.Root, 0, 0, 2, 0, UI.Color.Muted, 1)
             track.Name = "PageScrollIndicator"
-            track.BackgroundTransparency = 0.86
-            thumb = UI.Frame(track, 0, 0, 4, 0, UI.Color.Muted, 2)
+            track.BackgroundTransparency = 1
+            thumb = UI.Frame(track, 0, 0, 2, 0, UI.Color.Muted, 1)
             thumb.Name = "ScrollThumb"
-            thumb.BackgroundTransparency = 0.36
+            thumb.BackgroundTransparency = 0.5
             tint(window.Theme.Colors)
         end
         local length = math.clamp(height / canvas, math.min(0.75, 20 / height), 0.75)
         local progress = math.clamp(page.CanvasPosition.Y / (canvas - height), 0, 1)
         track.Visible = true
         track.Position = page.Position + UDim2.new(page.Size.X.Scale, page.Size.X.Offset - 4, 0, 0)
-        track.Size = UDim2.new(0, 3, page.Size.Y.Scale, page.Size.Y.Offset)
+        track.Size = UDim2.new(0, 2, page.Size.Y.Scale, page.Size.Y.Offset)
         thumb.Size = UDim2.fromScale(1, length)
         thumb.Position = UDim2.fromScale(0, progress * (1 - length))
     end
@@ -21662,7 +21668,7 @@ function UI.PopupBounds(host)
     return bounds
 end
 
-function UI.Popup(host, anchor, width, height, close, material, role, motion, owner)
+function UI.Popup(host, anchor, width, height, close, material, role, motion, owner, avoid)
     local scope = Scope.new()
     local cover = UI.New("TextButton", host, {
         Name = "PopupShield",
@@ -21696,7 +21702,11 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
             local right = anchorOffset.X + anchor.AbsoluteSize.X + gap
             if above < inset and (left >= inset or right + scaledWidth <= bounds.X - inset) then
                 x = if left >= inset then left else right
-                y = anchorOffset.Y + (anchor.AbsoluteSize.Y - scaledHeight) / 2
+                -- Align the nearest ends when opening beside a touch field.
+                y = if avoid and anchorOffset.Y > bounds.Y - below
+                    then below - scaledHeight
+                    elseif avoid then anchorOffset.Y - gap
+                    else anchorOffset.Y + (anchor.AbsoluteSize.Y - scaledHeight) / 2
             elseif above >= inset or anchorOffset.Y > bounds.Y - below then
                 y = above
             end
@@ -21713,8 +21723,27 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
             end
             return math.clamp(value, low, high)
         end
-        local nextPosition =
-            UDim2.fromOffset(place(x, scaledWidth, bounds.X, "X"), place(y, scaledHeight, bounds.Y, "Y"))
+        x = place(x, scaledWidth, bounds.X, "X")
+        y = place(y, scaledHeight, bounds.Y, "Y")
+        -- Keep the whole controls hit area clear, including the popup entry tween.
+        if avoid and avoid.Parent and avoid.Visible and avoid.AbsoluteSize.X > 0 then
+            local start = avoid.AbsolutePosition - cover.AbsolutePosition
+            local edge = start + avoid.AbsoluteSize
+            local left, right = start.X - gap - scaledWidth, edge.X + gap
+            local top, bottom = start.Y - gap - scaledHeight, edge.Y + gap
+            if x > left and x < right and y > top and y < bottom then
+                if left >= inset and (right + scaledWidth > bounds.X - inset or x - left <= right - x) then
+                    x = left
+                elseif right + scaledWidth <= bounds.X - inset then
+                    x = right
+                elseif bottom + scaledHeight <= bounds.Y - inset then
+                    y = bottom
+                elseif top >= inset then
+                    y = top
+                end
+            end
+        end
+        local nextPosition = UDim2.fromOffset(x, y)
         if destination ~= nextPosition then
             if motion then
                 motion:Cancel(panel)
@@ -21747,6 +21776,10 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
     if owner then
         scope:Connect(owner:GetPropertyChangedSignal("AbsolutePosition"), position)
         scope:Connect(owner:GetPropertyChangedSignal("AbsoluteSize"), position)
+    end
+    if avoid then
+        scope:Connect(avoid:GetPropertyChangedSignal("AbsolutePosition"), position)
+        scope:Connect(avoid:GetPropertyChangedSignal("AbsoluteSize"), position)
     end
     scope:Connect(cover.Activated, function(input)
         local point = input.Position
@@ -22412,7 +22445,8 @@ function Wallpaper.contrast(layer, style, colors, preset)
     end
     local brightness = 1 - dim
     layer.ImageColor3 = Color3.new(brightness, brightness, brightness)
-    local veil = if style.Sidebar and style.Exposure then 0.86 - 0.18 * style.Exposure else 0.86
+    -- Keep dark sidebar labels readable across light photos with mixed detail.
+    local veil = if style.Sidebar and style.Exposure then 0.89 - 0.07 * style.Exposure else 0.86
     layer.ImageTransparency = if contrast then 1 elseif not dark then math.max(style.Alpha, veil) else style.Alpha
     return dark
 end
@@ -23014,8 +23048,8 @@ function Window.new(parent, options)
             else UDim2.new(1, -18, 1, -navTop - (if landscape then 8 else 13))
         navLayout.FillDirection = if horizontal then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical
         navLayout.Padding = UDim.new(0, navGap)
-        navBar.ScrollBarThickness = if landscape then 3 else 2
-        navBar.ScrollBarImageTransparency = if landscape then 0.25 else 0.65
+        navBar.ScrollBarThickness = 2
+        navBar.ScrollBarImageTransparency = if landscape then 0.5 else 0.65
         navBar.ScrollingDirection = if horizontal then Enum.ScrollingDirection.X else Enum.ScrollingDirection.Y
         navBar.AutomaticCanvasSize = if horizontal then Enum.AutomaticSize.X else Enum.AutomaticSize.Y
         navBar.CanvasPosition = if changedNavigation then Vector2.zero else navBar.CanvasPosition
@@ -23164,7 +23198,15 @@ function Window.new(parent, options)
     local resize = UI.Frame(root, 0, 0, 17, 17)
     resize.Name = "WindowResizeGrip"
     resize.ZIndex = 5
-    local grip = drawSymbol(resize, "Resize", C.Muted, if Mobile.IsTouch() then 24 else 16)
+    local grip = drawSymbol(resize, "Resize", C.Muted, 16)
+    local handle = UI.Frame(resize, 0, 0, 17, 4, theme:Color("Muted", C.Muted), 2)
+    theme:BindColors(scope, { Muted = true }, function(currentPalette)
+        handle.BackgroundColor3 = currentPalette.Muted or C.Muted
+    end)
+    handle.Name = "TouchResizeHandle"
+    handle.AnchorPoint = Vector2.new(0.5, 0.5)
+    handle.Position = UDim2.fromScale(0.5, 0.5)
+    handle.Rotation = -45
     local gripHovered, resizing = false, false
     refreshResizeGrip = function()
         local touch = geometry.TouchMode ~= nil
@@ -23172,7 +23214,9 @@ function Window.new(parent, options)
         resize.Size = UDim2.fromOffset(size, size)
         resize.Position = UDim2.new(1, -size, 1, -size)
         resize.Visible = geometry:CanResize()
-        grip.Visible = resize.Visible and (touch or gripHovered or resizing)
+        grip.Visible = not touch and (gripHovered or resizing)
+        handle.Visible = touch
+        handle.BackgroundTransparency = if resizing then 0 else 0.36
     end
     scope:Connect(resize.MouseEnter, function()
         gripHovered = true

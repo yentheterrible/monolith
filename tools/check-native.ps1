@@ -115,7 +115,7 @@ try {
         foreach ($size in @('844x390', '1366x966')) {
             $captures += @{
                 Story = 'TouchOverflow'; Size = $size; Name = "TouchOverflow-$variant-$size"; Test = $true
-                Controls = @{ Bundle = $variant -eq 'Bundle' }; Device = 'touch'; Time = '1'; Selected = 'Overflow verified'
+                Controls = @{ Bundle = $variant -eq 'Bundle' }; Device = 'touch'; Play = $true; Time = '1.4'; Selected = 'Overflow verified'
             }
         }
     }
@@ -218,6 +218,11 @@ try {
         }
         if ($renderStatus -or $summary.status -ne 'ok' -or $summary.renderErrors.Count -or !$scene -or !(Test-Path (Join-Path $destination $artifact))) {
             throw "Render failed for $destination. See renderer output and check-output.json. $($summary.renderErrors -join ', ')"
+        }
+        if ($capture.Story -eq 'ChartDetails') {
+            $rail = $scene.nodes | Where-Object { $_.visible -and $_.name -eq 'WindowSidebar' }
+            $plots = @($scene.nodes | Where-Object { $_.visible -and $_.name -eq 'ChartDrawing' })
+            if ($rail -or $plots.Count -ne 2) { throw "Expected two charts without a sidebar in $destination" }
         }
         if ($capture.LandscapeFit) {
             $window = $scene.nodes | Where-Object { $_.name -eq 'MonolithWindow' -and $_.visible } | Select-Object -First 1

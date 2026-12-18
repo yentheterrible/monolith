@@ -3,12 +3,12 @@ local Monolith = require(game:GetService("ReplicatedStorage"):WaitForChild("Mono
 return function(target)
     local window = Monolith.CreateWindow(target, {
         Title = "Drift",
-        Subtitle = "Time trial",
-        Branding = { Icon = "lucide:activity", IconColor = Color3.fromHex("F7C082") },
+        Navigation = { Mode = "None" },
+        Size = Vector2.new(716, 510),
         Theme = { Accent = Color3.fromHex("F7C082") },
     })
     local section = window
-        :CreateTab({ Title = "Lap timing", Icon = "lucide:activity" })
+        :CreateTab({ Title = "Drift · Lap timing" })
         :Section({ Title = "Harbor circuit", Description = "Practice session  ·  8 laps" })
     section:LineChart({
         Title = "Lap time",

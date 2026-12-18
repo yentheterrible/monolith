@@ -582,17 +582,17 @@ return function(Controls, row, make)
         end, arrayEqual)
         local annotated = type(options.Category) == "string"
         local width, height = 210, if annotated then 68 else 88
-        local inset = if annotated then 49 else 8
+        local inset = if annotated then 55 else 8
         local headroom = if bars and annotated then 16 else 0
         local plot = UI.Frame(nil, 0, 0, width, 110 + headroom, C.Surface, 7)
         plot.Size = UDim2.new(1, 0, 0, 110 + headroom)
         local drawing = UI.Frame(plot, inset, if annotated then 9 + headroom else 5, width - 16, height)
         drawing.Name = "ChartDrawing"
-        drawing.Size = UDim2.new(1, if annotated then -76 else -16, 0, height)
+        drawing.Size = UDim2.new(1, if annotated then -82 else -16, 0, height)
         local ticks, labels, readings = {}, {}, {}
         if annotated then
             for i = 0, 2 do
-                local tick = UI.Label(plot, "", 3, 5 + headroom + i * (height - 8) / 2, 40, 16, 12, C.Muted)
+                local tick = UI.Label(plot, "", 3, 5 + headroom + i * (height - 8) / 2, 46, 16, 14, C.Muted)
                 tick.TextXAlignment = Enum.TextXAlignment.Right
                 tick.TextTruncate = Enum.TextTruncate.AtEnd
                 table.insert(ticks, tick)
@@ -605,7 +605,7 @@ return function(Controls, row, make)
                 line.BackgroundTransparency = 0.4
             end
         end
-        local footer = UI.Label(plot, "", 8, 92 + headroom, width - 16, 16, 12, C.Muted)
+        local footer = UI.Label(plot, "", 8, 92 + headroom, width - 16, 16, 14, C.Muted)
         footer.Size = UDim2.new(1, -16, 0, 16)
         local units = if type(options.Unit) == "string" and options.Unit ~= "" then " " .. options.Unit else ""
         footer.TextTruncate = Enum.TextTruncate.AtEnd
@@ -663,7 +663,7 @@ return function(Controls, row, make)
                     local x = if bars then (i - 0.5) * w / #value else 3 + (i - 1) / math.max(1, #value - 1) * (w - 6)
                     local label = labels[i]
                     if not label then
-                        label = UI.Label(plot, "", 0, 0, 46, 16, 12)
+                        label = UI.Label(plot, "", 0, 0, 46, 16, 14)
                         label.TextXAlignment = Enum.TextXAlignment.Center
                         label.TextTruncate = Enum.TextTruncate.AtEnd
                         labels[i] = label

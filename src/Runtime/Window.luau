@@ -564,8 +564,8 @@ function Window.new(parent, options)
             else UDim2.new(1, -18, 1, -navTop - (if landscape then 8 else 13))
         navLayout.FillDirection = if horizontal then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical
         navLayout.Padding = UDim.new(0, navGap)
-        navBar.ScrollBarThickness = if landscape then 3 else 2
-        navBar.ScrollBarImageTransparency = if landscape then 0.25 else 0.65
+        navBar.ScrollBarThickness = 2
+        navBar.ScrollBarImageTransparency = if landscape then 0.5 else 0.65
         navBar.ScrollingDirection = if horizontal then Enum.ScrollingDirection.X else Enum.ScrollingDirection.Y
         navBar.AutomaticCanvasSize = if horizontal then Enum.AutomaticSize.X else Enum.AutomaticSize.Y
         navBar.CanvasPosition = if changedNavigation then Vector2.zero else navBar.CanvasPosition
@@ -714,7 +714,15 @@ function Window.new(parent, options)
     local resize = UI.Frame(root, 0, 0, 17, 17)
     resize.Name = "WindowResizeGrip"
     resize.ZIndex = 5
-    local grip = drawSymbol(resize, "Resize", C.Muted, if Mobile.IsTouch() then 24 else 16)
+    local grip = drawSymbol(resize, "Resize", C.Muted, 16)
+    local handle = UI.Frame(resize, 0, 0, 17, 4, theme:Color("Muted", C.Muted), 2)
+    theme:BindColors(scope, { Muted = true }, function(currentPalette)
+        handle.BackgroundColor3 = currentPalette.Muted or C.Muted
+    end)
+    handle.Name = "TouchResizeHandle"
+    handle.AnchorPoint = Vector2.new(0.5, 0.5)
+    handle.Position = UDim2.fromScale(0.5, 0.5)
+    handle.Rotation = -45
     local gripHovered, resizing = false, false
     refreshResizeGrip = function()
         local touch = geometry.TouchMode ~= nil
@@ -722,7 +730,9 @@ function Window.new(parent, options)
         resize.Size = UDim2.fromOffset(size, size)
         resize.Position = UDim2.new(1, -size, 1, -size)
         resize.Visible = geometry:CanResize()
-        grip.Visible = resize.Visible and (touch or gripHovered or resizing)
+        grip.Visible = not touch and (gripHovered or resizing)
+        handle.Visible = touch
+        handle.BackgroundTransparency = if resizing then 0 else 0.36
     end
     scope:Connect(resize.MouseEnter, function()
         gripHovered = true

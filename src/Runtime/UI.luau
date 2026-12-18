@@ -343,19 +343,19 @@ function UI.BindScrollIndicator(scope, page, window)
             return
         end
         if not track then
-            track = UI.Frame(window.Root, 0, 0, 3, 0, UI.Color.Muted, 2)
+            track = UI.Frame(window.Root, 0, 0, 2, 0, UI.Color.Muted, 1)
             track.Name = "PageScrollIndicator"
-            track.BackgroundTransparency = 0.86
-            thumb = UI.Frame(track, 0, 0, 4, 0, UI.Color.Muted, 2)
+            track.BackgroundTransparency = 1
+            thumb = UI.Frame(track, 0, 0, 2, 0, UI.Color.Muted, 1)
             thumb.Name = "ScrollThumb"
-            thumb.BackgroundTransparency = 0.36
+            thumb.BackgroundTransparency = 0.5
             tint(window.Theme.Colors)
         end
         local length = math.clamp(height / canvas, math.min(0.75, 20 / height), 0.75)
         local progress = math.clamp(page.CanvasPosition.Y / (canvas - height), 0, 1)
         track.Visible = true
         track.Position = page.Position + UDim2.new(page.Size.X.Scale, page.Size.X.Offset - 4, 0, 0)
-        track.Size = UDim2.new(0, 3, page.Size.Y.Scale, page.Size.Y.Offset)
+        track.Size = UDim2.new(0, 2, page.Size.Y.Scale, page.Size.Y.Offset)
         thumb.Size = UDim2.fromScale(1, length)
         thumb.Position = UDim2.fromScale(0, progress * (1 - length))
     end
@@ -542,7 +542,7 @@ function UI.PopupBounds(host)
     return bounds
 end
 
-function UI.Popup(host, anchor, width, height, close, material, role, motion, owner)
+function UI.Popup(host, anchor, width, height, close, material, role, motion, owner, avoid)
     local scope = Scope.new()
     local cover = UI.New("TextButton", host, {
         Name = "PopupShield",
@@ -576,7 +576,11 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
             local right = anchorOffset.X + anchor.AbsoluteSize.X + gap
             if above < inset and (left >= inset or right + scaledWidth <= bounds.X - inset) then
                 x = if left >= inset then left else right
-                y = anchorOffset.Y + (anchor.AbsoluteSize.Y - scaledHeight) / 2
+                -- Align the nearest ends when opening beside a touch field.
+                y = if avoid and anchorOffset.Y > bounds.Y - below
+                    then below - scaledHeight
+                    elseif avoid then anchorOffset.Y - gap
+                    else anchorOffset.Y + (anchor.AbsoluteSize.Y - scaledHeight) / 2
             elseif above >= inset or anchorOffset.Y > bounds.Y - below then
                 y = above
             end
@@ -593,8 +597,27 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
             end
             return math.clamp(value, low, high)
         end
-        local nextPosition =
-            UDim2.fromOffset(place(x, scaledWidth, bounds.X, "X"), place(y, scaledHeight, bounds.Y, "Y"))
+        x = place(x, scaledWidth, bounds.X, "X")
+        y = place(y, scaledHeight, bounds.Y, "Y")
+        -- Keep the whole controls hit area clear, including the popup entry tween.
+        if avoid and avoid.Parent and avoid.Visible and avoid.AbsoluteSize.X > 0 then
+            local start = avoid.AbsolutePosition - cover.AbsolutePosition
+            local edge = start + avoid.AbsoluteSize
+            local left, right = start.X - gap - scaledWidth, edge.X + gap
+            local top, bottom = start.Y - gap - scaledHeight, edge.Y + gap
+            if x > left and x < right and y > top and y < bottom then
+                if left >= inset and (right + scaledWidth > bounds.X - inset or x - left <= right - x) then
+                    x = left
+                elseif right + scaledWidth <= bounds.X - inset then
+                    x = right
+                elseif bottom + scaledHeight <= bounds.Y - inset then
+                    y = bottom
+                elseif top >= inset then
+                    y = top
+                end
+            end
+        end
+        local nextPosition = UDim2.fromOffset(x, y)
         if destination ~= nextPosition then
             if motion then
                 motion:Cancel(panel)
@@ -627,6 +650,10 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
     if owner then
         scope:Connect(owner:GetPropertyChangedSignal("AbsolutePosition"), position)
         scope:Connect(owner:GetPropertyChangedSignal("AbsoluteSize"), position)
+    end
+    if avoid then
+        scope:Connect(avoid:GetPropertyChangedSignal("AbsolutePosition"), position)
+        scope:Connect(avoid:GetPropertyChangedSignal("AbsoluteSize"), position)
     end
     scope:Connect(cover.Activated, function(input)
         local point = input.Position

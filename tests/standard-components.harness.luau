@@ -61,6 +61,7 @@ local function check(library)
     local scroller = window.Overlay:FindFirstChild("DropdownOptions", true)
     assert(scroller and #scroller:GetChildren() <= 7, "Dropdown must bound row allocation")
     assert(scroller.CanvasSize.Y.Offset == 34000)
+    assert(scroller.ScrollingEnabled and scroller.ScrollBarThickness == 2)
     local mark = assert(scroller:FindFirstChild("SelectionMark", true))
     assert(mark.Visible and mark.Parent.Text == "Option 980")
     assert(mark.Parent:FindFirstChildWhichIsA("TextLabel").Text == "High Contrast Dark")
@@ -83,6 +84,10 @@ local function check(library)
     assert(dropdown:SetOptions({ "New", "Option 980" }))
     assert(dropdown:GetValue() == "Option 980" and dropdownChanges == 0)
     assert(window.Overlay:FindFirstChild("DropdownOptions", true) == nil)
+    assert(dropdown:Open())
+    local short = window.Overlay:FindFirstChild("DropdownOptions", true)
+    assert(not short.ScrollingEnabled and short.ScrollBarThickness == 0)
+    dropdown:Close()
     assert(not dropdown:SetOptions({ "" }))
     assert(dropdown:SetOptions({ "New", "Another" }))
     assert(dropdown:GetValue() == "New" and dropdownChanges == 1)
@@ -183,6 +188,14 @@ local function check(library)
         Rows = { { _search = "Alpha", Count = 1 }, { _search = "Beta", Count = 2 } },
     })
     assert(tableControl:GetVisibleCount() == 2)
+    local captionFound = false
+    for _, item in ipairs(tableControl.Root:GetDescendants()) do
+        if item:IsA("TextLabel") and (item.Text == "2 items" or item.Text == "Alpha") then
+            assert(item.TextSize >= 15)
+            captionFound = captionFound or item.Text == "2 items"
+        end
+    end
+    assert(captionFound)
     assert(tableControl:SetQuery("ALPHA") and tableControl:GetVisibleCount() == 1)
     assert(not tableControl:SetRows({ { _search = {} } }) and tableControl:GetVisibleCount() == 1)
     assert(tableControl:SetRows({ { _search = "Gamma", Count = 3 } }) and tableControl:GetVisibleCount() == 0)
@@ -225,6 +238,11 @@ local function check(library)
         end
     end
     assert(summary() == "Lap 2  ·  Minimum 10 km/h")
+    for _, item in ipairs(panel:GetChildren()) do
+        if item:IsA("TextLabel") then
+            assert(item.TextSize >= 14)
+        end
+    end
     local function hasLabel(name, expected)
         for _, item in ipairs(panel:GetChildren()) do
             if item:IsA("TextLabel") and item.Visible and item.Text == expected and (not name or item.Name == name) then

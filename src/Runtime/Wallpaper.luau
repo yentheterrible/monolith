@@ -332,7 +332,8 @@ function Wallpaper.contrast(layer, style, colors, preset)
     end
     local brightness = 1 - dim
     layer.ImageColor3 = Color3.new(brightness, brightness, brightness)
-    local veil = if style.Sidebar and style.Exposure then 0.86 - 0.18 * style.Exposure else 0.86
+    -- Keep dark sidebar labels readable across light photos with mixed detail.
+    local veil = if style.Sidebar and style.Exposure then 0.89 - 0.07 * style.Exposure else 0.86
     layer.ImageTransparency = if contrast then 1 elseif not dark then math.max(style.Alpha, veil) else style.Alpha
     return dark
 end
