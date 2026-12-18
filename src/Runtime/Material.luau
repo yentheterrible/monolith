@@ -15,7 +15,7 @@ export type Options = {
 }
 
 type BaseRole = "Window" | "Sidebar" | "Group" | "Popup"
-export type Role = BaseRole | "Dialog" | "Dropdown" | "Tooltip" | "Notification" | "ContextMenu"
+export type Role = BaseRole | "Palette" | "Dialog" | "Dropdown" | "Tooltip" | "Notification" | "ContextMenu"
 
 type TargetEntries = { [GuiObject]: { Role: Role, CustomColor: Color3? } }
 type Targets = typeof(setmetatable({} :: TargetEntries, { __mode = "k" }))
@@ -34,55 +34,48 @@ export type Settings = {
     Targets: Targets?,
 }
 
-type Profile = {
-    Base: Color3,
-    Highlight: Color3,
-    Shade: Color3,
+-- Theme roles provide pigment. The material defines how light and edges
+-- behave, so a Dropdown color override cannot turn a menu into a dialog.
+type Kind = "Foundation" | "Surface" | "Glass" | "Elevated"
+type Recipe = {
     Transmission: number,
     Angle: number,
-    HighlightAt: number?,
-    Rim: number?,
+    Highlight: number,
+    Shade: number,
+    Rim: number,
     Shadow: { number }?,
 }
 
--- Transmission is relative to the window. Child fills transmit the window
--- tint as well as the surroundings, while popups have less bleed-through.
-local profiles: { [string]: Profile } = {
-    Window = {
-        Base = Color3.fromHex("181819"),
-        Highlight = Color3.fromHex("242426"),
-        Shade = Color3.fromHex("131314"),
+local recipes: { [Kind]: Recipe } = {
+    Foundation = {
         Transmission = 1,
         Angle = 112,
-        HighlightAt = 0.16,
+        Highlight = 0.05,
+        Shade = 0.12,
         Rim = 0.58,
-        Shadow = { 44, 18, 0.29 },
+        Shadow = { 40, 16, 0.36 },
     },
-    Sidebar = {
-        Base = Color3.fromHex("232832"),
-        Highlight = Color3.fromHex("333B49"),
-        Shade = Color3.fromHex("1E222B"),
-        Transmission = 1.85,
-        Angle = 112,
-        Rim = 0.83,
-    },
-    Group = {
-        Base = Color3.fromHex("262629"),
-        Highlight = Color3.fromHex("2E2E31"),
-        Shade = Color3.fromHex("222225"),
-        Transmission = 0.88,
-        Rim = 0.80,
-        Angle = 105,
-    },
-    Popup = {
-        Base = Color3.fromHex("242630"),
-        Highlight = Color3.fromHex("323641"),
-        Shade = Color3.fromHex("1D2029"),
-        Transmission = 0.17,
-        Angle = 122,
-        Rim = 0.62,
-        Shadow = { 24, 10, 0.35 },
-    },
+    Surface = { Transmission = 0.45, Angle = 0, Highlight = 0, Shade = 0, Rim = 0.72 },
+    Glass = { Transmission = 1.35, Angle = 112, Highlight = 0.085, Shade = 0.09, Rim = 0.63, Shadow = { 18, 7, 0.50 } },
+    Elevated = { Transmission = 0, Angle = 96, Highlight = 0.048, Shade = 0.045, Rim = 0.43, Shadow = { 32, 12, 0.31 } },
+}
+local kinds: { [Role]: Kind } = {
+    Window = "Foundation",
+    Group = "Surface",
+    Sidebar = "Glass",
+    Dropdown = "Glass",
+    ContextMenu = "Glass",
+    Popup = "Glass",
+    Tooltip = "Glass",
+    Dialog = "Elevated",
+    Palette = "Elevated",
+    Notification = "Elevated",
+}
+local pigments: { [string]: Color3 } = {
+    Window = Color3.fromHex("181819"),
+    Sidebar = Color3.fromHex("232832"),
+    Group = Color3.fromHex("262629"),
+    Popup = Color3.fromHex("242630"),
 }
 local baseRoles: { [Role]: BaseRole } = {
     Window = "Window",
@@ -90,6 +83,7 @@ local baseRoles: { [Role]: BaseRole } = {
     Group = "Group",
     Popup = "Popup",
     Dialog = "Popup",
+    Palette = "Popup",
     Dropdown = "Popup",
     Tooltip = "Popup",
     Notification = "Popup",
@@ -131,18 +125,50 @@ end
 
 Material.Default = Material.new()
 
+local function shadow(target: GuiObject, settings: Settings, profile: { number }, bright: boolean)
+    if not settings.Shadows then
+        return
+    end
+    local supported, item = pcall(function()
+        return (target:FindFirstChild("MaterialShadow") :: UIShadow?) or Instance.new("UIShadow")
+    end)
+    if supported then
+        item.Name = "MaterialShadow"
+        item.BlurRadius = UDim.new(0, profile[1])
+        item.Color = (settings.Colors and settings.Colors.Shadow) or Color3.new()
+        item.Offset = UDim2.fromOffset(0, profile[2])
+        item.Transparency = if bright then 1 - (1 - profile[3]) * 0.34 else profile[3]
+        item.ShowBehindParent = true
+        item.Parent = target
+    end
+end
+
+-- Preserve text and fill overrides. Only the focused entry needs a shadow.
+local focusShadow = { 8, 2, 0.55 }
+function Material.focus(target: TextBox, settings: Settings, focused: boolean)
+    if focused then
+        target:SetAttribute("MonolithMaterial", "Elevated")
+        shadow(target, settings, focusShadow, target.BackgroundColor3.G > 0.85)
+    elseif target:GetAttribute("MonolithMaterial") == "Elevated" then
+        target:SetAttribute("MonolithMaterial", nil)
+        local effect = target:FindFirstChild("MaterialShadow")
+        if effect then
+            effect:Destroy()
+        end
+    end
+end
+
 function Material.apply(target: GuiObject, role: Role, settings: Settings, customColor: Color3?)
     local baseRole = baseRoles[role]
-    local profile = profiles[baseRole]
+    local kind: Kind = kinds[role]
+    local recipe = recipes[kind]
+    target:SetAttribute("MonolithMaterial", kind)
     if settings.Targets and not settings.Targets[target] then
         settings.Targets[target] = { Role = role, CustomColor = customColor }
     end
     local chosen = customColor or (settings.Colors and (settings.Colors[role] or settings.Colors[baseRole]))
-    if customColor == nil and chosen == profile.Base then
-        chosen = nil
-    end
-    local base = chosen or profile.Base
-    local transmission = (1 - settings.Opacity) * profile.Transmission
+    local base = chosen or pigments[baseRole]
+    local transmission = (1 - settings.Opacity) * recipe.Transmission
     local override = if baseRole == "Sidebar"
         then settings.SidebarOpacity
         elseif baseRole == "Group" then settings.GroupOpacity
@@ -166,74 +192,53 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
     end
     target.BackgroundColor3 = base
     target.BackgroundTransparency = transmission
-    if settings.Lighting then
+    if settings.Lighting and kind ~= "Surface" then
         local light = (target:FindFirstChild("MaterialLight") :: UIGradient?) or Instance.new("UIGradient")
         light.Name = "MaterialLight"
-        light.Rotation = profile.Angle
+        light.Rotation = recipe.Angle
         target.BackgroundColor3 = Color3.new(1, 1, 1)
-        local highlight = if black
-            then base
-            elseif neutralRail then base
-            elseif chosen then base:Lerp(Color3.new(1, 1, 1), 0.07)
-            else tint(profile.Highlight)
-        local shade = if neutralRail
-            then base
-            elseif chosen then base:Lerp(Color3.new(), if bright then 0.028 else 0.12)
-            else tint(profile.Shade)
+        local flat = black or neutralRail
+        local highlight = if flat then base else base:Lerp(Color3.new(1, 1, 1), recipe.Highlight)
+        local shade = if flat then base else base:Lerp(Color3.new(), if bright then 0.024 else recipe.Shade)
         local stops = {
-            ColorSequenceKeypoint.new(0, if profile.HighlightAt then base:Lerp(highlight, 0.45) else highlight),
+            ColorSequenceKeypoint.new(0, highlight),
             ColorSequenceKeypoint.new(0.39, base),
-            ColorSequenceKeypoint.new(0.74, base:Lerp(shade, 0.65)),
             ColorSequenceKeypoint.new(1, shade),
         }
-        if profile.HighlightAt then
-            table.insert(stops, 2, ColorSequenceKeypoint.new(profile.HighlightAt, highlight))
+        if kind == "Foundation" and not black then
+            stops[1] = ColorSequenceKeypoint.new(0, base:Lerp(highlight, 0.45))
+            table.insert(stops, 2, ColorSequenceKeypoint.new(0.16, highlight))
         end
         light.Color = ColorSequence.new(stops)
         light.Transparency = NumberSequence.new(0.04 * transmission, 0)
         light.Parent = target
     end
 
-    if profile.Rim and settings.Borders then
+    if settings.Borders then
         local rim = (target:FindFirstChild("MaterialRim") :: UIStroke?) or Instance.new("UIStroke")
         rim.Name = "MaterialRim"
         rim.Color = (settings.Colors and settings.Colors.Border) or Color3.fromHex("B9C2D7")
         rim.Thickness = 1
         rim.Transparency = if baseRole == "Group" and not (settings.Colors and settings.Colors.Border)
-            then 0.92
-            else profile.Rim
-        if settings.Lighting and not rim:FindFirstChildOfClass("UIGradient") then
+            then 0.90
+            else recipe.Rim
+        if settings.Lighting and kind ~= "Surface" and not rim:FindFirstChildOfClass("UIGradient") then
             local falloff = Instance.new("UIGradient")
-            falloff.Rotation = profile.Angle
+            falloff.Rotation = recipe.Angle
             falloff.Transparency = NumberSequence.new(0.05, 0.6)
             falloff.Parent = rim
         end
         rim.Parent = target
     end
 
-    local shadowProfile = profile.Shadow
-    if settings.Shadows and shadowProfile then
-        local supported, shadow = pcall(function()
-            return (target:FindFirstChild("MaterialShadow") :: UIShadow?) or Instance.new("UIShadow")
-        end)
-        if supported then
-            shadow.BlurRadius = UDim.new(0, shadowProfile[1])
-            shadow.Name = "MaterialShadow"
-            shadow.Color = (settings.Colors and settings.Colors.Shadow) or Color3.new()
-            shadow.Offset = UDim2.fromOffset(0, shadowProfile[2])
-            shadow.Transparency = if bright then 0.77 else shadowProfile[3]
-            shadow.ShowBehindParent = true
-            shadow.Parent = target
-        end
+    local shadowProfile = if role == "Sidebar" then nil else recipe.Shadow
+    if shadowProfile then
+        shadow(target, settings, shadowProfile, bright)
     end
 end
 
 function Material.defaultColors(): { [string]: Color3 }
-    local colors: { [string]: Color3 } = {}
-    for role, profile in pairs(profiles) do
-        colors[role] = profile.Base
-    end
-    return colors
+    return table.clone(pigments)
 end
 
 function Material.refresh(settings: Settings, changed: { [string]: boolean })

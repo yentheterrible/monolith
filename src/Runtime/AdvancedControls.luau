@@ -229,7 +229,16 @@ return function(Controls, row, make)
                     scope:Destroy()
                 end
             end
-            panel, scope = UI.Popup(section.Window.Overlay, control, 324, 340, close, section.Window.Material)
+            panel, scope = UI.Popup(
+                section.Window.Overlay,
+                control,
+                324,
+                340,
+                close,
+                section.Window.Material,
+                "Dropdown",
+                section.Window.Motion
+            )
             panel.Name = "SearchablePicker"
             if not section.Window:TrackPopup(close) then
                 return
@@ -397,7 +406,16 @@ return function(Controls, row, make)
                     scope:Destroy()
                 end
             end
-            panel, scope = UI.Popup(section.Window.Overlay, control, 352, 382, close, section.Window.Material)
+            panel, scope = UI.Popup(
+                section.Window.Overlay,
+                control,
+                352,
+                382,
+                close,
+                section.Window.Material,
+                "Dialog",
+                section.Window.Motion
+            )
             panel.Name = "GradientEditor"
             if not section.Window:TrackPopup(close) then
                 return

@@ -12158,7 +12158,16 @@ return function(Controls, row, make)
                     scope:Destroy()
                 end
             end
-            panel, scope = UI.Popup(section.Window.Overlay, control, 324, 340, close, section.Window.Material)
+            panel, scope = UI.Popup(
+                section.Window.Overlay,
+                control,
+                324,
+                340,
+                close,
+                section.Window.Material,
+                "Dropdown",
+                section.Window.Motion
+            )
             panel.Name = "SearchablePicker"
             if not section.Window:TrackPopup(close) then
                 return
@@ -12326,7 +12335,16 @@ return function(Controls, row, make)
                     scope:Destroy()
                 end
             end
-            panel, scope = UI.Popup(section.Window.Overlay, control, 352, 382, close, section.Window.Material)
+            panel, scope = UI.Popup(
+                section.Window.Overlay,
+                control,
+                352,
+                382,
+                close,
+                section.Window.Material,
+                "Dialog",
+                section.Window.Motion
+            )
             panel.Name = "GradientEditor"
             if not section.Window:TrackPopup(close) then
                 return
@@ -13177,23 +13195,7 @@ function Editor.Open(host, anchor, current, options, recent, finish)
     checker(currentSwatch, 78, 28, 7)
     local active = UI.Frame(currentSwatch, 0, 0, 78, 28, current.Color, 4)
     UI.Label(fields, "Hex", 205, 246, 100, 17, 13, C.Muted)
-    local function outlinedEntry(left, y, width, height)
-        local input = UI.Entry(fields, "", left, y, width, height)
-        local border = UI.New("UIStroke", input, { ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
-        local theme = options.Window.Theme
-        local function paint()
-            border.Color = if input:IsFocused()
-                then theme:Color("Focus", theme.Colors.Accent)
-                else theme:Color("Border", C.Edge):Lerp(theme:Color("Text", C.Text), 0.16)
-            border.Transparency = if input:IsFocused() then 0 else 0.18
-        end
-        theme:BindColors(scope, nil, paint)
-        scope:Connect(input.Focused, paint)
-        scope:Connect(input.FocusLost, paint)
-        paint()
-        return input
-    end
-    local hex = outlinedEntry(200, 266, 90, 28)
+    local hex = UI.Entry(fields, "", 200, 266, 90, 28)
     local status = UI.Label(fields, "", 16, 298, 350, 17, 13, C.Muted)
     local rgb, hsv = {}, {}
     UI.Label(fields, "RGB", 16, 317, 45, 18, 13, C.Muted).FontFace = UI.Medium
@@ -13202,7 +13204,7 @@ function Editor.Open(host, anchor, current, options, recent, finish)
         local column = (i - 1) % 3
         local left = (if i <= 3 then 16 else 196) + column * 58
         UI.Label(fields, name, left, 339, 12, 30, 13, C.Muted)
-        local input = outlinedEntry(left + 14, 339, 38, 30)
+        local input = UI.Entry(fields, "", left + 14, 339, 38, 30)
         table.insert(if i <= 3 then rgb else hsv, input)
     end
     local function paint(live)
@@ -13585,7 +13587,7 @@ local function row(section, options, widgets, scope, handle)
     local raw = options.ItemAppearance
     local visuals, corners, borders = {}, {}, {}
     local function capture(item)
-        if item:IsA("UIStroke") then
+        if item:IsA("UIStroke") and item.Name ~= "FocusRim" then
             table.insert(
                 borders,
                 { Object = item, Size = item.Thickness, Alpha = item.Transparency, Color = item.Color }
@@ -13949,7 +13951,6 @@ function Controls.Toggle(section, options)
     end, 40, 22)
     UI.Round(control, 10)
     local dot = UI.Frame(control, 3, 3, 16, 16, C.Text, 8)
-    local hovered = false
     local window = section.Window
     local painted
     handle.Paint = function(value)
@@ -13961,29 +13962,29 @@ function Controls.Toggle(section, options)
         local track = if value
             then colors.Active or window.Theme:Color("Active", accent)
             else colors.Inactive or window.Theme:Color("Inactive", C.Hover)
-        control.BackgroundColor3 = if hovered then track:Lerp(C.Text, 0.16) else track
+        local animate = painted ~= nil and painted ~= value and window:IsVisible()
+        UI.StyleButton(
+            control,
+            track,
+            track:Lerp(C.Text, 0.16),
+            track:Lerp(Color3.new(), 0.12),
+            window.Motion,
+            if animate then "Toggle" else nil
+        )
         dot.BackgroundColor3 = if value
             then colors.AccentForeground or window.Theme.Colors.AccentForeground or Color3.fromHex("F2F5FA")
             else colors.Text or Color3.fromHex("EDEEF0")
         local position = UDim2.fromOffset(if value then 21 else 3, 3)
         if painted == nil then
             dot.Position = position
-        elseif painted ~= value and window:IsVisible() then
-            window.Motion:Play(handle.Scope, "Controls", dot, { Position = position })
+        elseif animate then
+            window.Motion:Play(handle.Scope, "Toggle", dot, { Position = position })
         elseif painted ~= value then
             window.Motion:Cancel(dot)
             dot.Position = position
         end
         painted = value
     end
-    handle.Scope:Connect(control.MouseEnter, function()
-        hovered = true
-        handle.Paint(handle:GetValue())
-    end)
-    handle.Scope:Connect(control.MouseLeave, function()
-        hovered = false
-        handle.Paint(handle:GetValue())
-    end)
     handle.Root = row(section, options, { control }, handle.Scope, handle)
     handle.Paint(handle:GetValue())
     window.Theme:BindColors(
@@ -14024,6 +14025,7 @@ function Controls.Slider(section, options)
     dot.AnchorPoint = Vector2.new(0.5, 0.5)
     local number = UI.Entry(control, "", 155, 2, 43, 24)
     number.Name = "SliderValue"
+    UI.BindFocus(handle.Scope, section.Window, number, 1)
     number.TextSize = 15
     number.BackgroundTransparency = 0.52
     handle.Scope:Connect(number.Focused, function()
@@ -14387,24 +14389,15 @@ local function textInput(section, options, search)
     end
     control.PlaceholderText = options.Placeholder or (if search then "Search" else "")
     local theme = section.Window.Theme
-    local outline = UI.New("UIStroke", control, { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = C.Edge })
+    UI.BindFocus(handle.Scope, section.Window, control, 0.25)
     local placeholder = Color3.fromHex("AAB1C0")
     local function paintInput(colors)
-        local focused = control:IsFocused()
-        outline.Color = if focused then colors.Focus or colors.Accent else colors.Border or C.Edge
-        outline.Transparency = if focused then 0 else 0.25
-        outline.Thickness = if focused then 2 else 1
         control.PlaceholderColor3 = section.Window.Appearance:Overrides(
             options.AppearanceFamily,
             options.ItemAppearance
         ).Colors.Placeholder or colors.Placeholder or placeholder
     end
-    local function refreshInput()
-        paintInput(theme.Colors)
-    end
-    handle.Scope:Connect(control.Focused, refreshInput)
-    handle.Scope:Connect(control.FocusLost, refreshInput)
-    theme:BindColors(handle.Scope, { Placeholder = true, Focus = true, Accent = true, Border = true }, paintInput)
+    theme:BindColors(handle.Scope, { Placeholder = true }, paintInput)
     section.Window.Appearance:Bind(handle.Scope, function()
         paintInput(theme.Colors)
     end)
@@ -14839,6 +14832,7 @@ return function(Controls, row, make)
         local width = 250
         local panel = UI.Frame(nil, 0, 0, width, 210)
         local search = UI.Entry(panel, "", 0, 0, width, 36)
+        UI.BindFocus(scope, section.Window, search, 0.5)
         search.PlaceholderText = "Filter rows..."
         search.TextSize = 14
         search.TextXAlignment = Enum.TextXAlignment.Left
@@ -15577,7 +15571,7 @@ function Dialog.Open(window, options)
         panel.Position = UDim2.fromScale(0.5, 0.5)
         panel.Active = true
         result.Root = panel
-        window.Motion:Enter(scope, "Overlay", panel, UDim2.fromOffset(0, 5))
+        window.Motion:Enter(scope, "Dialog", panel, UDim2.fromOffset(0, 5))
         Material.apply(panel, "Dialog", window.Material)
         local scale = UI.New("UIScale", panel, {})
         local function fit()
@@ -15814,13 +15808,18 @@ function Geometry.new(scope, root, surface, scale, initial, layout)
     self.Scale = scale
     self.OnLayout = layout
     scope:Connect(surface:GetPropertyChangedSignal("AbsoluteSize"), function()
-        self:Layout()
+        -- The initial size notification may arrive after the first layout.
+        -- Replaying that layout would cancel an opening tween at frame zero.
+        if self.Viewport ~= self.Surface.AbsoluteSize then
+            self:Layout()
+        end
     end)
     return self
 end
 
 function Geometry:Layout()
     local viewport = self.Surface.AbsoluteSize
+    self.Viewport = viewport
     if viewport.X <= 2 * MARGIN or viewport.Y <= 2 * MARGIN then
         return
     end
@@ -16914,7 +16913,7 @@ export type Options = {
 }
 
 type BaseRole = "Window" | "Sidebar" | "Group" | "Popup"
-export type Role = BaseRole | "Dialog" | "Dropdown" | "Tooltip" | "Notification" | "ContextMenu"
+export type Role = BaseRole | "Palette" | "Dialog" | "Dropdown" | "Tooltip" | "Notification" | "ContextMenu"
 
 type TargetEntries = { [GuiObject]: { Role: Role, CustomColor: Color3? } }
 type Targets = typeof(setmetatable({} :: TargetEntries, { __mode = "k" }))
@@ -16933,55 +16932,48 @@ export type Settings = {
     Targets: Targets?,
 }
 
-type Profile = {
-    Base: Color3,
-    Highlight: Color3,
-    Shade: Color3,
+-- Theme roles provide pigment. The material defines how light and edges
+-- behave, so a Dropdown color override cannot turn a menu into a dialog.
+type Kind = "Foundation" | "Surface" | "Glass" | "Elevated"
+type Recipe = {
     Transmission: number,
     Angle: number,
-    HighlightAt: number?,
-    Rim: number?,
+    Highlight: number,
+    Shade: number,
+    Rim: number,
     Shadow: { number }?,
 }
 
--- Transmission is relative to the window. Child fills transmit the window
--- tint as well as the surroundings, while popups have less bleed-through.
-local profiles: { [string]: Profile } = {
-    Window = {
-        Base = Color3.fromHex("181819"),
-        Highlight = Color3.fromHex("242426"),
-        Shade = Color3.fromHex("131314"),
+local recipes: { [Kind]: Recipe } = {
+    Foundation = {
         Transmission = 1,
         Angle = 112,
-        HighlightAt = 0.16,
+        Highlight = 0.05,
+        Shade = 0.12,
         Rim = 0.58,
-        Shadow = { 44, 18, 0.29 },
+        Shadow = { 40, 16, 0.36 },
     },
-    Sidebar = {
-        Base = Color3.fromHex("232832"),
-        Highlight = Color3.fromHex("333B49"),
-        Shade = Color3.fromHex("1E222B"),
-        Transmission = 1.85,
-        Angle = 112,
-        Rim = 0.83,
-    },
-    Group = {
-        Base = Color3.fromHex("262629"),
-        Highlight = Color3.fromHex("2E2E31"),
-        Shade = Color3.fromHex("222225"),
-        Transmission = 0.88,
-        Rim = 0.80,
-        Angle = 105,
-    },
-    Popup = {
-        Base = Color3.fromHex("242630"),
-        Highlight = Color3.fromHex("323641"),
-        Shade = Color3.fromHex("1D2029"),
-        Transmission = 0.17,
-        Angle = 122,
-        Rim = 0.62,
-        Shadow = { 24, 10, 0.35 },
-    },
+    Surface = { Transmission = 0.45, Angle = 0, Highlight = 0, Shade = 0, Rim = 0.72 },
+    Glass = { Transmission = 1.35, Angle = 112, Highlight = 0.085, Shade = 0.09, Rim = 0.63, Shadow = { 18, 7, 0.50 } },
+    Elevated = { Transmission = 0, Angle = 96, Highlight = 0.048, Shade = 0.045, Rim = 0.43, Shadow = { 32, 12, 0.31 } },
+}
+local kinds: { [Role]: Kind } = {
+    Window = "Foundation",
+    Group = "Surface",
+    Sidebar = "Glass",
+    Dropdown = "Glass",
+    ContextMenu = "Glass",
+    Popup = "Glass",
+    Tooltip = "Glass",
+    Dialog = "Elevated",
+    Palette = "Elevated",
+    Notification = "Elevated",
+}
+local pigments: { [string]: Color3 } = {
+    Window = Color3.fromHex("181819"),
+    Sidebar = Color3.fromHex("232832"),
+    Group = Color3.fromHex("262629"),
+    Popup = Color3.fromHex("242630"),
 }
 local baseRoles: { [Role]: BaseRole } = {
     Window = "Window",
@@ -16989,6 +16981,7 @@ local baseRoles: { [Role]: BaseRole } = {
     Group = "Group",
     Popup = "Popup",
     Dialog = "Popup",
+    Palette = "Popup",
     Dropdown = "Popup",
     Tooltip = "Popup",
     Notification = "Popup",
@@ -17030,18 +17023,50 @@ end
 
 Material.Default = Material.new()
 
+local function shadow(target: GuiObject, settings: Settings, profile: { number }, bright: boolean)
+    if not settings.Shadows then
+        return
+    end
+    local supported, item = pcall(function()
+        return (target:FindFirstChild("MaterialShadow") :: UIShadow?) or Instance.new("UIShadow")
+    end)
+    if supported then
+        item.Name = "MaterialShadow"
+        item.BlurRadius = UDim.new(0, profile[1])
+        item.Color = (settings.Colors and settings.Colors.Shadow) or Color3.new()
+        item.Offset = UDim2.fromOffset(0, profile[2])
+        item.Transparency = if bright then 1 - (1 - profile[3]) * 0.34 else profile[3]
+        item.ShowBehindParent = true
+        item.Parent = target
+    end
+end
+
+-- Preserve text and fill overrides. Only the focused entry needs a shadow.
+local focusShadow = { 8, 2, 0.55 }
+function Material.focus(target: TextBox, settings: Settings, focused: boolean)
+    if focused then
+        target:SetAttribute("MonolithMaterial", "Elevated")
+        shadow(target, settings, focusShadow, target.BackgroundColor3.G > 0.85)
+    elseif target:GetAttribute("MonolithMaterial") == "Elevated" then
+        target:SetAttribute("MonolithMaterial", nil)
+        local effect = target:FindFirstChild("MaterialShadow")
+        if effect then
+            effect:Destroy()
+        end
+    end
+end
+
 function Material.apply(target: GuiObject, role: Role, settings: Settings, customColor: Color3?)
     local baseRole = baseRoles[role]
-    local profile = profiles[baseRole]
+    local kind: Kind = kinds[role]
+    local recipe = recipes[kind]
+    target:SetAttribute("MonolithMaterial", kind)
     if settings.Targets and not settings.Targets[target] then
         settings.Targets[target] = { Role = role, CustomColor = customColor }
     end
     local chosen = customColor or (settings.Colors and (settings.Colors[role] or settings.Colors[baseRole]))
-    if customColor == nil and chosen == profile.Base then
-        chosen = nil
-    end
-    local base = chosen or profile.Base
-    local transmission = (1 - settings.Opacity) * profile.Transmission
+    local base = chosen or pigments[baseRole]
+    local transmission = (1 - settings.Opacity) * recipe.Transmission
     local override = if baseRole == "Sidebar"
         then settings.SidebarOpacity
         elseif baseRole == "Group" then settings.GroupOpacity
@@ -17065,74 +17090,53 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
     end
     target.BackgroundColor3 = base
     target.BackgroundTransparency = transmission
-    if settings.Lighting then
+    if settings.Lighting and kind ~= "Surface" then
         local light = (target:FindFirstChild("MaterialLight") :: UIGradient?) or Instance.new("UIGradient")
         light.Name = "MaterialLight"
-        light.Rotation = profile.Angle
+        light.Rotation = recipe.Angle
         target.BackgroundColor3 = Color3.new(1, 1, 1)
-        local highlight = if black
-            then base
-            elseif neutralRail then base
-            elseif chosen then base:Lerp(Color3.new(1, 1, 1), 0.07)
-            else tint(profile.Highlight)
-        local shade = if neutralRail
-            then base
-            elseif chosen then base:Lerp(Color3.new(), if bright then 0.028 else 0.12)
-            else tint(profile.Shade)
+        local flat = black or neutralRail
+        local highlight = if flat then base else base:Lerp(Color3.new(1, 1, 1), recipe.Highlight)
+        local shade = if flat then base else base:Lerp(Color3.new(), if bright then 0.024 else recipe.Shade)
         local stops = {
-            ColorSequenceKeypoint.new(0, if profile.HighlightAt then base:Lerp(highlight, 0.45) else highlight),
+            ColorSequenceKeypoint.new(0, highlight),
             ColorSequenceKeypoint.new(0.39, base),
-            ColorSequenceKeypoint.new(0.74, base:Lerp(shade, 0.65)),
             ColorSequenceKeypoint.new(1, shade),
         }
-        if profile.HighlightAt then
-            table.insert(stops, 2, ColorSequenceKeypoint.new(profile.HighlightAt, highlight))
+        if kind == "Foundation" and not black then
+            stops[1] = ColorSequenceKeypoint.new(0, base:Lerp(highlight, 0.45))
+            table.insert(stops, 2, ColorSequenceKeypoint.new(0.16, highlight))
         end
         light.Color = ColorSequence.new(stops)
         light.Transparency = NumberSequence.new(0.04 * transmission, 0)
         light.Parent = target
     end
 
-    if profile.Rim and settings.Borders then
+    if settings.Borders then
         local rim = (target:FindFirstChild("MaterialRim") :: UIStroke?) or Instance.new("UIStroke")
         rim.Name = "MaterialRim"
         rim.Color = (settings.Colors and settings.Colors.Border) or Color3.fromHex("B9C2D7")
         rim.Thickness = 1
         rim.Transparency = if baseRole == "Group" and not (settings.Colors and settings.Colors.Border)
-            then 0.92
-            else profile.Rim
-        if settings.Lighting and not rim:FindFirstChildOfClass("UIGradient") then
+            then 0.90
+            else recipe.Rim
+        if settings.Lighting and kind ~= "Surface" and not rim:FindFirstChildOfClass("UIGradient") then
             local falloff = Instance.new("UIGradient")
-            falloff.Rotation = profile.Angle
+            falloff.Rotation = recipe.Angle
             falloff.Transparency = NumberSequence.new(0.05, 0.6)
             falloff.Parent = rim
         end
         rim.Parent = target
     end
 
-    local shadowProfile = profile.Shadow
-    if settings.Shadows and shadowProfile then
-        local supported, shadow = pcall(function()
-            return (target:FindFirstChild("MaterialShadow") :: UIShadow?) or Instance.new("UIShadow")
-        end)
-        if supported then
-            shadow.BlurRadius = UDim.new(0, shadowProfile[1])
-            shadow.Name = "MaterialShadow"
-            shadow.Color = (settings.Colors and settings.Colors.Shadow) or Color3.new()
-            shadow.Offset = UDim2.fromOffset(0, shadowProfile[2])
-            shadow.Transparency = if bright then 0.77 else shadowProfile[3]
-            shadow.ShowBehindParent = true
-            shadow.Parent = target
-        end
+    local shadowProfile = if role == "Sidebar" then nil else recipe.Shadow
+    if shadowProfile then
+        shadow(target, settings, shadowProfile, bright)
     end
 end
 
 function Material.defaultColors(): { [string]: Color3 }
-    local colors: { [string]: Color3 } = {}
-    for role, profile in pairs(profiles) do
-        colors[role] = profile.Base
-    end
-    return colors
+    return table.clone(pigments)
 end
 
 function Material.refresh(settings: Settings, changed: { [string]: boolean })
@@ -17382,7 +17386,28 @@ local GuiService = game:GetService("GuiService")
 local Motion = {}
 Motion.__index = Motion
 
-local durations = { Window = 0.20, Navigation = 0.16, Controls = 0.12, Overlay = 0.14, Launcher = 0.12 }
+local durations = {
+    Window = 0.20,
+    WindowOpen = 0.28,
+    Navigation = 0.20,
+    Controls = 0.11,
+    Hover = 0.11,
+    Press = 0.09,
+    Toggle = 0.18,
+    Overlay = 0.18,
+    Dropdown = 0.18,
+    Dialog = 0.24,
+    Launcher = 0.11,
+}
+-- Existing category overrides also govern their more specific transitions.
+local parents = {
+    WindowOpen = "Window",
+    Hover = "Controls",
+    Press = "Controls",
+    Toggle = "Controls",
+    Dropdown = "Overlay",
+    Dialog = "Overlay",
+}
 
 function Motion.Validate(options)
     options = options or {}
@@ -17398,10 +17423,14 @@ function Motion.Validate(options)
     for name, default in pairs(durations) do
         local spec = options[name]
         assert(spec == nil or spec == false or type(spec) == "table", "Invalid motion category " .. name)
+        local parent = options[parents[name]]
+        local inherited = if type(parent) == "table" then parent else {}
         local config = if type(spec) == "table" then spec else {}
-        local duration = if spec == false then 0 else config.Duration or default
-        local style = config.EasingStyle or Enum.EasingStyle.Quad
-        local direction = config.EasingDirection or Enum.EasingDirection.Out
+        local duration = if spec == false or parent == false
+            then 0
+            else config.Duration or inherited.Duration or default
+        local style = config.EasingStyle or inherited.EasingStyle or Enum.EasingStyle.Quad
+        local direction = config.EasingDirection or inherited.EasingDirection or Enum.EasingDirection.Out
         assert(type(duration) == "number" and duration >= 0 and duration <= 2, "Invalid motion duration for " .. name)
         assert(typeof(style) == "EnumItem" and style.EnumType == Enum.EasingStyle, "Invalid motion easing style")
         assert(
@@ -17764,8 +17793,10 @@ function Navigation:Refresh()
     self.SingleShortTab = single
     if self.VisibleCount ~= visibleCount or widthChanged then
         self.VisibleCount = visibleCount
-        if (self.Window.LandscapeSidebar or widthChanged) and self.Window.Geometry then
+        if self.Window.LandscapeSidebar and self.Window.Geometry then
             self.Window.Geometry:Layout()
+        elseif widthChanged and self.Window.Geometry then
+            self.Window.Relayout(self.Window.Compact, false)
         end
     end
     if self.Window.Active and not self:Available(self.Window.Active) then
@@ -18603,7 +18634,7 @@ function Palette:Open()
         panel.Position = UDim2.fromScale(0.5, 0.44)
         panel.AnchorPoint = Vector2.new(0.5, 0.5)
         panel.Active = true
-        Material.apply(panel, "Popup", window.Material)
+        Material.apply(panel, "Palette", window.Material)
         local scale = UI.New("UIScale", panel, {})
         local search = UI.Entry(panel, "", 16, 16, 460, 44)
         search.Size = UDim2.new(1, -80, 0, 44)
@@ -18636,6 +18667,7 @@ function Palette:Open()
             UI.Label(keys, pair[2], offset + 51, 0, 75, 40, 14, C.Muted)
         end
         local panelHeight = 430
+        local destination
         local function fit()
             local size = cover.AbsoluteSize
             local compact = size.X > 0 and size.X < 640
@@ -18646,7 +18678,12 @@ function Palette:Open()
                 scale.Scale = factor
                 local half = panelHeight * factor / 2
                 local center = math.clamp(size.Y * 0.44, half + 12, math.max(half + 12, size.Y - half - 12))
-                panel.Position = UDim2.fromScale(0.5, center / size.Y)
+                local position = UDim2.fromScale(0.5, center / size.Y)
+                if destination ~= position then
+                    window.Motion:Cancel(panel)
+                    destination = position
+                    panel.Position = position
+                end
             end
             keys.Visible = not compact and not (Input.TouchEnabled and not Input.KeyboardEnabled)
             footer.Visible = not keys.Visible
@@ -18782,6 +18819,7 @@ function Palette:Open()
         window.Theme:BindColors(scope, { Accent = true, Muted = true, MutedIcon = true }, tint)
         tint(window.Theme.Colors)
         refresh()
+        window.Motion:Enter(scope, "Dialog", panel, UDim2.fromOffset(0, 5))
         task.defer(function()
             if not scope.closed and not (Input.TouchEnabled and not Input.KeyboardEnabled) then
                 search:CaptureFocus()
@@ -19459,24 +19497,21 @@ local function formatValue(options, value)
     return number .. (options.Suffix or "")
 end
 
-local function numberEntry(scope, parent, handle, x, width, options, read, write)
+local function numberEntry(window, scope, parent, handle, x, width, options, read, write)
     local entry = UI.Entry(parent, "", x, 0, width, 28)
     entry.TextSize = 15
-    local edge =
-        UI.New("UIStroke", entry, { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = C.Edge, Transparency = 0.3 })
+    UI.BindFocus(scope, window, entry, 0.3)
     local function paint()
         if not entry:IsFocused() then
             entry.Text = formatValue(options, read())
         end
     end
     scope:Connect(entry.Focused, function()
-        edge.Transparency = 0
         entry.Text = tostring(read())
         entry.CursorPosition = #entry.Text + 1
         entry.SelectionStart = 1
     end)
     scope:Connect(entry.FocusLost, function(_, input)
-        edge.Transparency = 0.3
         local value = tonumber(entry.Text)
         if value and not handle.Disabled and (not input or input.KeyCode ~= Enum.KeyCode.Escape) then
             write(value)
@@ -19725,6 +19760,7 @@ return function(Controls, row, make)
             plus.Position = UDim2.fromOffset(width - 28, 0)
         end
         handle.Paint = numberEntry(
+            section.Window,
             handle.Scope,
             group,
             handle,
@@ -19783,16 +19819,26 @@ return function(Controls, row, make)
         for _, dot in ipairs(dots) do
             dot.AnchorPoint = Vector2.new(0.5, 0.5)
         end
-        local low = numberEntry(scope, group, handle, 0, (width - 8) / 2, options, function()
+        local low = numberEntry(section.Window, scope, group, handle, 0, (width - 8) / 2, options, function()
             return handle:GetValue().Min
         end, function(value)
             handle:SetValue({ Min = value, Max = handle:GetValue().Max })
         end)
-        local high = numberEntry(scope, group, handle, (width + 8) / 2, (width - 8) / 2, options, function()
-            return handle:GetValue().Max
-        end, function(value)
-            handle:SetValue({ Min = handle:GetValue().Min, Max = value })
-        end)
+        local high = numberEntry(
+            section.Window,
+            scope,
+            group,
+            handle,
+            (width + 8) / 2,
+            (width - 8) / 2,
+            options,
+            function()
+                return handle:GetValue().Max
+            end,
+            function(value)
+                handle:SetValue({ Min = handle:GetValue().Min, Max = value })
+            end
+        )
         handle.Paint = function(value)
             local first = (value.Min - minimum) / (maximum - minimum)
             local last = (value.Max - minimum) / (maximum - minimum)
@@ -21101,15 +21147,20 @@ function UI.Button(scope, parent, title, action, width, height)
     )
     local style = { Rest = UI.Color.Control, Hover = UI.Color.Hover, Pressed = UI.Color.Edge, Motion = nil }
     local hovered, pressed, styled, focused = false, false, false, false
-    local function paint()
+    local function paint(transition)
         local color = if pressed then style.Pressed elseif hovered or focused then style.Hover else style.Rest
         if style.Motion and button.Parent then
-            style.Motion:Play(scope, "Controls", button, { BackgroundColor3 = color })
+            style.Motion:Play(
+                scope,
+                transition or (if pressed then "Press" else "Hover"),
+                button,
+                { BackgroundColor3 = color }
+            )
         else
             button.BackgroundColor3 = color
         end
     end
-    buttonStyles[button] = function(rest, hover, press, motion)
+    buttonStyles[button] = function(rest, hover, press, motion, transition)
         local first = not styled
         styled = true
         style.Rest, style.Hover, style.Pressed, style.Motion = rest, hover, press, motion
@@ -21145,7 +21196,7 @@ function UI.Button(scope, parent, title, action, width, height)
                 end
             end)
         else
-            paint()
+            paint(transition)
         end
     end
     scope:Give(function()
@@ -21169,13 +21220,33 @@ function UI.Button(scope, parent, title, action, width, height)
     return button
 end
 
-function UI.StyleButton(button, rest, hover, pressed, motion)
+function UI.StyleButton(button, rest, hover, pressed, motion, transition)
     local paint = buttonStyles[button]
     if paint then
-        paint(rest, hover, pressed, motion)
+        paint(rest, hover, pressed, motion, transition)
     else
         button.BackgroundColor3 = rest
     end
+end
+
+-- Text fields share a focus treatment without replacing their input color.
+function UI.BindFocus(scope, window, input, resting)
+    local theme = window.Theme
+    local ring = UI.New("UIStroke", input, { Name = "FocusRim", ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+    local function paint()
+        local focused = input:IsFocused()
+        local border = theme:Color("Border", UI.Color.Edge)
+        ring.Color = if focused
+            then theme:Color("Focus", theme.Colors.Accent)
+            else border:Lerp(theme:Color("Text", UI.Color.Text), 0.12)
+        ring.Thickness = if focused then 2 else 1
+        ring.Transparency = if focused then 0 elseif window.Material.Borders then resting else 1
+        Material.focus(input, window.Material, focused)
+    end
+    theme:BindColors(scope, { Focus = true, Accent = true, Border = true, Text = true, Shadow = true }, paint)
+    scope:Connect(input.Focused, paint)
+    scope:Connect(input.FocusLost, paint)
+    paint()
 end
 
 -- Collect semantic targets once per open overlay. Leave swatches and custom fills untouched.
@@ -21183,6 +21254,9 @@ function UI.BindOverlay(scope, panel, window, primary)
     local targets = {}
     local C = UI.Color
     for _, item in ipairs(panel:GetDescendants()) do
+        if item:IsA("TextBox") then
+            UI.BindFocus(scope, window, item, 0.18)
+        end
         if item:IsA("TextBox") or item:IsA("TextLabel") or item:IsA("TextButton") then
             table.insert(targets, {
                 Item = item,
@@ -21428,8 +21502,10 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
     })
     local panel = UI.Frame(cover, 0, 0, width, height, UI.Color.Surface, 15)
     Material.apply(panel, role or "Popup", material or Material.Default)
+    local transition = if role == "Dialog" then "Dialog" else "Dropdown"
     panel.Active = true
     local scale = UI.New("UIScale", panel, {})
+    local destination
     local function position()
         local bounds = cover.AbsoluteSize
         if bounds.X <= 16 or bounds.Y <= 16 then
@@ -21437,9 +21513,6 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
         end
         local factor = math.min(1, (bounds.X - 16) / width, (bounds.Y - 16) / height)
         scale.Scale = factor
-        if motion then
-            motion:Cancel(panel)
-        end
         local anchorOffset = anchor.AbsolutePosition - cover.AbsolutePosition
         local scaledWidth, scaledHeight = width * factor, height * factor
         local x = anchorOffset.X + anchor.AbsoluteSize.X - scaledWidth
@@ -21468,16 +21541,24 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
             end
             return math.clamp(value, low, high)
         end
-        panel.Position = UDim2.fromOffset(place(x, scaledWidth, bounds.X, "X"), place(y, scaledHeight, bounds.Y, "Y"))
+        local nextPosition =
+            UDim2.fromOffset(place(x, scaledWidth, bounds.X, "X"), place(y, scaledHeight, bounds.Y, "Y"))
+        if destination ~= nextPosition then
+            if motion then
+                motion:Cancel(panel)
+            end
+            destination = nextPosition
+            panel.Position = nextPosition
+        end
     end
     position()
     if motion then
-        motion:Enter(scope, "Overlay", panel, UDim2.fromOffset(0, 4))
+        motion:Enter(scope, transition, panel, UDim2.fromOffset(0, 4))
     end
     local function dismiss(animated)
-        if animated and motion and motion:Enabled("Overlay") and cover.Parent then
+        if animated and motion and motion:Enabled(transition) and cover.Parent then
             cover.Interactable = false
-            motion:Play(scope, "Overlay", scale, { Scale = scale.Scale * 0.96 }, function()
+            motion:Play(scope, transition, scale, { Scale = scale.Scale * 0.96 }, function()
                 scope:Destroy()
             end)
         else
@@ -22439,6 +22520,7 @@ function Window.new(parent, options)
     if options.SidebarSearch then
         search = UI.Entry(rail, "", 9, 114, railWidth - 18, 28)
         search.Name = "SidebarSearch"
+        UI.BindFocus(scope, window, search, 0.5)
         search.PlaceholderText = "Search settings"
         scope:Connect(search:GetPropertyChangedSignal("Text"), function()
             window:SetSidebarSearch(search.Text)
@@ -22586,10 +22668,7 @@ function Window.new(parent, options)
                 window.Launcher:Refresh()
             end
         end
-        if not window.Closing then
-            window.Motion:Cancel("WindowFrame")
-            root.Visible = window.Visible
-        end
+
         -- On short touch screens an unbranded rail adds no information.
         -- Put tabs in the title row and leave branded and searchable rails intact.
         local inline = landscape
@@ -22784,7 +22863,15 @@ function Window.new(parent, options)
             or (navigationMode ~= "Sidebar" and (viewport.X < 640 or (touch and viewport.Y < 560)))
         return compact, landscape, touch
     end
-    geometry = Geometry.new(scope, root, surface, scale, initialGeometry, layout)
+    -- Only geometry updates replace the frame position. Building tabs or
+    -- changing chrome must not interrupt opening or hiding the window.
+    geometry = Geometry.new(scope, root, surface, scale, initialGeometry, function(compact, landscape)
+        if not window.Closing then
+            window.Motion:Cancel("WindowFrame")
+            root.Visible = window.Visible
+        end
+        layout(compact, landscape)
+    end)
     window.Geometry = geometry
     local screen = if owner:IsA("ScreenGui") then owner else owner:FindFirstAncestorWhichIsA("ScreenGui")
     local function fitLandscapeSurface()
@@ -22916,9 +23003,9 @@ function Window.new(parent, options)
     window.Launcher = Launcher.new(window, surface, parent, launcherSettings)
     window.MobileLauncher = window.Launcher
     window.Launcher:Refresh()
-    if window.Motion:Enabled("Window") then
+    if window.Motion:Enabled("WindowOpen") then
         root.Position = geometry.FramePosition + UDim2.fromOffset(0, window.Motion.Settings.WindowOffset)
-        window.Motion:Play(scope, "Window", root, { Position = geometry.FramePosition }, nil, "WindowFrame")
+        window.Motion:Play(scope, "WindowOpen", root, { Position = geometry.FramePosition }, nil, "WindowFrame")
     end
     return window
 end
@@ -23670,11 +23757,12 @@ function Window:SetVisible(visible)
     root.Interactable = visible
     self.Overlay.Visible = visible
     if visible then
-        if not root.Visible and self.Motion:Enabled("Window") then
+        local transition = if root.Visible then "Window" else "WindowOpen"
+        if not root.Visible and self.Motion:Enabled(transition) then
             root.Position = position + UDim2.fromOffset(0, self.Motion.Settings.WindowOffset)
         end
         root.Visible = true
-        self.Motion:Play(self.Scope, "Window", root, { Position = position }, nil, "WindowFrame")
+        self.Motion:Play(self.Scope, transition, root, { Position = position }, nil, "WindowFrame")
     else
         self.Motion:Play(
             self.Scope,
@@ -23892,6 +23980,7 @@ function Window:_createTab(options, parent)
         end
     end, RAIL - 18, 43)
     button.Name = options.Title
+    button.BackgroundTransparency = 1
     button.Size = UDim2.new(1, 0, 0, 43)
     local label = UI.Label(button, options.Title, 13, 1, RAIL - 66, 42, 18)
     label.TextTruncate = Enum.TextTruncate.AtEnd
@@ -23934,8 +24023,11 @@ function Window:_createTab(options, parent)
         end
     end
     local hovered, pressed, focused = false, false, false
+    local wasSelected
     local function paint()
         local selected = self.Active == tab
+        local transition = if selected ~= wasSelected then "Navigation" elseif pressed then "Press" else "Hover"
+        wasSelected = selected
         local theme = self.Theme
         local highlight = hovered or focused
         local color = if pressed
@@ -23943,7 +24035,7 @@ function Window:_createTab(options, parent)
             elseif selected then theme:Color("Selected", C.Hover)
             elseif highlight then theme:Color("Hover", C.Hover)
             else theme:Color("Control", C.Control)
-        self.Motion:Play(tab.Scope, "Navigation", button, {
+        self.Motion:Play(tab.Scope, transition, button, {
             BackgroundColor3 = color,
             BackgroundTransparency = if selected
                 then (if highlight then 0.12 else 0.36)
@@ -24632,7 +24724,7 @@ function Chrome.Build(window, root, rail, settings)
                     else 1
                 window.Motion:Play(
                     scope,
-                    "Controls",
+                    if pressed then "Press" else "Hover",
                     mark,
                     { BackgroundColor3 = shade, BackgroundTransparency = alpha }
                 )

@@ -4,7 +4,28 @@ local GuiService = game:GetService("GuiService")
 local Motion = {}
 Motion.__index = Motion
 
-local durations = { Window = 0.20, Navigation = 0.16, Controls = 0.12, Overlay = 0.14, Launcher = 0.12 }
+local durations = {
+    Window = 0.20,
+    WindowOpen = 0.28,
+    Navigation = 0.20,
+    Controls = 0.11,
+    Hover = 0.11,
+    Press = 0.09,
+    Toggle = 0.18,
+    Overlay = 0.18,
+    Dropdown = 0.18,
+    Dialog = 0.24,
+    Launcher = 0.11,
+}
+-- Existing category overrides also govern their more specific transitions.
+local parents = {
+    WindowOpen = "Window",
+    Hover = "Controls",
+    Press = "Controls",
+    Toggle = "Controls",
+    Dropdown = "Overlay",
+    Dialog = "Overlay",
+}
 
 function Motion.Validate(options)
     options = options or {}
@@ -20,10 +41,14 @@ function Motion.Validate(options)
     for name, default in pairs(durations) do
         local spec = options[name]
         assert(spec == nil or spec == false or type(spec) == "table", "Invalid motion category " .. name)
+        local parent = options[parents[name]]
+        local inherited = if type(parent) == "table" then parent else {}
         local config = if type(spec) == "table" then spec else {}
-        local duration = if spec == false then 0 else config.Duration or default
-        local style = config.EasingStyle or Enum.EasingStyle.Quad
-        local direction = config.EasingDirection or Enum.EasingDirection.Out
+        local duration = if spec == false or parent == false
+            then 0
+            else config.Duration or inherited.Duration or default
+        local style = config.EasingStyle or inherited.EasingStyle or Enum.EasingStyle.Quad
+        local direction = config.EasingDirection or inherited.EasingDirection or Enum.EasingDirection.Out
         assert(type(duration) == "number" and duration >= 0 and duration <= 2, "Invalid motion duration for " .. name)
         assert(typeof(style) == "EnumItem" and style.EnumType == Enum.EasingStyle, "Invalid motion easing style")
         assert(

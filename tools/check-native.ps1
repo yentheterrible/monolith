@@ -104,6 +104,10 @@ try {
             Story = 'ModalRestore'; Size = '1120x760'; Name = "ModalRestore-$variant"; Test = $true
             Controls = @{ Bundle = $variant -eq 'Bundle' }; Actions = 'tests/modal-restore.actions.json'; Selected = 'Shortcut restored'
         }
+        $captures += @{
+            Story = 'MaterialMotion'; Size = '960x640'; Name = "MaterialMotion-$variant"; Test = $true
+            Controls = @{ Bundle = $variant -eq 'Bundle' }; Actions = 'tests/material-motion.actions.json'; Selected = 'Focus retained'
+        }
     }
     foreach ($viewport in @('667x375', '844x390', '852x393', '932x430', '1024x768')) {
         $captures += @{

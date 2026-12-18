@@ -33,24 +33,21 @@ local function formatValue(options, value)
     return number .. (options.Suffix or "")
 end
 
-local function numberEntry(scope, parent, handle, x, width, options, read, write)
+local function numberEntry(window, scope, parent, handle, x, width, options, read, write)
     local entry = UI.Entry(parent, "", x, 0, width, 28)
     entry.TextSize = 15
-    local edge =
-        UI.New("UIStroke", entry, { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = C.Edge, Transparency = 0.3 })
+    UI.BindFocus(scope, window, entry, 0.3)
     local function paint()
         if not entry:IsFocused() then
             entry.Text = formatValue(options, read())
         end
     end
     scope:Connect(entry.Focused, function()
-        edge.Transparency = 0
         entry.Text = tostring(read())
         entry.CursorPosition = #entry.Text + 1
         entry.SelectionStart = 1
     end)
     scope:Connect(entry.FocusLost, function(_, input)
-        edge.Transparency = 0.3
         local value = tonumber(entry.Text)
         if value and not handle.Disabled and (not input or input.KeyCode ~= Enum.KeyCode.Escape) then
             write(value)
@@ -299,6 +296,7 @@ return function(Controls, row, make)
             plus.Position = UDim2.fromOffset(width - 28, 0)
         end
         handle.Paint = numberEntry(
+            section.Window,
             handle.Scope,
             group,
             handle,
@@ -357,16 +355,26 @@ return function(Controls, row, make)
         for _, dot in ipairs(dots) do
             dot.AnchorPoint = Vector2.new(0.5, 0.5)
         end
-        local low = numberEntry(scope, group, handle, 0, (width - 8) / 2, options, function()
+        local low = numberEntry(section.Window, scope, group, handle, 0, (width - 8) / 2, options, function()
             return handle:GetValue().Min
         end, function(value)
             handle:SetValue({ Min = value, Max = handle:GetValue().Max })
         end)
-        local high = numberEntry(scope, group, handle, (width + 8) / 2, (width - 8) / 2, options, function()
-            return handle:GetValue().Max
-        end, function(value)
-            handle:SetValue({ Min = handle:GetValue().Min, Max = value })
-        end)
+        local high = numberEntry(
+            section.Window,
+            scope,
+            group,
+            handle,
+            (width + 8) / 2,
+            (width - 8) / 2,
+            options,
+            function()
+                return handle:GetValue().Max
+            end,
+            function(value)
+                handle:SetValue({ Min = handle:GetValue().Min, Max = value })
+            end
+        )
         handle.Paint = function(value)
             local first = (value.Min - minimum) / (maximum - minimum)
             local last = (value.Max - minimum) / (maximum - minimum)

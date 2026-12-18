@@ -129,23 +129,7 @@ function Editor.Open(host, anchor, current, options, recent, finish)
     checker(currentSwatch, 78, 28, 7)
     local active = UI.Frame(currentSwatch, 0, 0, 78, 28, current.Color, 4)
     UI.Label(fields, "Hex", 205, 246, 100, 17, 13, C.Muted)
-    local function outlinedEntry(left, y, width, height)
-        local input = UI.Entry(fields, "", left, y, width, height)
-        local border = UI.New("UIStroke", input, { ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
-        local theme = options.Window.Theme
-        local function paint()
-            border.Color = if input:IsFocused()
-                then theme:Color("Focus", theme.Colors.Accent)
-                else theme:Color("Border", C.Edge):Lerp(theme:Color("Text", C.Text), 0.16)
-            border.Transparency = if input:IsFocused() then 0 else 0.18
-        end
-        theme:BindColors(scope, nil, paint)
-        scope:Connect(input.Focused, paint)
-        scope:Connect(input.FocusLost, paint)
-        paint()
-        return input
-    end
-    local hex = outlinedEntry(200, 266, 90, 28)
+    local hex = UI.Entry(fields, "", 200, 266, 90, 28)
     local status = UI.Label(fields, "", 16, 298, 350, 17, 13, C.Muted)
     local rgb, hsv = {}, {}
     UI.Label(fields, "RGB", 16, 317, 45, 18, 13, C.Muted).FontFace = UI.Medium
@@ -154,7 +138,7 @@ function Editor.Open(host, anchor, current, options, recent, finish)
         local column = (i - 1) % 3
         local left = (if i <= 3 then 16 else 196) + column * 58
         UI.Label(fields, name, left, 339, 12, 30, 13, C.Muted)
-        local input = outlinedEntry(left + 14, 339, 38, 30)
+        local input = UI.Entry(fields, "", left + 14, 339, 38, 30)
         table.insert(if i <= 3 then rgb else hsv, input)
     end
     local function paint(live)

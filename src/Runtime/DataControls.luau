@@ -210,6 +210,7 @@ return function(Controls, row, make)
         local width = 250
         local panel = UI.Frame(nil, 0, 0, width, 210)
         local search = UI.Entry(panel, "", 0, 0, width, 36)
+        UI.BindFocus(scope, section.Window, search, 0.5)
         search.PlaceholderText = "Filter rows..."
         search.TextSize = 14
         search.TextXAlignment = Enum.TextXAlignment.Left

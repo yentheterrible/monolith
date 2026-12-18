@@ -153,7 +153,7 @@ function Chrome.Build(window, root, rail, settings)
                     else 1
                 window.Motion:Play(
                     scope,
-                    "Controls",
+                    if pressed then "Press" else "Hover",
                     mark,
                     { BackgroundColor3 = shade, BackgroundTransparency = alpha }
                 )

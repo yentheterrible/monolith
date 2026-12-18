@@ -91,13 +91,18 @@ function Geometry.new(scope, root, surface, scale, initial, layout)
     self.Scale = scale
     self.OnLayout = layout
     scope:Connect(surface:GetPropertyChangedSignal("AbsoluteSize"), function()
-        self:Layout()
+        -- The initial size notification may arrive after the first layout.
+        -- Replaying that layout would cancel an opening tween at frame zero.
+        if self.Viewport ~= self.Surface.AbsoluteSize then
+            self:Layout()
+        end
     end)
     return self
 end
 
 function Geometry:Layout()
     local viewport = self.Surface.AbsoluteSize
+    self.Viewport = viewport
     if viewport.X <= 2 * MARGIN or viewport.Y <= 2 * MARGIN then
         return
     end

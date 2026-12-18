@@ -251,7 +251,7 @@ function Palette:Open()
         panel.Position = UDim2.fromScale(0.5, 0.44)
         panel.AnchorPoint = Vector2.new(0.5, 0.5)
         panel.Active = true
-        Material.apply(panel, "Popup", window.Material)
+        Material.apply(panel, "Palette", window.Material)
         local scale = UI.New("UIScale", panel, {})
         local search = UI.Entry(panel, "", 16, 16, 460, 44)
         search.Size = UDim2.new(1, -80, 0, 44)
@@ -284,6 +284,7 @@ function Palette:Open()
             UI.Label(keys, pair[2], offset + 51, 0, 75, 40, 14, C.Muted)
         end
         local panelHeight = 430
+        local destination
         local function fit()
             local size = cover.AbsoluteSize
             local compact = size.X > 0 and size.X < 640
@@ -294,7 +295,12 @@ function Palette:Open()
                 scale.Scale = factor
                 local half = panelHeight * factor / 2
                 local center = math.clamp(size.Y * 0.44, half + 12, math.max(half + 12, size.Y - half - 12))
-                panel.Position = UDim2.fromScale(0.5, center / size.Y)
+                local position = UDim2.fromScale(0.5, center / size.Y)
+                if destination ~= position then
+                    window.Motion:Cancel(panel)
+                    destination = position
+                    panel.Position = position
+                end
             end
             keys.Visible = not compact and not (Input.TouchEnabled and not Input.KeyboardEnabled)
             footer.Visible = not keys.Visible
@@ -430,6 +436,7 @@ function Palette:Open()
         window.Theme:BindColors(scope, { Accent = true, Muted = true, MutedIcon = true }, tint)
         tint(window.Theme.Colors)
         refresh()
+        window.Motion:Enter(scope, "Dialog", panel, UDim2.fromOffset(0, 5))
         task.defer(function()
             if not scope.closed and not (Input.TouchEnabled and not Input.KeyboardEnabled) then
                 search:CaptureFocus()

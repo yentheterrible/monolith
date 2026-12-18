@@ -89,6 +89,89 @@ local function check(library, playerGui)
     assert(not playerGui:FindFirstChild("Core fixture"), "Window destruction left its screen GUI")
 end
 
+local function checkMaterialsAndMotion(library, gui)
+    local window = library.CreateWindow(gui, { CommandPalette = true })
+    local motion = window.Motion
+    local function timing(name, milliseconds)
+        assert(math.abs(motion.Settings[name].Time * 1000 - milliseconds) < 0.01, name)
+    end
+    for name, milliseconds in pairs({
+        Hover = 110,
+        Press = 90,
+        Toggle = 180,
+        Navigation = 200,
+        Dropdown = 180,
+        Dialog = 240,
+        WindowOpen = 280,
+    }) do
+        timing(name, milliseconds)
+    end
+    local opening = assert(motion.Jobs.WindowFrame)
+    local first = window:CreateTab({ Title = "Audio" })
+    local second = window:CreateTab({ Title = "Video" })
+    assert(motion.Jobs.WindowFrame == opening, "Building a sidebar interrupted the opening transition")
+    local section = first:Section({ Title = "Volume" })
+    assert(window.Root:GetAttribute("MonolithMaterial") == "Foundation")
+    assert(window.Rail:GetAttribute("MonolithMaterial") == "Glass")
+    assert(section.Body:GetAttribute("MonolithMaterial") == "Surface")
+    assert(not section.Body:FindFirstChild("MaterialLight") and section.Body.BackgroundTransparency < 0.07)
+    local entry = section:Input({ Title = "Device name" }).Root:FindFirstChildWhichIsA("TextBox", true)
+    assert(entry.FocusRim.Thickness == 1)
+    -- CaptureFocus is unavailable in the offline emulator. Exercise both
+    -- material transitions directly on a real text input.
+    local material = require(storage.Monolith.Runtime.Material)
+    material.focus(entry, window.Material, true)
+    assert(entry:GetAttribute("MonolithMaterial") == "Elevated")
+    local shadow = entry:FindFirstChild("MaterialShadow")
+    material.focus(entry, window.Material, true)
+    assert(entry:FindFirstChild("MaterialShadow") == shadow)
+    material.focus(entry, window.Material, false)
+    assert(not entry:GetAttribute("MonolithMaterial") and not entry:FindFirstChild("MaterialShadow"))
+    local sound = section:Toggle({ Title = "Enabled", Default = false })
+    local track = sound.Root:FindFirstChildWhichIsA("TextButton", true)
+    local thumb = track:FindFirstChildWhichIsA("Frame")
+    assert(sound:SetValue(true))
+    assert(motion.Jobs[thumb] and motion.Jobs[track])
+    window:SetReducedMotion(true)
+    assert(thumb.Position.X.Offset == 21 and track.BackgroundColor3 == window:GetTheme().Accent)
+    assert(not next(motion.Jobs))
+    assert(window:SetReducedMotion(false))
+    assert(sound:SetValue(false) and sound:SetValue(true))
+    assert(window:SelectTab(second) and window:SelectTab(first))
+    assert(window:SetReducedMotion(true))
+    assert(thumb.Position.X.Offset == 21 and not next(motion.Jobs))
+    local menu = section:Dropdown({ Title = "Output", Options = { "Headphones", "Speakers" } })
+    assert(menu.Open())
+    local glass = window.Overlay:FindFirstChild("DropdownOptions", true).Parent
+    assert(glass:GetAttribute("MonolithMaterial") == "Glass" and glass.BackgroundTransparency == 0)
+    menu.Close()
+    local dialog = assert(window:Dialog({ Title = "Confirm" }))
+    assert(dialog.Root:GetAttribute("MonolithMaterial") == "Elevated")
+    dialog:Close()
+    assert(window.CommandPalette:Open())
+    local palette = window.Overlay:FindFirstChild("CommandPalette", true)
+    assert(palette:GetAttribute("MonolithMaterial") == "Elevated")
+    assert(window:UseTheme("Light") and palette.BackgroundTransparency == 0)
+    window.CommandPalette:Close()
+    assert(window:SetMotion({
+        Controls = { Duration = 0.15 },
+        Speed = 2,
+        Toggle = { Duration = 0.26 },
+        Overlay = false,
+        Window = false,
+    }))
+    timing("Hover", 75)
+    timing("Press", 75)
+    timing("Toggle", 130)
+    timing("WindowOpen", 0)
+    timing("Dropdown", 0)
+    timing("Dialog", 0)
+    assert(not window:SetMotion({ Dialog = { Duration = -1 } }))
+    timing("Dialog", 0)
+    window:Destroy()
+    assert(not next(motion.Jobs))
+end
+
 local function checkTouchGeometry(library, gui)
     local viewport = { AbsoluteSize = Vector2.new(800, 340) }
     local saved
@@ -208,6 +291,7 @@ return function()
     for _, module in ipairs({ storage.Monolith, storage.MonolithBundle }) do
         local library = require(module)
         check(library, gui)
+        checkMaterialsAndMotion(library, gui)
         checkTouchGeometry(library, gui)
         checkNotificationResize(library, gui)
     end

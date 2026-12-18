@@ -46,7 +46,7 @@ local function row(section, options, widgets, scope, handle)
     local raw = options.ItemAppearance
     local visuals, corners, borders = {}, {}, {}
     local function capture(item)
-        if item:IsA("UIStroke") then
+        if item:IsA("UIStroke") and item.Name ~= "FocusRim" then
             table.insert(
                 borders,
                 { Object = item, Size = item.Thickness, Alpha = item.Transparency, Color = item.Color }
@@ -410,7 +410,6 @@ function Controls.Toggle(section, options)
     end, 40, 22)
     UI.Round(control, 10)
     local dot = UI.Frame(control, 3, 3, 16, 16, C.Text, 8)
-    local hovered = false
     local window = section.Window
     local painted
     handle.Paint = function(value)
@@ -422,29 +421,29 @@ function Controls.Toggle(section, options)
         local track = if value
             then colors.Active or window.Theme:Color("Active", accent)
             else colors.Inactive or window.Theme:Color("Inactive", C.Hover)
-        control.BackgroundColor3 = if hovered then track:Lerp(C.Text, 0.16) else track
+        local animate = painted ~= nil and painted ~= value and window:IsVisible()
+        UI.StyleButton(
+            control,
+            track,
+            track:Lerp(C.Text, 0.16),
+            track:Lerp(Color3.new(), 0.12),
+            window.Motion,
+            if animate then "Toggle" else nil
+        )
         dot.BackgroundColor3 = if value
             then colors.AccentForeground or window.Theme.Colors.AccentForeground or Color3.fromHex("F2F5FA")
             else colors.Text or Color3.fromHex("EDEEF0")
         local position = UDim2.fromOffset(if value then 21 else 3, 3)
         if painted == nil then
             dot.Position = position
-        elseif painted ~= value and window:IsVisible() then
-            window.Motion:Play(handle.Scope, "Controls", dot, { Position = position })
+        elseif animate then
+            window.Motion:Play(handle.Scope, "Toggle", dot, { Position = position })
         elseif painted ~= value then
             window.Motion:Cancel(dot)
             dot.Position = position
         end
         painted = value
     end
-    handle.Scope:Connect(control.MouseEnter, function()
-        hovered = true
-        handle.Paint(handle:GetValue())
-    end)
-    handle.Scope:Connect(control.MouseLeave, function()
-        hovered = false
-        handle.Paint(handle:GetValue())
-    end)
     handle.Root = row(section, options, { control }, handle.Scope, handle)
     handle.Paint(handle:GetValue())
     window.Theme:BindColors(
@@ -485,6 +484,7 @@ function Controls.Slider(section, options)
     dot.AnchorPoint = Vector2.new(0.5, 0.5)
     local number = UI.Entry(control, "", 155, 2, 43, 24)
     number.Name = "SliderValue"
+    UI.BindFocus(handle.Scope, section.Window, number, 1)
     number.TextSize = 15
     number.BackgroundTransparency = 0.52
     handle.Scope:Connect(number.Focused, function()
@@ -848,24 +848,15 @@ local function textInput(section, options, search)
     end
     control.PlaceholderText = options.Placeholder or (if search then "Search" else "")
     local theme = section.Window.Theme
-    local outline = UI.New("UIStroke", control, { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = C.Edge })
+    UI.BindFocus(handle.Scope, section.Window, control, 0.25)
     local placeholder = Color3.fromHex("AAB1C0")
     local function paintInput(colors)
-        local focused = control:IsFocused()
-        outline.Color = if focused then colors.Focus or colors.Accent else colors.Border or C.Edge
-        outline.Transparency = if focused then 0 else 0.25
-        outline.Thickness = if focused then 2 else 1
         control.PlaceholderColor3 = section.Window.Appearance:Overrides(
             options.AppearanceFamily,
             options.ItemAppearance
         ).Colors.Placeholder or colors.Placeholder or placeholder
     end
-    local function refreshInput()
-        paintInput(theme.Colors)
-    end
-    handle.Scope:Connect(control.Focused, refreshInput)
-    handle.Scope:Connect(control.FocusLost, refreshInput)
-    theme:BindColors(handle.Scope, { Placeholder = true, Focus = true, Accent = true, Border = true }, paintInput)
+    theme:BindColors(handle.Scope, { Placeholder = true }, paintInput)
     section.Window.Appearance:Bind(handle.Scope, function()
         paintInput(theme.Colors)
     end)

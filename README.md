@@ -356,7 +356,7 @@ Window:SetTheme({
 })
 ```
 
-Use `GetTheme()`, `GetThemePresets()` and `ResetTheme()` to inspect or restore appearance. `RegisterTheme(name, colors)` adds a preset for one window. `ExportTheme()` returns versioned JSON, and `ImportTheme(json)` validates and applies it. Store the JSON through your application's storage adapter to restore it across sessions. `Text` and `Muted` style row and section text, `Input` and `Placeholder` style standard inputs and search fields, and `Focus` styles the standard dropdown outline. The `Material` constructor option supports independent window, sidebar, group, and popup opacity, plus tint, lighting, shadows, and borders.
+Use `GetTheme()`, `GetThemePresets()` and `ResetTheme()` to inspect or restore appearance. `RegisterTheme(name, colors)` adds a preset for one window. `ExportTheme()` returns versioned JSON, and `ImportTheme(json)` validates and applies it. Store the JSON through your application's storage adapter to restore it across sessions. `Text` and `Muted` style row and section text, `Input` and `Placeholder` style standard inputs and search fields, and `Focus` styles the standard dropdown outline. The `Material` constructor option supports independent window, sidebar, group, and popup opacity, plus tint, lighting, shadows, and borders. See [material roles](docs/visual-system.md#materials) and [motion timing and overrides](docs/visual-system.md#motion).
 
 <details>
 <summary><b>Live color customization</b></summary>

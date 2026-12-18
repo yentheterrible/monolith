@@ -77,15 +77,20 @@ function UI.Button(scope, parent, title, action, width, height)
     )
     local style = { Rest = UI.Color.Control, Hover = UI.Color.Hover, Pressed = UI.Color.Edge, Motion = nil }
     local hovered, pressed, styled, focused = false, false, false, false
-    local function paint()
+    local function paint(transition)
         local color = if pressed then style.Pressed elseif hovered or focused then style.Hover else style.Rest
         if style.Motion and button.Parent then
-            style.Motion:Play(scope, "Controls", button, { BackgroundColor3 = color })
+            style.Motion:Play(
+                scope,
+                transition or (if pressed then "Press" else "Hover"),
+                button,
+                { BackgroundColor3 = color }
+            )
         else
             button.BackgroundColor3 = color
         end
     end
-    buttonStyles[button] = function(rest, hover, press, motion)
+    buttonStyles[button] = function(rest, hover, press, motion, transition)
         local first = not styled
         styled = true
         style.Rest, style.Hover, style.Pressed, style.Motion = rest, hover, press, motion
@@ -121,7 +126,7 @@ function UI.Button(scope, parent, title, action, width, height)
                 end
             end)
         else
-            paint()
+            paint(transition)
         end
     end
     scope:Give(function()
@@ -145,13 +150,33 @@ function UI.Button(scope, parent, title, action, width, height)
     return button
 end
 
-function UI.StyleButton(button, rest, hover, pressed, motion)
+function UI.StyleButton(button, rest, hover, pressed, motion, transition)
     local paint = buttonStyles[button]
     if paint then
-        paint(rest, hover, pressed, motion)
+        paint(rest, hover, pressed, motion, transition)
     else
         button.BackgroundColor3 = rest
     end
+end
+
+-- Text fields share a focus treatment without replacing their input color.
+function UI.BindFocus(scope, window, input, resting)
+    local theme = window.Theme
+    local ring = UI.New("UIStroke", input, { Name = "FocusRim", ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+    local function paint()
+        local focused = input:IsFocused()
+        local border = theme:Color("Border", UI.Color.Edge)
+        ring.Color = if focused
+            then theme:Color("Focus", theme.Colors.Accent)
+            else border:Lerp(theme:Color("Text", UI.Color.Text), 0.12)
+        ring.Thickness = if focused then 2 else 1
+        ring.Transparency = if focused then 0 elseif window.Material.Borders then resting else 1
+        Material.focus(input, window.Material, focused)
+    end
+    theme:BindColors(scope, { Focus = true, Accent = true, Border = true, Text = true, Shadow = true }, paint)
+    scope:Connect(input.Focused, paint)
+    scope:Connect(input.FocusLost, paint)
+    paint()
 end
 
 -- Collect semantic targets once per open overlay. Leave swatches and custom fills untouched.
@@ -159,6 +184,9 @@ function UI.BindOverlay(scope, panel, window, primary)
     local targets = {}
     local C = UI.Color
     for _, item in ipairs(panel:GetDescendants()) do
+        if item:IsA("TextBox") then
+            UI.BindFocus(scope, window, item, 0.18)
+        end
         if item:IsA("TextBox") or item:IsA("TextLabel") or item:IsA("TextButton") then
             table.insert(targets, {
                 Item = item,
@@ -404,8 +432,10 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
     })
     local panel = UI.Frame(cover, 0, 0, width, height, UI.Color.Surface, 15)
     Material.apply(panel, role or "Popup", material or Material.Default)
+    local transition = if role == "Dialog" then "Dialog" else "Dropdown"
     panel.Active = true
     local scale = UI.New("UIScale", panel, {})
+    local destination
     local function position()
         local bounds = cover.AbsoluteSize
         if bounds.X <= 16 or bounds.Y <= 16 then
@@ -413,9 +443,6 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
         end
         local factor = math.min(1, (bounds.X - 16) / width, (bounds.Y - 16) / height)
         scale.Scale = factor
-        if motion then
-            motion:Cancel(panel)
-        end
         local anchorOffset = anchor.AbsolutePosition - cover.AbsolutePosition
         local scaledWidth, scaledHeight = width * factor, height * factor
         local x = anchorOffset.X + anchor.AbsoluteSize.X - scaledWidth
@@ -444,16 +471,24 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
             end
             return math.clamp(value, low, high)
         end
-        panel.Position = UDim2.fromOffset(place(x, scaledWidth, bounds.X, "X"), place(y, scaledHeight, bounds.Y, "Y"))
+        local nextPosition =
+            UDim2.fromOffset(place(x, scaledWidth, bounds.X, "X"), place(y, scaledHeight, bounds.Y, "Y"))
+        if destination ~= nextPosition then
+            if motion then
+                motion:Cancel(panel)
+            end
+            destination = nextPosition
+            panel.Position = nextPosition
+        end
     end
     position()
     if motion then
-        motion:Enter(scope, "Overlay", panel, UDim2.fromOffset(0, 4))
+        motion:Enter(scope, transition, panel, UDim2.fromOffset(0, 4))
     end
     local function dismiss(animated)
-        if animated and motion and motion:Enabled("Overlay") and cover.Parent then
+        if animated and motion and motion:Enabled(transition) and cover.Parent then
             cover.Interactable = false
-            motion:Play(scope, "Overlay", scale, { Scale = scale.Scale * 0.96 }, function()
+            motion:Play(scope, transition, scale, { Scale = scale.Scale * 0.96 }, function()
                 scope:Destroy()
             end)
         else

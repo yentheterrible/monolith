@@ -273,6 +273,7 @@ function Window.new(parent, options)
     if options.SidebarSearch then
         search = UI.Entry(rail, "", 9, 114, railWidth - 18, 28)
         search.Name = "SidebarSearch"
+        UI.BindFocus(scope, window, search, 0.5)
         search.PlaceholderText = "Search settings"
         scope:Connect(search:GetPropertyChangedSignal("Text"), function()
             window:SetSidebarSearch(search.Text)
@@ -420,10 +421,7 @@ function Window.new(parent, options)
                 window.Launcher:Refresh()
             end
         end
-        if not window.Closing then
-            window.Motion:Cancel("WindowFrame")
-            root.Visible = window.Visible
-        end
+
         -- On short touch screens an unbranded rail adds no information.
         -- Put tabs in the title row and leave branded and searchable rails intact.
         local inline = landscape
@@ -618,7 +616,15 @@ function Window.new(parent, options)
             or (navigationMode ~= "Sidebar" and (viewport.X < 640 or (touch and viewport.Y < 560)))
         return compact, landscape, touch
     end
-    geometry = Geometry.new(scope, root, surface, scale, initialGeometry, layout)
+    -- Only geometry updates replace the frame position. Building tabs or
+    -- changing chrome must not interrupt opening or hiding the window.
+    geometry = Geometry.new(scope, root, surface, scale, initialGeometry, function(compact, landscape)
+        if not window.Closing then
+            window.Motion:Cancel("WindowFrame")
+            root.Visible = window.Visible
+        end
+        layout(compact, landscape)
+    end)
     window.Geometry = geometry
     local screen = if owner:IsA("ScreenGui") then owner else owner:FindFirstAncestorWhichIsA("ScreenGui")
     local function fitLandscapeSurface()
@@ -750,9 +756,9 @@ function Window.new(parent, options)
     window.Launcher = Launcher.new(window, surface, parent, launcherSettings)
     window.MobileLauncher = window.Launcher
     window.Launcher:Refresh()
-    if window.Motion:Enabled("Window") then
+    if window.Motion:Enabled("WindowOpen") then
         root.Position = geometry.FramePosition + UDim2.fromOffset(0, window.Motion.Settings.WindowOffset)
-        window.Motion:Play(scope, "Window", root, { Position = geometry.FramePosition }, nil, "WindowFrame")
+        window.Motion:Play(scope, "WindowOpen", root, { Position = geometry.FramePosition }, nil, "WindowFrame")
     end
     return window
 end
@@ -1504,11 +1510,12 @@ function Window:SetVisible(visible)
     root.Interactable = visible
     self.Overlay.Visible = visible
     if visible then
-        if not root.Visible and self.Motion:Enabled("Window") then
+        local transition = if root.Visible then "Window" else "WindowOpen"
+        if not root.Visible and self.Motion:Enabled(transition) then
             root.Position = position + UDim2.fromOffset(0, self.Motion.Settings.WindowOffset)
         end
         root.Visible = true
-        self.Motion:Play(self.Scope, "Window", root, { Position = position }, nil, "WindowFrame")
+        self.Motion:Play(self.Scope, transition, root, { Position = position }, nil, "WindowFrame")
     else
         self.Motion:Play(
             self.Scope,
@@ -1726,6 +1733,7 @@ function Window:_createTab(options, parent)
         end
     end, RAIL - 18, 43)
     button.Name = options.Title
+    button.BackgroundTransparency = 1
     button.Size = UDim2.new(1, 0, 0, 43)
     local label = UI.Label(button, options.Title, 13, 1, RAIL - 66, 42, 18)
     label.TextTruncate = Enum.TextTruncate.AtEnd
@@ -1768,8 +1776,11 @@ function Window:_createTab(options, parent)
         end
     end
     local hovered, pressed, focused = false, false, false
+    local wasSelected
     local function paint()
         local selected = self.Active == tab
+        local transition = if selected ~= wasSelected then "Navigation" elseif pressed then "Press" else "Hover"
+        wasSelected = selected
         local theme = self.Theme
         local highlight = hovered or focused
         local color = if pressed
@@ -1777,7 +1788,7 @@ function Window:_createTab(options, parent)
             elseif selected then theme:Color("Selected", C.Hover)
             elseif highlight then theme:Color("Hover", C.Hover)
             else theme:Color("Control", C.Control)
-        self.Motion:Play(tab.Scope, "Navigation", button, {
+        self.Motion:Play(tab.Scope, transition, button, {
             BackgroundColor3 = color,
             BackgroundTransparency = if selected
                 then (if highlight then 0.12 else 0.36)

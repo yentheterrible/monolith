@@ -88,7 +88,7 @@ function Dialog.Open(window, options)
         panel.Position = UDim2.fromScale(0.5, 0.5)
         panel.Active = true
         result.Root = panel
-        window.Motion:Enter(scope, "Overlay", panel, UDim2.fromOffset(0, 5))
+        window.Motion:Enter(scope, "Dialog", panel, UDim2.fromOffset(0, 5))
         Material.apply(panel, "Dialog", window.Material)
         local scale = UI.New("UIScale", panel, {})
         local function fit()

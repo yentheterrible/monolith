@@ -245,8 +245,10 @@ function Navigation:Refresh()
     self.SingleShortTab = single
     if self.VisibleCount ~= visibleCount or widthChanged then
         self.VisibleCount = visibleCount
-        if (self.Window.LandscapeSidebar or widthChanged) and self.Window.Geometry then
+        if self.Window.LandscapeSidebar and self.Window.Geometry then
             self.Window.Geometry:Layout()
+        elseif widthChanged and self.Window.Geometry then
+            self.Window.Relayout(self.Window.Compact, false)
         end
     end
     if self.Window.Active and not self:Available(self.Window.Active) then
