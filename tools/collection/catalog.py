@@ -1,0 +1,53 @@
+# Slug, preset, accent, logical width and height, navigation, optional wallpaper hue
+families=['Camera','Audio','Circuit','Squad','Workshop','Expedition','Personalize','Developer','Interface','Sessions']
+items=[
+('free-camera','OLED','8CC5FF',808,520,'S'),
+('afterglow','Midnight','FFA680',826,526,'S','CF56C4'),
+('camera-rail','Graphite','FFCA78',842,520,'H'),
+('lens-library','Light','276666',806,598,'S'),
+('sound-mixer','Slate','76E7CE',772,526,'S'),
+('beat-grid','Graphite','FA91B6',680,542,'H'),
+('compression','OLED','E7D27B',814,468,'H'),
+('stage-queue','Midnight','ABB5FC',694,606,'S','4750BC'),
+('time-trial','Graphite','FFC477',802,602,'S'),
+('lap-telemetry','Midnight','61DCF6',824,490,'H'),
+('pit-strategy','Light','B93C25',840,600,'H'),
+('race-control','OLED','FFAC83',886,510,'S'),
+('team-formation','Slate','A3DE80',886,560,'S','43A6A4'),
+('matchmaking','Midnight','BAAEFF',796,494,'S'),
+('arena-vote','Graphite','FBA379',740,530,'H'),
+('party-invite','Light','5642AA',738,466,'S'),
+('glider-crafting','Midnight','FFDBA3',860,538,'S','AC6233'),
+('supply-crates','Slate','82D2E8',794,616,'S'),
+('trade-confirmation','Light','146752',818,566,'H'),
+('market-orders','Graphite','A6DE90',882,486,'S'),
+('ridge-route','Slate','A2EBCB',864,554,'S','366B7E'),
+('tide-clock','Midnight','87DFFC',846,556,'H'),
+('beacon-quest','Light','995432',780,468,'S'),
+('camp-watch','OLED','FFB067',784,486,'S'),
+('nameplate','Midnight','F8AFCF',848,490,'S','C65C91'),
+('skate-trails','Graphite','B7A5FF',862,470,'S'),
+('keymap','HighContrastDark','FFE877',810,504,'H'),
+('local-presets','Slate','B5CEFF',796,494,'S'),
+('client-output','HighContrastDark','8ED9FF',884,512,'S'),
+('luau-recipe','Midnight','BFA8FF',810,546,'H'),
+('package-browser','Graphite','FCA687',908,576,'S'),
+('frame-budget','OLED','67ECC6',870,516,'H'),
+('materials','Graphite','A7BCFF',842,484,'S'),
+('localization','Light','1A728A',856,480,'S'),
+('party-alerts','Midnight','E7A2F4',790,440,'S','6055C8'),
+('accessibility','HighContrastDark','87F1BD',710,486,'H'),
+('server-browser','Slate','9ED2F8',898,544,'S'),
+('quick-actions','OLED','C3B3FF',868,502,'S'),
+('room-symbol','Midnight','77E3FB',888,510,'S','2457D9'),
+('light-study','Graphite','4ACAC9',810,580,'H'),
+]
+def controls(i,mobile=False,film=False):
+ name,theme,accent,w,h,nav,*silk=items[i-1]
+ category={18:("Workshop","Trading"),21:("Explore","Base camp"),28:("Style","Controls"),31:("Tools","Runtime")}.get(i,("",""))
+ return dict(Pick=i,Category=category[0],Category2=category[1],Family=families[(i-1)//4],Theme=theme,Accent=accent,Width=w,Height=h,
+ Nav={'S':'Sidebar','H':'Horizontal','C':'Compact'}[nav],Silk=silk[0] if silk else '',
+ Chrome='Minimal' if nav=='H' or i%4==0 else 'TrafficLights',Rail=177 if w<780 else 198,
+ Mobile=mobile,History=i in [1,8,17,26,32,39],Find=i in [12,18,31,37],
+ Open=not film and not mobile and i in [2,14,19,24,26,28,35,38])
+mobile_sizes={1:'956x440',5:'960x464',10:'1024x490',14:'932x430',17:'960x480',22:'1024x490',26:'956x440',32:'1024x570',34:'956x440',38:'1024x576'}
