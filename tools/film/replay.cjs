@@ -2,7 +2,7 @@
 const fs=require('node:fs');
 const fps=60;
 const demo=process.argv[2];
-const path=require('./'+demo+'.json');
+const path=process.argv[3] ? JSON.parse(process.argv[3]) : require('./'+demo+'.json');
 const events=[];
 let prev;
 for (const [time,x,y,verb] of path) {
