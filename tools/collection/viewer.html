@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Monolith · Forty tools for play</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark;--accent:#8cc5ff}body{margin:0 auto;max-width:1440px;color:#f5f6f7;background:#0e0f11;font:15px/1.4 system-ui,-apple-system,sans-serif;padding:0 4vw}
+header,nav,.step,.meta,.row{display:flex;align-items:center}header,.row,.meta{justify-content:space-between;gap:12px}
+header{min-height:88px;border-bottom:1px solid #2a2b2e}strong{font-size:21px;letter-spacing:-.8px}button,a,input{font:inherit;color:inherit}button,a{background:none;border:0;text-decoration:none;cursor:pointer;touch-action:manipulation}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+nav{background:#1b1c20;padding:4px;border-radius:11px;gap:2px}nav button{padding:9px 17px;color:#b2b4bd;font-size:14px;border-radius:8px}nav button.active{background:#34363d;color:white}
+main{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:34px;padding:28px 0}article{min-width:0}.stage{border-radius:16px;overflow:hidden;display:grid;place-items:center;background:#2e2e2e;height:clamp(340px,min(47vw,63vh),770px);border:1px solid #ffffff0f}
+.stage>*{display:block;max-width:100%;width:100%;height:100%;min-height:0;object-fit:contain;max-height:inherit}
+.stage img{cursor:zoom-in}.row{margin-top:21px}h1{margin:4px 0;font-size:clamp(22px,2.5vw,33px);letter-spacing:-.04em;font-weight:580}small,#count,footer,#features{color:#a3a6af}small{color:var(--accent);font-size:13px}#count{font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}
+.step{gap:10px}.step button,#save,#close{border:1px solid #383a40;border-radius:10px;background:#1b1d21;padding:0 12px;height:40px;line-height:38px;text-align:center}.step button{font-size:21px;width:40px}#save{font-size:13px;white-space:nowrap}.meta{margin-top:10px;font-size:14px}
+input{width:100%;border:1px solid #33363a;background:#191a1e;padding:11px 14px;border-radius:9px;margin:0 0 12px}
+#list{height:clamp(350px,calc(63vh + 82px),850px);overflow:auto;scrollbar-width:thin;scrollbar-color:#44474c transparent}
+#list button{border-radius:10px;display:grid;grid-template-columns:70px auto;align-items:center;padding:9px 10px;width:100%;gap:13px;text-align:left;font-size:14px;letter-spacing:-.1px}
+#list button:hover,.step button:hover,#save:hover{background:#282b30}#list .selected{background:color-mix(in srgb,var(--accent) 13%,#121316);box-shadow:inset 2px 0 var(--accent)}
+#list img{display:block;border-radius:5px;width:70px;height:47px;object-fit:contain;background:#2e2e2e}#list em{display:block;font-size:12px;color:#aaaeb7;margin-top:3px;font-style:normal}
+footer{border-top:1px solid #292b31;padding:18px 0 27px;font-size:12px}
+dialog{padding:0;max-width:100vw;max-height:100dvh;height:100dvh;width:100vw;background:#101113;border:0;overflow:auto}
+dialog img{display:block;max-width:none;width:max(100%,1000px);margin:auto}#close{position:fixed;right:16px;top:14px}
+@media(max-width:850px){body{padding:0 16px}header{min-height:68px}nav button{font-size:12px;padding:8px 10px}main{display:block;padding:16px 0}aside{margin-top:18px}#list{height:320px}#list button{grid-template-columns:86px auto}#list img{width:86px;height:57px}.stage{height:auto;aspect-ratio:1.445;border-radius:10px}.row{margin-top:14px}.meta{font-size:12px;gap:10px}.step{gap:6px}.step button{width:37px;padding:0}.step span{font-size:11px}#save{padding:0 10px}small{font-size:11px}strong{font-size:18px}h1{line-height:1.12}#features{max-width:70%}}
+@media(max-width:380px){nav button{padding:8px 6px}#count{display:none}}
+</style>
+</head>
+<body>
+<header><strong>Monolith</strong><nav aria-label="Collection"><button data-kind="desktop" class="active">Desktop</button><button data-kind="mobile">Mobile</button><button data-kind="motion">Motion</button></nav></header>
+<main>
+<article>
+<div class="stage" id="stage"></div>
+<div class="row"><div aria-live="polite"><small id="skin"></small><h1 id="name"></h1></div><div class="step"><button id="prev" aria-label="Previous">‹</button><span id="count"></span><button id="next" aria-label="Next">›</button></div></div>
+<div class="meta"><div id="features"></div><a id="save">Save PNG</a></div>
+</article>
+<aside><input type="search" id="query" aria-label="Search this collection" placeholder="Search tools, themes or controls"><div id="list"></div></aside>
+</main>
+<footer>Offline Monolith captures · 40 desktop views, 10 touch layouts and 10 silent clips. Simulated data. The ZIP contains the full-resolution stills.</footer>
+<dialog id="zoom"><img alt=""><button id="close">Close</button></dialog>
+<script>
+const media=/*CAPTURES*/;
+const $=id=>document.getElementById(id);
+let mode='desktop',index=0,items=[];
+const number=n=>String(n).padStart(2,'0');
+function show(n) {
+ if(!items.length)return;
+ index=(n+items.length)%items.length;
+ const it=items[index],motion=it.kind==='motion';
+ document.documentElement.style.setProperty('--accent',it.theme==='Light'?'#c2d8f5':'#'+it.accent);
+ const player=document.createElement(motion?'video':'img');
+ if(motion){player.controls=true;player.loop=true;player.muted=true;player.playsInline=true;player.autoplay=true;}
+ else {player.alt='Monolith '+it.title;player.tabIndex=0;player.title='Enlarge image';player.onclick=()=>{const picture=$('zoom').querySelector('img');picture.src=it.url;picture.alt=player.alt;$('zoom').showModal();$('zoom').scrollLeft=0;};player.onkeydown=e=>{if(e.key==='Enter')player.click()}}
+ player.src=it.url;$('stage').replaceChildren(player);
+ $('name').textContent=it.title;$('skin').textContent=it.workspace+'  /  '+it.theme+(motion?'  /  3 s':'');
+ $('features').textContent=it.detail;$('count').textContent=number(index+1)+' / '+number(items.length);
+ $('save').textContent=motion?'Save MP4':'Save PNG';$('save').href=it.url;$('save').download='Monolith-'+it.kind+'-'+it.file;
+ Array.from($('list').children).forEach((el,i)=>{el.classList.toggle('selected',i===index);el.setAttribute('aria-current',String(i===index))});
+ const active=$('list').children[index],box=$('list');
+ if(active)box.scrollTop+=active.getBoundingClientRect().top-box.getBoundingClientRect().top-(box.clientHeight-active.offsetHeight)/2;
+}
+function refresh(){
+ const q=$('query').value.trim().toLowerCase();
+ items=media.filter(it=>it.kind===mode&&[it.title,it.detail,it.workspace,it.theme].join(' ').toLowerCase().includes(q));
+ $('list').replaceChildren();
+ if(!items.length){$('list').textContent='No matches. Try another control or theme.';return}
+ items.forEach((it,i)=>{
+ const row=document.createElement('button'),cover=document.createElement('img'),label=document.createElement('span'),note=document.createElement('em');
+ cover.alt='';cover.loading='lazy';cover.src=mode==='motion'?media.find(m=>m.kind==='desktop'&&m.file.slice(0,2)===it.file.slice(0,2)).url:it.url;
+ label.textContent=it.title;note.textContent=it.workspace+' · '+it.theme;label.append(note);row.append(cover,label);row.onclick=()=>show(i);$('list').append(row);
+ });show(0)
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{mode=b.dataset.kind;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));$('query').value='';refresh()});
+$('next').onclick=()=>show(index+1);$('prev').onclick=()=>show(index-1);$('query').oninput=refresh;
+$('close').onclick=()=>$('zoom').close();document.onkeydown=e=>{if($('zoom').open||e.target.matches('input,video'))return;if(e.key==='ArrowRight')show(index+1);if(e.key==='ArrowLeft')show(index-1)};
+refresh();
+</script>
+</body></html>
