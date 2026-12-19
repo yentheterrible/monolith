@@ -1,6 +1,6 @@
 # Release verification
 
-## Implemented in the development branch
+## Implemented on main
 
 - Close, hide, minimize, restore and maximize; responsive navigation and configurable mobile launcher.
 - Branding, live accent, material, row text and standard input colors, five dark presets, a Light preset, custom window themes, and theme JSON import and export.
@@ -61,8 +61,10 @@ Responsive rows stack when the label and controls cannot fit. Collection widgets
 
 ## Native gallery checks
 
-Run `node tools/gallery.mjs check` on Windows after the strict suite. The renderer checks text bounds, overlay placement and the eight Hub icon textures. The PNG comparison rejects changed dimensions or baseline hashes. A channel difference above 20 counts as a changed pixel. More than 0.3% of the image or 100 pixels in a 32 × 32 tile fails the comparison.
+Run `node tools/gallery.mjs check` after the strict suite. Use PowerShell 7 with System.Drawing on Windows or ImageMagick on Linux. The renderer checks text bounds, overlay placement and the eight Hub icon textures. The comparison checks fixture membership, both sets of file hashes and dimensions.
 
-The CI rendering reference uses Ubuntu software Vulkan with the pinned renderer and Studio assets. Windows runs the pixel comparison on those PNGs. The hosted Windows runner produced color and compositing differences when rendering directly, despite matching GUI geometry and color properties. See the [investigation](../PROGRESS.md#hosted-verification) before treating a platform-specific mismatch as an intentional design change.
+**Two different checkpoints.** The committed public artwork predates changes to navigation, labels and materials. While that version of the public manifest is in use, the default regression check requires exact SHA-256 matches to the 23 reviewed native PNGs from unmodified main at `16238f7`, pinned in [the regression manifest](../tests/gallery-reference.json). This check is sensitive to renderer, encoder and driver changes. Reproduce the reference with `node tools/gallery.mjs render` at that revision using the pinned Linux renderer with software Vulkan. Never generate the reference from a failing candidate.
+
+For a publication check, run `pwsh -NoProfile -File tools/compare-gallery.ps1 -Published` after rendering. This compares directly against the existing public artwork. A channel difference above 20 counts as a changed pixel. More than 0.3% of the image or 100 pixels in a 32 × 32 tile fails. The existing artwork still differs. A successful regression check does not authorize gallery publication or docs sync. Once a new public source fingerprint is published, the comparison automatically returns to the public pixel test. Remove the transitional reference at that point.
 
 For intentional changes, run `node tools/gallery.mjs render` and inspect every staged PNG under `.dev-tools/gallery`. Review differences against the committed images before running `node tools/gallery.mjs publish-reviewed`. Run the check again, then `node tools/gallery.mjs sync-docs ../monolith-docs` with the actual website checkout path. Commit both manifests with their PNGs. CI never updates the references.

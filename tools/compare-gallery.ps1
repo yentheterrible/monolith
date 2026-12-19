@@ -1,6 +1,11 @@
-param([string]$Baseline = 'docs/previews', [string]$Actual = '.dev-tools/gallery')
+param([string]$Baseline = 'docs/previews', [string]$Actual = '.dev-tools/gallery', [switch]$Published)
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Drawing
+if ($IsWindows) {
+    Add-Type -AssemblyName System.Drawing
+} else {
+    $magick = Get-Command magick -ErrorAction SilentlyContinue
+    $decoder = if ($magick) { $magick.Source } else { (Get-Command convert).Source }
+}
 Add-Type -TypeDefinition @"
 using System;
 public static class GalleryDiff {
@@ -26,6 +31,30 @@ public static class GalleryDiff {
 "@
 
 function Read-GalleryPixels([string]$Path) {
+    if (!$IsWindows) {
+        # Decode to the same straight-alpha BGRA bytes as Format32bppArgb.
+        $file = (Resolve-Path -LiteralPath $Path).Path
+        $size = & $decoder $file -format '%w %h' info:
+        if ($LASTEXITCODE -or $size -notmatch '^(\d+) (\d+)$') { throw "Invalid dimensions in $Path" }
+        $width, $height = [int]$Matches[1], [int]$Matches[2]
+        $start = [Diagnostics.ProcessStartInfo]::new($decoder)
+        $start.UseShellExecute = $false
+        $start.RedirectStandardOutput = $true
+        foreach ($arg in @($file,'-alpha','on','-depth','8','BGRA:-')) { $start.ArgumentList.Add($arg) }
+        $process = [Diagnostics.Process]::Start($start)
+        $buffer = [IO.MemoryStream]::new(4 * $width * $height)
+        try {
+            $process.StandardOutput.BaseStream.CopyTo($buffer)
+            $process.WaitForExit()
+            if ($process.ExitCode -or $buffer.Length -ne 4 * $width * $height) {
+                throw "ImageMagick could not decode $Path"
+            }
+            return @{ Width=$width; Height=$height; Pixels=$buffer.GetBuffer() }
+        } finally {
+            $buffer.Dispose()
+            $process.Dispose()
+        }
+    }
     $bitmap = [Drawing.Bitmap]::new((Resolve-Path -LiteralPath $Path).Path)
     try {
         $rect = [Drawing.Rectangle]::new(0,0,$bitmap.Width,$bitmap.Height)
@@ -39,7 +68,19 @@ function Read-GalleryPixels([string]$Path) {
     } finally { $bitmap.Dispose() }
 }
 
-$expected = (Get-Content -Raw "$Baseline/manifest.json" | ConvertFrom-Json -AsHashtable).files
+$public = Get-Content -Raw "$Baseline/manifest.json" | ConvertFrom-Json -AsHashtable
+$expected = $public.files
+# The published images predate the current layouts. Keep them intact and verify
+# exact pre-audit native PNGs until that specific gallery is republished.
+$reference = $null
+if (!$Published -and $Baseline -eq 'docs/previews') {
+    $pin = Get-Content -Raw "$PSScriptRoot/../tests/gallery-reference.json" | ConvertFrom-Json -AsHashtable
+    if ($public.source -eq $pin.publishedSource) {
+        if (!$pin.files.Count -or (Compare-Object @($expected.Keys) @($pin.files.Keys))) { throw 'Review fixture list changed' }
+        $reference = $pin.files
+        Write-Host "Checking exact native PNGs from $($pin.revision). Use -Published to compare with published artwork."
+    }
+}
 $rendered = (Get-Content -Raw "$Actual/review.json" | ConvertFrom-Json -AsHashtable).files
 if (!$expected.Count -or (Compare-Object @($expected.Keys) @($rendered.Keys))) { throw 'Gallery fixture list changed' }
 foreach ($id in $expected.Keys) {
@@ -50,6 +91,10 @@ foreach ($id in $expected.Keys) {
     if ((Get-FileHash $capture).Hash -ne $rendered[$id]) { throw "Capture hash mismatch for $id" }
     $b = Read-GalleryPixels $capture
     if ($a.Width -ne $b.Width -or $a.Height -ne $b.Height) { throw "Dimensions changed for $id" }
-    [GalleryDiff]::Compare($a.Pixels,$b.Pixels,$a.Width,$a.Height,$id)
+    if ($reference) {
+        if ($rendered[$id] -ne $reference[$id]) { throw "Native PNG differs from reviewed reference for $id" }
+    } else {
+        [GalleryDiff]::Compare($a.Pixels,$b.Pixels,$a.Width,$a.Height,$id)
+    }
     Write-Host "Verified $id"
 }
