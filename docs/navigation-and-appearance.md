@@ -163,3 +163,31 @@ Pass `Blur = true` to use an optional `Host.BlurImage(uri)` adapter. It must ret
 `AutoColors` is off by default. When enabled, Monolith reuses the same 25 samples and gives saturated, opaque pixels more weight. Panning changes the dimming independently of the accent. The accent and focus use the sampled hue. Selected navigation icons follow the accent, while other icons and the sidebar use softer tints. The sidebar keeps the preset’s brightness, with extra desaturation for yellows. Success, warning and error colors stay independent. Switching themes recalculates the colors. Removing the wallpaper or replacing it with `AutoColors = false` restores the latest underlying theme.
 
 Sampling requires permission to read pixels with `AssetService:CreateEditableImageAsync`. A custom host can provide `Host.OpenImage(uri)` returning a temporary object with `Size`, `ReadPixelsBuffer` and `Destroy`. Monolith destroys it after sampling. When pixels are unavailable or the image has little color, Monolith keeps the original theme colors and still adjusts the wallpaper for contrast.
+
+## Building a narrower panel or a wider workspace
+
+Choose the layout before setting the accent. For a desktop utility, use `Navigation.Mode = "None"`, `"Compact"` or `"Horizontal"` and explicitly set both `Size` and `MinSize`. These modes accept a minimum down to 360 × 240 logical pixels. Other modes keep the 560 × 300 safety floor. The default minimum remains 680 × 360. Compact viewports and touch orientation still use their responsive rules. Allow space for any title actions and test long localized labels.
+
+For a chart beside a smaller inspector, increase the window's `MaxContentWidth` and let the group allocate the available page width.
+
+```lua
+local window = Monolith.CreateWindow(parent, {
+    Size = Vector2.new(960, 438),
+    MaxContentWidth = 980,
+    Navigation = { Mode = "Horizontal", History = false },
+    WindowControls = { Style = "Minimal" },
+    Appearance = { Density = "Compact" },
+})
+local page = window:CreateTab({ Title = "Frame budget" })
+local panes = page:Section({}):Group({ ColumnWeights = { 2, 1 }, Gap = 10, MinColumnWidth = 254 })
+local plot = panes:Section({ Title = "Frame time" })
+local inspector = panes:Section({ Title = "Capture" })
+plot:LineChart({ Title = "Frame time", Default = { 13, 14, 22, 15 }, Unit = "ms" })
+inspector:Statistic({ Title = "Budget", Value = "16.7 ms" })
+```
+
+`ColumnWeights` takes one positive finite number per column, up to 12. The length implies `Columns` when omitted. If both are present they must agree. Ratios repeat in creation order after subtracting gaps. Weighted groups stack at full width when the smallest pane would fall below `MinColumnWidth` (772 pixels of group width in this example). Equal-width `Columns` groups retain progressive wrapping. Budget for nested section padding when choosing a minimum. Nested `TabBox` buttons scroll horizontally, and selecting a different visible page dismisses transient input.
+
+Set `Appearance.Colors.Section` on a section to override its body pigment through the existing surface material. Child sections inherit it through groups and may override it. The window's `Theme.Section` falls back to `Group`. Pair contrasting text with a custom surface, especially if the app switches between light and dark. Primary buttons derive text, hover and press colors from the effective fill unless explicit accent state colors override them. Custom containers follow the control color until the renderer supplies its own fill.
+
+See [the offline fixtures](../tests/FrameworkAudit.story.luau) for the populated layouts.

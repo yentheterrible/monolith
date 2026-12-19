@@ -18,7 +18,15 @@ function Geometry.resolve(options)
     local minimum = options.MinSize or Vector2.new(680, 360)
     local maximum = options.MaxSize or Vector2.new(1920, 1080)
     local size = options.Size or DEFAULT
-    assert(valid(minimum) and valid(maximum) and minimum.X >= 560 and minimum.Y >= 300, "Invalid minimum window size")
+    local mode = options.Navigation and options.Navigation.Mode
+    local narrow = mode == "None" or mode == "Horizontal" or mode == "Compact"
+    assert(
+        valid(minimum)
+            and valid(maximum)
+            and minimum.X >= (if narrow then 360 else 560)
+            and minimum.Y >= (if narrow then 240 else 300),
+        "Invalid minimum window size"
+    )
     assert(maximum.X >= minimum.X and maximum.Y >= minimum.Y and valid(size), "Invalid window size or maximum size")
     assert(options.Position == nil or valid(options.Position), "Invalid window position")
     local snap = options.SnapDistance == nil and 14 or options.SnapDistance
@@ -152,7 +160,7 @@ function Geometry:Layout()
         height = math.clamp(wanted.Y, lower.Y, upper.Y)
     else
         width = math.clamp(wanted.X, if compact then 286 else self.Min.X, self.Max.X)
-        height = math.clamp(wanted.Y, if compact then 286 else self.Min.Y, self.Max.Y)
+        height = math.clamp(wanted.Y, if compact then math.min(286, self.Max.Y) else self.Min.Y, self.Max.Y)
     end
     local scaling = math.min(scaleLimit, available.X / width, available.Y / height)
     if not self.Maximized and not compact and not profile then

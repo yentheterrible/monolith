@@ -54,6 +54,9 @@ try {
 
     Write-Host 'Roblox UI renderer captures'
     $captures = @(
+        @{ Test = $true; Story = 'FrameworkAudit'; Name = 'Audit-Wide'; Size = '1080x580' },
+        @{ Test = $true; Story = 'FrameworkAudit'; Name = 'Audit-Stack'; Size = '820x820'; Controls = @{ Narrow = $true; Bundle = $true } },
+        @{ Test = $true; Story = 'FrameworkAudit'; Name = 'Audit-OLED'; Size = '640x420'; Controls = @{ Small = $true; Bundle = $true } },
         @{ Story = 'NativeFoundation'; Size = '1120x760' },
         @{ Story = 'NativeFoundation'; Size = '1024x768' },
         @{ Story = 'NativeFoundation'; Size = '1280x720' },
@@ -222,6 +225,22 @@ try {
         }
         if ($renderStatus -or $summary.status -ne 'ok' -or $summary.renderErrors.Count -or !$scene -or !(Test-Path (Join-Path $destination $artifact))) {
             throw "Render failed for $destination. See renderer output and check-output.json. $($summary.renderErrors -join ', ')"
+        }
+        if ($capture.Story -eq 'FrameworkAudit') {
+            $frame = $scene.nodes | Where-Object { $_.name -eq 'MonolithWindow' -and $_.visible } | Select-Object -First 1
+            if (!$frame) { throw "Missing window in $destination" }
+            if ($capture.Controls.Small) {
+                if ($frame.rect[2] -ne 432) { throw "Unexpected compact width in $destination" }
+            } else {
+                $panes = @($scene.nodes | Where-Object { $_.name -eq 'CustomContent' -and $_.visible })
+                if ($panes.Count -ne 2) { throw "Missing group panes in $destination" }
+                $a, $b = $panes[0].rect, $panes[1].rect
+                if ($capture.Controls.Narrow) {
+                    if ($b[1] -lt ($a[1]+$a[3]) -or $a[2] -ne $b[2]) { throw 'Narrow columns did not stack' }
+                } elseif ($a[1] -ne $b[1] -or [math]::Abs($a[2]-2*$b[2]) -gt 2 -or $b[0] -lt ($a[0]+$a[2])) {
+                    throw 'Weighted group wrapped or overlapped'
+                }
+            }
         }
         if ($capture.Story -eq 'ChartDetails') {
             $rail = $scene.nodes | Where-Object { $_.visible -and $_.name -eq 'WindowSidebar' }

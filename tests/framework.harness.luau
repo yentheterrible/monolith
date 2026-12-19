@@ -63,7 +63,22 @@ local function verify(library, host)
     assert(button.TextColor3 == light)
     assert(action:SetDisabled(true) and not button.Interactable)
     assert(action:SetDisabled(false) and button.Interactable)
+    count = #s.Body:GetChildren()
+    for _, invalid in { {}, { 1, 0 }, { 1, -2 }, { 1, math.huge }, { 1, "2" }, { [2] = 3 }, { 1, 2, 3 } } do
+        clean(function()
+            s:Group({ Columns = 2, ColumnWeights = invalid })
+        end)
+    end
     w:Destroy()
+    local size = Vector2.new(432, 260)
+    local options = { MinSize = Vector2.new(360, 240), MaxSize = size, Size = size, Navigation = { Mode = "None" } }
+    local small = library.CreateWindow(host, options)
+    assert(small:GetGeometry().Size == size)
+    assert(small:SetGeometry({ Size = Vector2.new(250, 120) }))
+    assert(small:GetGeometry().Size == options.MinSize)
+    small:Destroy()
+    options.Navigation.Mode = "Sidebar"
+    assert(not pcall(library.CreateWindow, host, options))
 end
 
 return function()

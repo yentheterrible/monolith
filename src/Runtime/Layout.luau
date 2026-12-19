@@ -11,13 +11,38 @@ Box.__index = Box
 function Layout.Group(parent, scope, options, order)
     local gap = options.Gap or 10
     local minimum = options.MinColumnWidth or 230
-    local columns = options.Columns or (if options.Direction == "Horizontal" then 2 else 1)
+    local weights = options.ColumnWeights
+    assert(weights == nil or type(weights) == "table", "Group ColumnWeights must be an array")
+    local columns = options.Columns or (if weights then #weights elseif options.Direction == "Horizontal" then 2 else 1)
     assert(
         type(columns) == "number" and columns >= 1 and columns <= 12 and columns % 1 == 0,
         "Group Columns must be 1–12"
     )
     assert(type(gap) == "number" and gap >= 0 and gap <= 80, "Invalid group gap")
     assert(type(minimum) == "number" and minimum > 0 and minimum < math.huge, "Invalid minimum column width")
+    local ratios, requiredWidth = {}, 0
+    if weights then
+        local total, smallest = 0, math.huge
+        for index, weight in pairs(weights) do
+            assert(
+                type(index) == "number" and index % 1 == 0 and index >= 1 and index <= columns,
+                "ColumnWeights must match Columns"
+            )
+            assert(
+                type(weight) == "number" and weight > 0 and weight < math.huge,
+                "Expected positive finite column weights"
+            )
+            total += weight
+            smallest = math.min(weight, smallest)
+        end
+        assert(total < math.huge, "Column weight sum too large")
+        for i = 1, columns do
+            assert(weights[i], "ColumnWeights must match Columns")
+            ratios[i] = weights[i] / total
+        end
+        -- Keep master/detail pairs together until the smaller pane can no longer fit.
+        requiredWidth = minimum * total / smallest + gap * (columns - 1)
+    end
     local root = UI.Frame(parent, 0, 0, 0, 0)
     root.Name = options.Title or "ComponentGroup"
     root.LayoutOrder = order
@@ -32,18 +57,28 @@ function Layout.Group(parent, scope, options, order)
         root:Destroy()
     end)
     local function update()
-        local count = math.max(1, math.min(columns, math.floor((root.AbsoluteSize.X + gap) / (minimum + gap))))
+        local width = root.AbsoluteSize.X
+        local count = if weights
+            then (if width >= requiredWidth then columns else 1)
+            else math.max(1, math.min(columns, math.floor((width + gap) / (minimum + gap))))
         list.FillDirection = if count == 1 then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
         list.Wraps = count > 1
-        local inset = -gap * (count - 1) / count
+        local index = 0
         for _, item in ipairs(root:GetChildren()) do
             if item:IsA("GuiObject") then
-                item.Size = UDim2.new(1 / count, inset, item.Size.Y.Scale, item.Size.Y.Offset)
+                local fraction = if count > 1 and weights then ratios[index % count + 1] else 1 / count
+                -- UDim offsets truncate fractions. Round the inset up to prevent a spurious wrap.
+                local inset = gap * (count - 1) * fraction
+                item.Size = UDim2.new(fraction, -math.ceil(inset), item.Size.Y.Scale, item.Size.Y.Offset)
+                index += 1
             end
         end
     end
     if columns > 1 then
         scope:Connect(root.ChildAdded, update)
+        if weights then
+            scope:Connect(root.ChildRemoved, update)
+        end
         scope:Connect(root:GetPropertyChangedSignal("AbsoluteSize"), update)
     end
     return root

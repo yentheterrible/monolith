@@ -15761,7 +15761,15 @@ function Geometry.resolve(options)
     local minimum = options.MinSize or Vector2.new(680, 360)
     local maximum = options.MaxSize or Vector2.new(1920, 1080)
     local size = options.Size or DEFAULT
-    assert(valid(minimum) and valid(maximum) and minimum.X >= 560 and minimum.Y >= 300, "Invalid minimum window size")
+    local mode = options.Navigation and options.Navigation.Mode
+    local narrow = mode == "None" or mode == "Horizontal" or mode == "Compact"
+    assert(
+        valid(minimum)
+            and valid(maximum)
+            and minimum.X >= (if narrow then 360 else 560)
+            and minimum.Y >= (if narrow then 240 else 300),
+        "Invalid minimum window size"
+    )
     assert(maximum.X >= minimum.X and maximum.Y >= minimum.Y and valid(size), "Invalid window size or maximum size")
     assert(options.Position == nil or valid(options.Position), "Invalid window position")
     local snap = options.SnapDistance == nil and 14 or options.SnapDistance
@@ -15895,7 +15903,7 @@ function Geometry:Layout()
         height = math.clamp(wanted.Y, lower.Y, upper.Y)
     else
         width = math.clamp(wanted.X, if compact then 286 else self.Min.X, self.Max.X)
-        height = math.clamp(wanted.Y, if compact then 286 else self.Min.Y, self.Max.Y)
+        height = math.clamp(wanted.Y, if compact then math.min(286, self.Max.Y) else self.Min.Y, self.Max.Y)
     end
     local scaling = math.min(scaleLimit, available.X / width, available.Y / height)
     if not self.Maximized and not compact and not profile then
@@ -16714,13 +16722,38 @@ Box.__index = Box
 function Layout.Group(parent, scope, options, order)
     local gap = options.Gap or 10
     local minimum = options.MinColumnWidth or 230
-    local columns = options.Columns or (if options.Direction == "Horizontal" then 2 else 1)
+    local weights = options.ColumnWeights
+    assert(weights == nil or type(weights) == "table", "Group ColumnWeights must be an array")
+    local columns = options.Columns or (if weights then #weights elseif options.Direction == "Horizontal" then 2 else 1)
     assert(
         type(columns) == "number" and columns >= 1 and columns <= 12 and columns % 1 == 0,
         "Group Columns must be 1–12"
     )
     assert(type(gap) == "number" and gap >= 0 and gap <= 80, "Invalid group gap")
     assert(type(minimum) == "number" and minimum > 0 and minimum < math.huge, "Invalid minimum column width")
+    local ratios, requiredWidth = {}, 0
+    if weights then
+        local total, smallest = 0, math.huge
+        for index, weight in pairs(weights) do
+            assert(
+                type(index) == "number" and index % 1 == 0 and index >= 1 and index <= columns,
+                "ColumnWeights must match Columns"
+            )
+            assert(
+                type(weight) == "number" and weight > 0 and weight < math.huge,
+                "Expected positive finite column weights"
+            )
+            total += weight
+            smallest = math.min(weight, smallest)
+        end
+        assert(total < math.huge, "Column weight sum too large")
+        for i = 1, columns do
+            assert(weights[i], "ColumnWeights must match Columns")
+            ratios[i] = weights[i] / total
+        end
+        -- Keep master/detail pairs together until the smaller pane can no longer fit.
+        requiredWidth = minimum * total / smallest + gap * (columns - 1)
+    end
     local root = UI.Frame(parent, 0, 0, 0, 0)
     root.Name = options.Title or "ComponentGroup"
     root.LayoutOrder = order
@@ -16735,18 +16768,28 @@ function Layout.Group(parent, scope, options, order)
         root:Destroy()
     end)
     local function update()
-        local count = math.max(1, math.min(columns, math.floor((root.AbsoluteSize.X + gap) / (minimum + gap))))
+        local width = root.AbsoluteSize.X
+        local count = if weights
+            then (if width >= requiredWidth then columns else 1)
+            else math.max(1, math.min(columns, math.floor((width + gap) / (minimum + gap))))
         list.FillDirection = if count == 1 then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
         list.Wraps = count > 1
-        local inset = -gap * (count - 1) / count
+        local index = 0
         for _, item in ipairs(root:GetChildren()) do
             if item:IsA("GuiObject") then
-                item.Size = UDim2.new(1 / count, inset, item.Size.Y.Scale, item.Size.Y.Offset)
+                local fraction = if count > 1 and weights then ratios[index % count + 1] else 1 / count
+                -- UDim offsets truncate fractions. Round the inset up to prevent a spurious wrap.
+                local inset = gap * (count - 1) * fraction
+                item.Size = UDim2.new(fraction, -math.ceil(inset), item.Size.Y.Scale, item.Size.Y.Offset)
+                index += 1
             end
         end
     end
     if columns > 1 then
         scope:Connect(root.ChildAdded, update)
+        if weights then
+            scope:Connect(root.ChildRemoved, update)
+        end
         scope:Connect(root:GetPropertyChangedSignal("AbsoluteSize"), update)
     end
     return root
