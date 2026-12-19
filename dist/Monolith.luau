@@ -22637,6 +22637,7 @@ local drawSymbol = requireModule("Runtime/Symbols")
 local GuiService = game:GetService("GuiService")
 local Input = game:GetService("UserInputService")
 local C = UI.Color
+local HISTORY_LIMIT = 128
 local WIDTH, HEIGHT, RAIL = 826, 510, 231
 local CONTENT_X = RAIL + 25
 local focusGroups = setmetatable({}, { __mode = "k" })
@@ -24191,6 +24192,10 @@ function Window:SelectTab(tab)
     end
     for i = #self.History, self.Cursor + 1, -1 do
         self.History[i] = nil
+    end
+    -- History is also available programmatically when the title buttons are hidden.
+    if #self.History >= HISTORY_LIMIT then
+        table.remove(self.History, 1)
     end
     table.insert(self.History, tab)
     self.Cursor = #self.History
