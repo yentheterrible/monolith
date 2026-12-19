@@ -2175,13 +2175,17 @@ end
 
 function Section:Section(options)
     local order = self:NextOrder()
+    local props = table.clone(options)
+    props.ParentSection = self
     local root = Components.Container(self.Body)
     -- Nested sections paint their own themed surface. Keep only the wrapper padding.
     root.BackgroundTransparency = 1
     root.LayoutOrder = order
-    local props = table.clone(options)
-    props.ParentSection = self
-    local section = addSection(self.Scope, root, self.Tab, props, 0)
+    local ok, section = pcall(addSection, self.Scope, root, self.Tab, props, 0)
+    if not ok then
+        root:Destroy()
+        error(section, 0)
+    end
     section.Scope:Give(function()
         root:Destroy()
     end)

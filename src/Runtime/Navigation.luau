@@ -42,15 +42,17 @@ function Navigation:Reveal(tab)
     if not tab or not tab.Button.Visible then
         return
     end
-    local list, button = self.Window.Nav, tab.Button
-    local horizontal = self.Window.HorizontalNavigation
+    Navigation.RevealButton(self.Window, self.Window.Nav, tab.Button, self.Window.HorizontalNavigation)
+end
+
+function Navigation.RevealButton(window, list, button, horizontal)
     local axis = if horizontal then "X" else "Y"
     local view = list.AbsoluteWindowSize[axis]
     local maximum = list.AbsoluteCanvasSize[axis] - view
     if not list.Visible or view <= 0 or maximum <= 0 then
         return
     end
-    local scale = self.Window.Geometry and self.Window.Geometry.Scale.Scale or 1
+    local scale = window.Geometry and window.Geometry.Scale.Scale or 1
     local top = (button.AbsolutePosition[axis] - list.AbsolutePosition[axis]) / scale
     local bottom = top + button.AbsoluteSize[axis] / scale
     local offset = list.CanvasPosition

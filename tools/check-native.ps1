@@ -40,6 +40,7 @@ try {
         @{ File = 'core-experience'; Marker = 'CoreExperiencePassed'; Seconds = 3 },
         @{ File = 'wallpaper'; Marker = 'WallpaperPassed'; Seconds = 2 },
         @{ File = 'navigation-groups'; Marker = 'NavigationGroupsPassed'; Seconds = 2 },
+        @{ File = 'framework'; Marker = 'FrameworkPassed'; Seconds = 4 },
         @{ File = 'stability'; Marker = 'StabilityPassed'; Seconds = 63 },
         @{ File = 'performance'; Marker = 'PerformancePassed'; Seconds = 5 }
     )) {

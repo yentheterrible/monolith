@@ -303,7 +303,11 @@ function Components.Container(parent: Instance, render: ((Frame) -> ())?, theme:
     padding(container, style.Padding, style.Padding)
     stack(container, true, style.Gap)
     if render then
-        render(container)
+        local ok, reason = pcall(render, container)
+        if not ok then
+            container:Destroy()
+            error(reason, 0)
+        end
     end
     return container
 end
@@ -16699,6 +16703,8 @@ end
 factories["Runtime/Layout"] = function()
 local UI = requireModule("Runtime/UI")
 local Scope = requireModule("Runtime/Scope")
+local Navigation = requireModule("Runtime/Navigation")
+local Input = game:GetService("UserInputService")
 local C = UI.Color
 
 local Layout = {}
@@ -16748,15 +16754,27 @@ end
 
 function Layout.TabBox(section, options, addSection)
     local rootScope = Scope.new()
-    section.Scope:Own(rootScope)
     local root = Layout.Group(section.Body, rootScope, options, section:NextOrder())
-    local navigation = UI.Frame(root, 0, 0, 0, 36)
-    navigation.Size = UDim2.new(1, 0, 0, 36)
+    section.Scope:Own(rootScope)
+    local height = UI.ControlHeight(section.Window, 30)
+    local navigation = UI.New("ScrollingFrame", root, {
+        Size = UDim2.new(1, 0, 0, height + 6),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        CanvasSize = UDim2.new(),
+        AutomaticCanvasSize = Enum.AutomaticSize.X,
+        ScrollingDirection = Enum.ScrollingDirection.X,
+        ScrollBarThickness = 2,
+        ClipsDescendants = true,
+    })
     UI.New("UIListLayout", navigation, {
         FillDirection = Enum.FillDirection.Horizontal,
         Padding = UDim.new(0, 8),
+        SortOrder = Enum.SortOrder.LayoutOrder,
     })
-    return setmetatable({
+    local box = setmetatable({
+        Height = height,
+        Order = 0,
         Owner = section,
         Scope = rootScope,
         Navigation = navigation,
@@ -16764,15 +16782,25 @@ function Layout.TabBox(section, options, addSection)
         Items = {},
         AddSection = addSection,
     }, Box)
+    local function reveal()
+        if box.ActiveButton then
+            Navigation.RevealButton(section.Window, navigation, box.ActiveButton, true)
+        end
+    end
+    rootScope:Connect(navigation:GetPropertyChangedSignal("AbsoluteWindowSize"), reveal)
+    rootScope:Connect(navigation:GetPropertyChangedSignal("AbsoluteCanvasSize"), reveal)
+    return box
 end
 
 function Box:CreateTab(options)
     assert(not self.Scope.closed and type(options.Title) == "string", "Tab box is closed or title is missing")
-    local page = self.AddSection(self.Scope, self.Root, self.Owner.Tab, options, #self.Items + 1)
+    self.Order += 1
+    local page = self.AddSection(self.Scope, self.Root, self.Owner.Tab, options, self.Order)
     page.Box = self
     local button = UI.Button(page.Scope, self.Navigation, options.Title, function()
         self:SelectTab(page)
-    end, options.TabWidth or 115, 30)
+    end, options.TabWidth or 115, self.Height)
+    button.LayoutOrder = self.Order
     local theme = self.Owner.Window.Theme
     local function paint()
         local selected = self.Active == page
@@ -16807,7 +16835,7 @@ function Box:CreateTab(options)
             table.remove(self.Items, index)
         end
         if self.Active == page then
-            self.Active = nil
+            self.Active, self.ActiveButton = nil, nil
             if not self.Scope.closed and self.Items[1] then
                 self:SelectTab(self.Items[1].Page)
             end
@@ -16823,7 +16851,22 @@ end
 function Box:SelectTab(page)
     for _, item in ipairs(self.Items) do
         if item.Page == page then
-            self.Active = page
+            local previous = self.Active
+            local window = self.Owner.Window
+            if previous and previous ~= page and window.PageVisible(previous, true) then
+                local focused = Input:GetFocusedTextBox()
+                if focused and focused:IsDescendantOf(previous.Root) then
+                    focused:ReleaseFocus()
+                end
+                window:_closePopup()
+                window.Keybinds:Cancel()
+                -- Focus and hold callbacks can destroy or redirect the selection.
+                if self.Scope.closed or page.Scope.closed or self.Active ~= previous then
+                    return false
+                end
+            end
+            self.Active, self.ActiveButton = page, item.Button
+            Navigation.RevealButton(window, self.Navigation, item.Button, true)
             for _, entry in ipairs(self.Items) do
                 local selected = entry.Page == page
                 entry.Page.Root.Visible = selected
@@ -17626,15 +17669,17 @@ function Navigation:Reveal(tab)
     if not tab or not tab.Button.Visible then
         return
     end
-    local list, button = self.Window.Nav, tab.Button
-    local horizontal = self.Window.HorizontalNavigation
+    Navigation.RevealButton(self.Window, self.Window.Nav, tab.Button, self.Window.HorizontalNavigation)
+end
+
+function Navigation.RevealButton(window, list, button, horizontal)
     local axis = if horizontal then "X" else "Y"
     local view = list.AbsoluteWindowSize[axis]
     local maximum = list.AbsoluteCanvasSize[axis] - view
     if not list.Visible or view <= 0 or maximum <= 0 then
         return
     end
-    local scale = self.Window.Geometry and self.Window.Geometry.Scale.Scale or 1
+    local scale = window.Geometry and window.Geometry.Scale.Scale or 1
     local top = (button.AbsolutePosition[axis] - list.AbsolutePosition[axis]) / scale
     local bottom = top + button.AbsoluteSize[axis] / scale
     local offset = list.CanvasPosition
@@ -24659,13 +24704,17 @@ end
 
 function Section:Section(options)
     local order = self:NextOrder()
+    local props = table.clone(options)
+    props.ParentSection = self
     local root = Components.Container(self.Body)
     -- Nested sections paint their own themed surface. Keep only the wrapper padding.
     root.BackgroundTransparency = 1
     root.LayoutOrder = order
-    local props = table.clone(options)
-    props.ParentSection = self
-    local section = addSection(self.Scope, root, self.Tab, props, 0)
+    local ok, section = pcall(addSection, self.Scope, root, self.Tab, props, 0)
+    if not ok then
+        root:Destroy()
+        error(section, 0)
+    end
     section.Scope:Give(function()
         root:Destroy()
     end)

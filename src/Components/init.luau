@@ -276,7 +276,11 @@ function Components.Container(parent: Instance, render: ((Frame) -> ())?, theme:
     padding(container, style.Padding, style.Padding)
     stack(container, true, style.Gap)
     if render then
-        render(container)
+        local ok, reason = pcall(render, container)
+        if not ok then
+            container:Destroy()
+            error(reason, 0)
+        end
     end
     return container
 end
