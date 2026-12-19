@@ -12372,17 +12372,31 @@ return function(Controls, row, make)
             UI.Label(panel, "Rotation", 12, 288, 78, 28, 13)
             local rotation = UI.Entry(panel, "", 90, 288, 76, 28)
             local status = UI.Label(panel, "", 12, 320, 328, 20, 12, C.Muted)
+            -- Keep the precise draft separate from the short, unfocused labels.
+            local shown = {}
+            local function display(entry, value)
+                local text = tostring(value)
+                if #text > 7 then
+                    text = string.format(if value >= 1 then "%.2f" else "%.4f", value):gsub("0+$", ""):gsub("%.$", "")
+                end
+                shown[entry] = { Text = text, Value = value }
+                entry.Text = text
+            end
+            local function number(entry)
+                local last = shown[entry]
+                return if last and last.Text == entry.Text then last.Value else tonumber(entry.Text)
+            end
             local function sync()
-                rotation.Text = tostring(draft.Rotation)
+                display(rotation, draft.Rotation)
                 for index, field in ipairs(fields) do
                     local stop = draft.Stops[index]
                     field.Position.Visible = stop ~= nil
                     field.Color.Visible = stop ~= nil
                     field.Transparency.Visible = stop ~= nil
                     if stop then
-                        field.Position.Text = tostring(stop.Position)
+                        display(field.Position, stop.Position)
                         field.Color.Text = stop.Color
-                        field.Transparency.Text = tostring(stop.Transparency)
+                        display(field.Transparency, stop.Transparency)
                         field.Position.TextEditable = index ~= 1 and index ~= #draft.Stops
                     end
                 end
@@ -12392,18 +12406,18 @@ return function(Controls, row, make)
                 local stops = {}
                 for index = 1, #draft.Stops do
                     local field = fields[index]
-                    local transparency = tonumber(field.Transparency.Text)
+                    local transparency = number(field.Transparency)
                     if transparency == nil then
                         status.Text = "Transparency must be a number (0–1)."
                         return false
                     end
                     table.insert(stops, {
-                        Position = tonumber(field.Position.Text),
+                        Position = number(field.Position),
                         Color = field.Color.Text,
                         Transparency = transparency,
                     })
                 end
-                local candidate = gradientValue({ Rotation = tonumber(rotation.Text), Stops = stops })
+                local candidate = gradientValue({ Rotation = number(rotation), Stops = stops })
                 if candidate then
                     draft = candidate
                     paintGradient(previewGradient, draft)
@@ -12413,12 +12427,27 @@ return function(Controls, row, make)
                 status.Text = "Check colors, positions and transparency (0–1)."
                 return false
             end
+            local function bindField(entry)
+                entry.TextTruncate = Enum.TextTruncate.AtEnd
+                scope:Connect(entry.Focused, function()
+                    local last = shown[entry]
+                    if last and last.Text == entry.Text then
+                        entry.Text = tostring(last.Value)
+                        shown[entry] = nil
+                    end
+                end)
+                scope:Connect(entry.FocusLost, function()
+                    if read() then
+                        sync()
+                    end
+                end)
+            end
             for _, field in ipairs(fields) do
                 for _, entry in pairs(field) do
-                    scope:Connect(entry.FocusLost, read)
+                    bindField(entry)
                 end
             end
-            scope:Connect(rotation.FocusLost, read)
+            bindField(rotation)
             local add = UI.Button(scope, panel, "+ Stop", function()
                 if not read() or #draft.Stops >= 6 then
                     return
@@ -15761,8 +15790,8 @@ function Geometry.resolve(options)
     local minimum = options.MinSize or Vector2.new(680, 360)
     local maximum = options.MaxSize or Vector2.new(1920, 1080)
     local size = options.Size or DEFAULT
-    local mode = options.Navigation and options.Navigation.Mode
-    local narrow = mode == "None" or mode == "Horizontal" or mode == "Compact"
+    local navigationMode = options.Navigation and options.Navigation.Mode
+    local narrow = navigationMode == "None" or navigationMode == "Horizontal" or navigationMode == "Compact"
     assert(
         valid(minimum)
             and valid(maximum)

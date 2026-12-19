@@ -18,8 +18,8 @@ function Geometry.resolve(options)
     local minimum = options.MinSize or Vector2.new(680, 360)
     local maximum = options.MaxSize or Vector2.new(1920, 1080)
     local size = options.Size or DEFAULT
-    local mode = options.Navigation and options.Navigation.Mode
-    local narrow = mode == "None" or mode == "Horizontal" or mode == "Compact"
+    local navigationMode = options.Navigation and options.Navigation.Mode
+    local narrow = navigationMode == "None" or navigationMode == "Horizontal" or navigationMode == "Compact"
     assert(
         valid(minimum)
             and valid(maximum)

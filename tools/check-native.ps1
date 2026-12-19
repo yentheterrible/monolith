@@ -112,6 +112,10 @@ try {
             Controls = @{ Bundle = $variant -eq 'Bundle' }; Actions = 'tests/modal-restore.actions.json'; Selected = 'Shortcut restored'
         }
         $captures += @{
+            Story = 'GradientPrecision'; Size = '900x620'; Name = "GradientPrecision-$variant"; Test = $true; Time = '1.2'
+            Controls = @{ Bundle = $variant -eq 'Bundle' }; Actions = 'tests/gradient-precision.actions.json'; Selected = 'Exact values retained'
+        }
+        $captures += @{
             Story = 'MaterialMotion'; Size = '960x640'; Name = "MaterialMotion-$variant"; Test = $true
             Controls = @{ Bundle = $variant -eq 'Bundle' }; Actions = 'tests/material-motion.actions.json'; Selected = 'Focus retained'
         }
