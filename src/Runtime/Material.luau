@@ -15,7 +15,7 @@ export type Options = {
 }
 
 type BaseRole = "Window" | "Sidebar" | "Group" | "Popup"
-export type Role = BaseRole | "Palette" | "Dialog" | "Dropdown" | "Tooltip" | "Notification" | "ContextMenu"
+export type Role = BaseRole | "Section" | "Palette" | "Dialog" | "Dropdown" | "Tooltip" | "Notification" | "ContextMenu"
 
 type TargetEntries = { [GuiObject]: { Role: Role, CustomColor: Color3? } }
 type Targets = typeof(setmetatable({} :: TargetEntries, { __mode = "k" }))
@@ -62,6 +62,7 @@ local recipes: { [Kind]: Recipe } = {
 local kinds: { [Role]: Kind } = {
     Window = "Foundation",
     Group = "Surface",
+    Section = "Surface",
     Sidebar = "Glass",
     Dropdown = "Glass",
     ContextMenu = "Glass",
@@ -81,6 +82,7 @@ local baseRoles: { [Role]: BaseRole } = {
     Window = "Window",
     Sidebar = "Sidebar",
     Group = "Group",
+    Section = "Group",
     Popup = "Popup",
     Dialog = "Popup",
     Palette = "Popup",
@@ -163,8 +165,13 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
     local kind: Kind = kinds[role]
     local recipe = recipes[kind]
     target:SetAttribute("MonolithMaterial", kind)
-    if settings.Targets and not settings.Targets[target] then
-        settings.Targets[target] = { Role = role, CustomColor = customColor }
+    if settings.Targets then
+        local binding = settings.Targets[target]
+        if binding then
+            binding.Role, binding.CustomColor = role, customColor
+        else
+            settings.Targets[target] = { Role = role, CustomColor = customColor }
+        end
     end
     local chosen = customColor or (settings.Colors and (settings.Colors[role] or settings.Colors[baseRole]))
     local base = chosen or pigments[baseRole]

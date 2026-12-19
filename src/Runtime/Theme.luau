@@ -194,12 +194,12 @@ function Theme.Foreground(color)
     return if luminance > 0.179 then Color3.new(0, 0, 0) else Color3.new(1, 1, 1)
 end
 
-function Theme:Color(role, fallback)
+function Theme:Color(role, fallback, accentOverride)
     local colors = self.Colors
     if colors[role] then
         return colors[role]
     end
-    local accent = colors.Accent
+    local accent = accentOverride or colors.Accent
     if role == "AccentForeground" then
         return Theme.Foreground(accent)
     elseif role == "AccentHover" then

@@ -125,8 +125,8 @@ local function row(section, options, widgets, scope, handle)
     local function paintAppearance()
         local style = appearance:Get(family, raw)
         local overrides = appearance:Overrides(family, raw)
-        local function color(role, fallback)
-            return overrides.Colors[role] or theme:Color(role, fallback)
+        local function color(role, fallback, accent)
+            return overrides.Colors[role] or theme:Color(role, fallback, accent)
         end
         composition.Label.SetTextColors(
             if handle and handle.Disabled then color("DisabledText", color("Text")) else color("Text"),
@@ -192,8 +192,8 @@ local function row(section, options, widgets, scope, handle)
                 local pressed = color("Pressed", C.Edge)
                 if family == "Button" and options.Variant == "Primary" then
                     rest = color("Primary", color("Accent", C.Accent))
-                    hover, pressed = color("AccentHover"), color("AccentPressed")
-                    item.TextColor3 = color("AccentForeground", Theme.Foreground(rest))
+                    hover, pressed = color("AccentHover", nil, rest), color("AccentPressed", nil, rest)
+                    item.TextColor3 = color("AccentForeground", nil, rest)
                 elseif family == "Button" and options.Variant == "Destructive" then
                     rest = color("Destructive", Color3.fromHex("A32C42"))
                     hover, pressed = rest:Lerp(Color3.new(1, 1, 1), 0.12), rest:Lerp(Color3.new(), 0.15)

@@ -41,6 +41,28 @@ local function verify(library, host)
         s:TabBox({ Gap = -1 })
     end)
     assert(#s.Scope.items == owned)
+    local dark, light = Color3.fromHex("172D55"), Color3.fromHex("F0F5FD")
+    local plain = s:Container()
+    local custom = s:Container(function(frame)
+        frame.BackgroundColor3 = dark
+    end)
+    local group = tab:Section({ Appearance = { Colors = { Primary = dark, Section = light, Text = dark } } }):Group({})
+    local block = group:Section({})
+    local stat = block:Statistic({ Title = "Budget", Value = "16 ms" })
+    local action = block:Button({ Title = "Log", Text = "Save", Variant = "Primary" })
+    local button = action.Root:FindFirstChildWhichIsA("TextButton", true)
+    for _, preset in { "Light", "OLED", "Graphite" } do
+        assert(w:UseTheme(preset, { Accent = light, Section = dark }))
+        assert(block.Body.BackgroundColor3 == light and s.Body.BackgroundColor3 == dark)
+        assert(stat.Value.TextColor3 == dark)
+        assert(button.BackgroundColor3 == dark and button.TextColor3 == Color3.new(1, 1, 1))
+        assert(custom.BackgroundColor3 == dark)
+        assert(plain.BackgroundColor3 == (w:GetTheme().Control or library.Components.Tokens.Raised))
+    end
+    assert(w:SetTheme({ AccentForeground = light }))
+    assert(button.TextColor3 == light)
+    assert(action:SetDisabled(true) and not button.Interactable)
+    assert(action:SetDisabled(false) and button.Interactable)
     w:Destroy()
 end
 

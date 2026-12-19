@@ -327,7 +327,7 @@ function Components.Section(parent: Instance, options: Options, material: Materi
         actions = controls(header, options.Actions, 1 - labelWidth, theme.Gap)
     end
     local body = frame(section, "Body", theme.Surface, theme.Radius)
-    Material.apply(body, "Group", material or Material.Default, if options.Theme then theme.Surface else nil)
+    Material.apply(body, "Section", material or Material.Default, if options.Theme then theme.Surface else nil)
     body:SetAttribute("MonolithGroupedRows", true)
     if options.Dividers ~= false then
         groupSeparators(body)
@@ -13671,8 +13671,8 @@ local function row(section, options, widgets, scope, handle)
     local function paintAppearance()
         local style = appearance:Get(family, raw)
         local overrides = appearance:Overrides(family, raw)
-        local function color(role, fallback)
-            return overrides.Colors[role] or theme:Color(role, fallback)
+        local function color(role, fallback, accent)
+            return overrides.Colors[role] or theme:Color(role, fallback, accent)
         end
         composition.Label.SetTextColors(
             if handle and handle.Disabled then color("DisabledText", color("Text")) else color("Text"),
@@ -13738,8 +13738,8 @@ local function row(section, options, widgets, scope, handle)
                 local pressed = color("Pressed", C.Edge)
                 if family == "Button" and options.Variant == "Primary" then
                     rest = color("Primary", color("Accent", C.Accent))
-                    hover, pressed = color("AccentHover"), color("AccentPressed")
-                    item.TextColor3 = color("AccentForeground", Theme.Foreground(rest))
+                    hover, pressed = color("AccentHover", nil, rest), color("AccentPressed", nil, rest)
+                    item.TextColor3 = color("AccentForeground", nil, rest)
                 elseif family == "Button" and options.Variant == "Destructive" then
                     rest = color("Destructive", Color3.fromHex("A32C42"))
                     hover, pressed = rest:Lerp(Color3.new(1, 1, 1), 0.12), rest:Lerp(Color3.new(), 0.15)
@@ -16987,7 +16987,7 @@ export type Options = {
 }
 
 type BaseRole = "Window" | "Sidebar" | "Group" | "Popup"
-export type Role = BaseRole | "Palette" | "Dialog" | "Dropdown" | "Tooltip" | "Notification" | "ContextMenu"
+export type Role = BaseRole | "Section" | "Palette" | "Dialog" | "Dropdown" | "Tooltip" | "Notification" | "ContextMenu"
 
 type TargetEntries = { [GuiObject]: { Role: Role, CustomColor: Color3? } }
 type Targets = typeof(setmetatable({} :: TargetEntries, { __mode = "k" }))
@@ -17034,6 +17034,7 @@ local recipes: { [Kind]: Recipe } = {
 local kinds: { [Role]: Kind } = {
     Window = "Foundation",
     Group = "Surface",
+    Section = "Surface",
     Sidebar = "Glass",
     Dropdown = "Glass",
     ContextMenu = "Glass",
@@ -17053,6 +17054,7 @@ local baseRoles: { [Role]: BaseRole } = {
     Window = "Window",
     Sidebar = "Sidebar",
     Group = "Group",
+    Section = "Group",
     Popup = "Popup",
     Dialog = "Popup",
     Palette = "Popup",
@@ -17135,8 +17137,13 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
     local kind: Kind = kinds[role]
     local recipe = recipes[kind]
     target:SetAttribute("MonolithMaterial", kind)
-    if settings.Targets and not settings.Targets[target] then
-        settings.Targets[target] = { Role = role, CustomColor = customColor }
+    if settings.Targets then
+        local binding = settings.Targets[target]
+        if binding then
+            binding.Role, binding.CustomColor = role, customColor
+        else
+            settings.Targets[target] = { Role = role, CustomColor = customColor }
+        end
     end
     local chosen = customColor or (settings.Colors and (settings.Colors[role] or settings.Colors[baseRole]))
     local base = chosen or pigments[baseRole]
@@ -20481,12 +20488,12 @@ function Theme.Foreground(color)
     return if luminance > 0.179 then Color3.new(0, 0, 0) else Color3.new(1, 1, 1)
 end
 
-function Theme:Color(role, fallback)
+function Theme:Color(role, fallback, accentOverride)
     local colors = self.Colors
     if colors[role] then
         return colors[role]
     end
-    local accent = colors.Accent
+    local accent = accentOverride or colors.Accent
     if role == "AccentForeground" then
         return Theme.Foreground(accent)
     elseif role == "AccentHover" then
@@ -24588,9 +24595,14 @@ local function addSection(owner, parent, tab, options, order)
     end
     local composition = Components.Section(parent, props, tab.Window.Material)
     local theme = tab.Window.Theme
+    local localSurface
     local function paintHeader()
         local current = tab.Window.Appearance:Get("Section", style)
         local colors = tab.Window.Appearance:Overrides("Section", style).Colors
+        if not props.Theme and localSurface ~= colors.Section then
+            localSurface = colors.Section
+            Material.apply(composition.Body, "Section", tab.Window.Material, localSurface)
+        end
         if composition.Label then
             composition.Label.SetTextColors(colors.Text or theme.Colors.Text, colors.Muted or theme.Colors.Muted)
             composition.Label.SetIconColor(colors.Icon or theme.Colors.Icon)
@@ -24782,6 +24794,7 @@ function Section:Group(options)
         Scope = scope,
         Root = group,
         Body = group,
+        Style = self.Style,
         Window = self.Window,
         Tab = self.Tab,
         ParentSection = self,
@@ -24816,17 +24829,21 @@ local function themedRow(section, options, create)
         end)
         local base = row.Root.BackgroundColor3
         local function paint()
-            local text, muted = theme:Color("Text", C.Text), theme:Color("Muted", C.Muted)
+            local colors = section.Style and section.Style.Colors
+            local function color(role, fallback)
+                return (colors and colors[role]) or theme:Color(role, fallback)
+            end
+            local text, muted = color("Text", C.Text), color("Muted", C.Muted)
             row.Label.SetTextColors(text, muted)
-            row.Label.SetIconColor(theme:Color("Icon", muted))
-            UI.TintIcon(row.Disclosure, theme:Color("MutedIcon", muted))
+            row.Label.SetIconColor(color("Icon", muted))
+            UI.TintIcon(row.Disclosure, color("MutedIcon", muted))
             if row.Value then
                 row.Value.TextColor3 = text
             end
             if row.Divider then
-                row.Divider.BackgroundColor3 = theme:Color("Separator", C.Rule)
+                row.Divider.BackgroundColor3 = color("Separator", C.Rule)
             end
-            row.Root.BackgroundColor3 = theme:Color(if row.Value then "Control" else "Group", base)
+            row.Root.BackgroundColor3 = color(if row.Value then "Control" else "Group", base)
         end
         theme:BindColors(
             scope,
@@ -24854,6 +24871,26 @@ function Section:Container(render)
     local order = self:NextOrder()
     local container = Components.Container(self.Body, render)
     container.LayoutOrder = order
+    -- A renderer which supplies its own fill owns that choice across theme changes.
+    local base = Components.Tokens.Raised
+    if container.BackgroundColor3 == base and container.Parent then
+        local theme, scope = self.Window.Theme, Scope.new()
+        self.Scope:Own(scope)
+        scope:Connect(container.Destroying, function()
+            scope:Destroy()
+        end)
+        local applied = base
+        local function paint()
+            if container.BackgroundColor3 ~= applied then
+                scope:Destroy()
+                return
+            end
+            container.BackgroundColor3 = (self.Style and self.Style.Colors.Control) or theme:Color("Control", base)
+            applied = container.BackgroundColor3
+        end
+        theme:BindColors(scope, { Control = true }, paint)
+        paint()
+    end
     return container
 end
 

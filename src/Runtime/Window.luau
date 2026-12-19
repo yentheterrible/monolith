@@ -2059,9 +2059,14 @@ local function addSection(owner, parent, tab, options, order)
     end
     local composition = Components.Section(parent, props, tab.Window.Material)
     local theme = tab.Window.Theme
+    local localSurface
     local function paintHeader()
         local current = tab.Window.Appearance:Get("Section", style)
         local colors = tab.Window.Appearance:Overrides("Section", style).Colors
+        if not props.Theme and localSurface ~= colors.Section then
+            localSurface = colors.Section
+            Material.apply(composition.Body, "Section", tab.Window.Material, localSurface)
+        end
         if composition.Label then
             composition.Label.SetTextColors(colors.Text or theme.Colors.Text, colors.Muted or theme.Colors.Muted)
             composition.Label.SetIconColor(colors.Icon or theme.Colors.Icon)
@@ -2253,6 +2258,7 @@ function Section:Group(options)
         Scope = scope,
         Root = group,
         Body = group,
+        Style = self.Style,
         Window = self.Window,
         Tab = self.Tab,
         ParentSection = self,
@@ -2287,17 +2293,21 @@ local function themedRow(section, options, create)
         end)
         local base = row.Root.BackgroundColor3
         local function paint()
-            local text, muted = theme:Color("Text", C.Text), theme:Color("Muted", C.Muted)
+            local colors = section.Style and section.Style.Colors
+            local function color(role, fallback)
+                return (colors and colors[role]) or theme:Color(role, fallback)
+            end
+            local text, muted = color("Text", C.Text), color("Muted", C.Muted)
             row.Label.SetTextColors(text, muted)
-            row.Label.SetIconColor(theme:Color("Icon", muted))
-            UI.TintIcon(row.Disclosure, theme:Color("MutedIcon", muted))
+            row.Label.SetIconColor(color("Icon", muted))
+            UI.TintIcon(row.Disclosure, color("MutedIcon", muted))
             if row.Value then
                 row.Value.TextColor3 = text
             end
             if row.Divider then
-                row.Divider.BackgroundColor3 = theme:Color("Separator", C.Rule)
+                row.Divider.BackgroundColor3 = color("Separator", C.Rule)
             end
-            row.Root.BackgroundColor3 = theme:Color(if row.Value then "Control" else "Group", base)
+            row.Root.BackgroundColor3 = color(if row.Value then "Control" else "Group", base)
         end
         theme:BindColors(
             scope,
@@ -2325,6 +2335,26 @@ function Section:Container(render)
     local order = self:NextOrder()
     local container = Components.Container(self.Body, render)
     container.LayoutOrder = order
+    -- A renderer which supplies its own fill owns that choice across theme changes.
+    local base = Components.Tokens.Raised
+    if container.BackgroundColor3 == base and container.Parent then
+        local theme, scope = self.Window.Theme, Scope.new()
+        self.Scope:Own(scope)
+        scope:Connect(container.Destroying, function()
+            scope:Destroy()
+        end)
+        local applied = base
+        local function paint()
+            if container.BackgroundColor3 ~= applied then
+                scope:Destroy()
+                return
+            end
+            container.BackgroundColor3 = (self.Style and self.Style.Colors.Control) or theme:Color("Control", base)
+            applied = container.BackgroundColor3
+        end
+        theme:BindColors(scope, { Control = true }, paint)
+        paint()
+    end
     return container
 end
 

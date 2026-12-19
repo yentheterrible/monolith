@@ -300,7 +300,7 @@ function Components.Section(parent: Instance, options: Options, material: Materi
         actions = controls(header, options.Actions, 1 - labelWidth, theme.Gap)
     end
     local body = frame(section, "Body", theme.Surface, theme.Radius)
-    Material.apply(body, "Group", material or Material.Default, if options.Theme then theme.Surface else nil)
+    Material.apply(body, "Section", material or Material.Default, if options.Theme then theme.Surface else nil)
     body:SetAttribute("MonolithGroupedRows", true)
     if options.Dividers ~= false then
         groupSeparators(body)
