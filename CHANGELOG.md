@@ -2,6 +2,11 @@
 
 ## 0.1.0-dev (unreleased)
 
+- [Weighted groups and smaller desktop panels](docs/navigation-and-appearance.md#building-a-narrower-panel-or-a-wider-workspace) support wider inspectors and compact utilities. Existing window defaults remain available.
+- Nested tabs scroll in creation order and dismiss transient input on page changes. Window history retains the last 128 visits. Failed nested constructors release their temporary containers.
+- Grouped sections inherit appearance overrides. Primary actions derive foreground and interaction colors from their fill. Gradient fields preserve unedited precision when displaying shorter numbers.
+- [Native regression and publication checks](docs/release-verification.md#native-gallery-checks) distinguish the pre-audit render set from older public artwork.
+
 - Open dropdowns follow programmatic value changes, including keyboard navigation. Disabled labels and chevrons update together. Sidebar catalog fallbacks share the pixel alignment of masked icons.
 - Native checks use pinned Studio fonts and reject missing text before comparing the 23 public previews.
 - Standard dropdowns pool their visible options, keep valid selections when options change, and support keyboard navigation and dismissal.
