@@ -38,6 +38,7 @@ On touch screens a slim scroll indicator stays visible while content extends bey
 | Toggle track and thumb | `Toggle` | 180 ms |
 | Tab selection | `Navigation` | 200 ms |
 | Dropdown or menu | `Dropdown` | 180 ms |
+| Notification entry, exit or stack movement | `Overlay` | 180 ms |
 | Dialog or command palette | `Dialog` | 240 ms |
 | Window opening or restore from hidden | `WindowOpen` | 280 ms |
 

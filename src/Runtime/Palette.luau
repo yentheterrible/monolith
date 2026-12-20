@@ -302,11 +302,15 @@ function Palette:Open()
                     panel.Position = position
                 end
             end
-            keys.Visible = not compact and not (Input.TouchEnabled and not Input.KeyboardEnabled)
+            local device = Input:GetLastInputType()
+            local gamepad = string.find(device.Name, "Gamepad") ~= nil
+            local touch = device == Enum.UserInputType.Touch or (Input.TouchEnabled and not Input.KeyboardEnabled)
+            keys.Visible = not compact and not touch and not gamepad
             footer.Visible = not keys.Visible
-            footer.Text = if compact and Input.KeyboardEnabled then "Enter to open" else "Tap a result to open"
+            footer.Text = if gamepad then "A to open" elseif touch then "Tap a result to open" else "Enter to open"
         end
         scope:Connect(cover:GetPropertyChangedSignal("AbsoluteSize"), fit)
+        scope:Connect(Input.LastInputTypeChanged, fit)
         fit()
         local rows = {}
         local results = {}
@@ -363,17 +367,22 @@ function Palette:Open()
             nextPage.Position = UDim2.new(1, -54, 0, footerY)
             back.Visible = paginated
             nextPage.Visible = paginated
-            back.Interactable = selected > 1
-            nextPage.Interactable = selected < #results
+            back.Interactable = first > 1
+            nextPage.Interactable = first + 5 < #results
+            back.TextTransparency = if back.Interactable then 0 else 0.6
+            nextPage.TextTransparency = if nextPage.Interactable then 0 else 0.6
             panelHeight = footerY + 52
             fit()
-            label.Text = if #results == 0 then "No matching results" else ("Results  ·  " .. tostring(#results))
+            label.Text = if #results == 0
+                then "No matching results"
+                else string.format("Results  ·  %d–%d of %d", first, first + visibleCount - 1, #results)
             for index, row in ipairs(rows) do
                 local result = results[first + index - 1]
                 row.Button.Visible = result ~= nil
                 if result then
                     row.Title.Text = result.Title
                     row.Detail.Text = result.Description
+                    row.Title.Position = UDim2.fromOffset(12, if row.Detail.Text == "" then 12 else 2)
                     row.Category.Text = result.Category
                     row.Marker.Visible = first + index - 1 == selected
                     row.Title.FontFace = if row.Marker.Visible then UI.Bold else UI.Medium
@@ -388,13 +397,28 @@ function Palette:Open()
             end
         end
         back = UI.Button(scope, panel, "‹", function()
-            move(-6)
+            first = math.max(1, first - 6)
+            selected = first
+            paint()
         end, 44, 44)
         back.Position = UDim2.new(1, -104, 0, 386)
         nextPage = UI.Button(scope, panel, "›", function()
-            move(6)
+            first = math.min(#results, first + 6)
+            selected = first
+            paint()
         end, 44, 44)
         nextPage.Position = UDim2.new(1, -54, 0, 386)
+        for button, title in { [back] = "Previous results", [nextPage] = "Next results" } do
+            button.Name = title
+            local function hint()
+                footer.Visible, keys.Visible = true, false
+                footer.Text = title
+            end
+            scope:Connect(button.MouseEnter, hint)
+            scope:Connect(button.MouseLeave, fit)
+            scope:Connect(button.SelectionGained, hint)
+            scope:Connect(button.SelectionLost, fit)
+        end
         local function refresh()
             results = self:Search(search.Text)
             selected = 1

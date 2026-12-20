@@ -331,7 +331,7 @@ function UI.BindScrollIndicator(scope, page, window)
     end
     local function update()
         local touch = window.Geometry.TouchMode ~= nil
-        local thickness = if touch then 0 else 2
+        local thickness = if touch then 0 else 3
         if page.ScrollBarThickness ~= thickness then
             page.ScrollBarThickness = thickness
         end
@@ -348,10 +348,10 @@ function UI.BindScrollIndicator(scope, page, window)
             track.BackgroundTransparency = 1
             thumb = UI.Frame(track, 0, 0, 2, 0, UI.Color.Muted, 1)
             thumb.Name = "ScrollThumb"
-            thumb.BackgroundTransparency = 0.5
+            thumb.BackgroundTransparency = 0.48
             tint(window.Theme.Colors)
         end
-        local length = math.clamp(height / canvas, math.min(0.75, 20 / height), 0.75)
+        local length = math.clamp(height / canvas, math.min(0.75, 30 / height), 0.75)
         local progress = math.clamp(page.CanvasPosition.Y / (canvas - height), 0, 1)
         track.Visible = true
         track.Position = page.Position + UDim2.new(page.Size.X.Scale, page.Size.X.Offset - 4, 0, 0)
@@ -359,7 +359,25 @@ function UI.BindScrollIndicator(scope, page, window)
         thumb.Size = UDim2.fromScale(1, length)
         thumb.Position = UDim2.fromScale(0, progress * (1 - length))
     end
+    -- Keep the idle indicator quiet. Emphasize the thumb only during a scroll.
+    local idle
+    scope:Connect(page:GetPropertyChangedSignal("CanvasPosition"), function()
+        if not thumb or not track.Visible then
+            return
+        end
+        if idle then
+            task.cancel(idle)
+        end
+        thumb.BackgroundTransparency = 0.18
+        idle = task.delay(0.42, function()
+            idle = nil
+            thumb.BackgroundTransparency = 0.48
+        end)
+    end)
     scope:Give(function()
+        if idle then
+            task.cancel(idle)
+        end
         if track then
             track:Destroy()
         end
@@ -558,6 +576,9 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
     local scale = UI.New("UIScale", panel, {})
     local destination, dismissing
     local inset, gap = UI.Metrics.PopupInset, UI.Metrics.PopupGap
+    if role == "Dialog" and width > height then
+        inset = math.max(inset, 16)
+    end
     local function position()
         local bounds = UI.PopupBounds(cover)
         if dismissing or bounds.X <= 2 * inset or bounds.Y <= 2 * inset then

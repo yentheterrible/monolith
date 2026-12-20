@@ -20,6 +20,7 @@ function Notifications.new(window)
     local self = setmetatable({
         Window = window,
         Active = {},
+        Exits = {},
         Queue = {},
         History = {},
         Closed = false,
@@ -33,15 +34,99 @@ function Notifications.new(window)
     window.Scope:Connect(window.Surface:GetPropertyChangedSignal("Visible"), function()
         self:_layout()
     end)
+    window.Scope:Connect(window.Overlay:GetPropertyChangedSignal("Visible"), function()
+        self:_layout()
+    end)
     return self
 end
 
 function Notifications:_limit()
     local bounds = self.Window.Overlay.AbsoluteSize
-    if bounds.Y > 0 and bounds.Y < 560 and bounds.X > bounds.Y and Mobile.IsTouch() then
+    if
+        bounds.X > 0
+        and (
+            bounds.X < 400
+            or (Mobile.IsTouch() and (bounds.Y < 560 or bounds.X - self.Window.Root.AbsoluteSize.X < 680))
+        )
+    then
         return 1
     end
     return if bounds.X > 0 and bounds.X < 640 then 2 else 3
+end
+
+-- Keep the toast in overlay coordinates. The transient group covers the
+-- right-hand stack and its shadow, and is released once the fade finishes.
+local function transitionGroup(item)
+    if not item.Group then
+        local panel = item.Panel
+        local edge = panel.AnchorPoint.Y
+        local group = UI.New("CanvasGroup", panel.Parent, {
+            Name = "NotificationTransition",
+            ZIndex = panel.ZIndex,
+            BackgroundTransparency = 1,
+            AnchorPoint = Vector2.new(1, edge),
+            Position = UDim2.fromScale(1, edge),
+            Size = UDim2.fromOffset(
+                384 + math.max(0, -panel.Position.X.Offset - 4),
+                math.abs(panel.Position.Y.Offset) + item.Height + 48
+            ),
+        })
+        panel.Parent = group
+        item.Group = group
+    end
+    return item.Group
+end
+
+local function unwrap(item)
+    if item.Group then
+        item.Panel.Parent = item.Group.Parent
+        item.Group:Destroy()
+        item.Group = nil
+    end
+end
+
+function Notifications:_exit(item)
+    local window = self.Window
+    local panel = item.Panel
+    if
+        self.Clearing
+        or not panel
+        or not item.Position
+        or not panel.Visible
+        or (item.Group and item.Group.GroupTransparency == 1)
+        or not window.Surface.Visible
+        or not window.Overlay.Visible
+        or not window.Motion:Enabled("Overlay")
+    then
+        return
+    end
+
+    -- Release the handle, timer and input now. Only the inert visual survives.
+    local group = transitionGroup(item)
+    -- Keep any in-flight vertical reflow synchronized with its neighbors.
+    local exit = item.Visual
+    item.Visual = nil
+    self.Exits[exit] = true
+    group.Interactable = false
+    for _, child in panel:GetChildren() do
+        if child:IsA("GuiButton") then
+            child.Selectable = false
+            child.Interactable = false
+        end
+    end
+    item.Panel = nil
+    item.Group = nil
+    exit:Give(function()
+        self.Exits[exit] = nil
+        group:Destroy()
+    end)
+    window.Motion:Play(exit, "Overlay", group, {
+        Position = group.Position + UDim2.fromOffset(12, 0),
+        GroupTransparency = 1,
+    }, function()
+        exit:Destroy()
+        self:_advance()
+    end)
 end
 
 function Notifications:_layout()
@@ -50,16 +135,28 @@ function Notifications:_layout()
     end
     local bounds = self.Window.Overlay.AbsoluteSize
     local limit = self:_limit()
+    -- Defer handoffs until the user releases the original target, even
+    -- when a different pointer ends or a sibling expires during the press.
+    for _, item in ipairs(self.Active) do
+        if item.Pinned then
+            return
+        end
+    end
     local height = 0
+    local leaving = next(self.Exits) ~= nil
     for index, item in ipairs(self.Active) do
-        local visible = index <= limit
+        local visible = index <= limit and (not leaving or item.Panel.Visible)
         item.Panel.Visible = visible
         if item.UpdateTimer then
-            item.UpdateTimer(visible and self.Window.Surface.Visible)
+            item.UpdateTimer(visible and self.Window.Surface.Visible and self.Window.Overlay.Visible)
         end
         if index <= limit then
             height += item.Height + 8
         end
+    end
+    -- Keep the departing slot clear until it is transparent.
+    if leaving then
+        return
     end
     local floating = self.Window.Launcher and self.Window.Launcher.Floating
     local launcher = floating and floating.Button
@@ -73,19 +170,63 @@ function Notifications:_layout()
         available = math.min(available, math.max(above, below))
     end
     local scale = math.clamp(math.min((bounds.X - 32) / 320, available / height), 0.1, 1)
-    local y = if top then 16 else -16
+    local inset, right = 16, 16
+    if not (launcher and launcher.Visible) then
+        -- A single banner above the content leaves landscape charts reachable.
+        top = Mobile.IsTouch() and bounds.Y < 560 and bounds.X > bounds.Y
+        if top then
+            -- Center short-screen banners between the title and window controls.
+            right = math.max(16, math.round((bounds.X - 320 * scale) / 2))
+        end
+        local first = self.Active[1]
+        local avoid = first.Avoid
+        if not top and avoid and avoid.Parent and avoid.Visible then
+            local offset = avoid.AbsolutePosition - self.Window.Overlay.AbsolutePosition
+            if
+                offset.X + avoid.AbsoluteSize.X > bounds.X - 336
+                and offset.Y + avoid.AbsoluteSize.Y > bounds.Y - height - inset
+                and offset.Y >= height + 24
+            then
+                inset = math.max(inset, bounds.Y - offset.Y + 10)
+            end
+        end
+    end
+    local y = if top then inset else -inset
+    local drift = 0
+    local motion = self.Window.Motion
     for index, item in ipairs(self.Active) do
         if index <= limit then
             item.Scale.Scale = scale
-            item.Panel.AnchorPoint = Vector2.new(1, if top then 0 else 1)
-            local position = UDim2.new(1, -16, if top then 0 else 1, y)
-            if not item.Position then
-                item.Panel.Position = position
-                self.Window.Motion:Enter(item.Scope, "Overlay", item.Panel, UDim2.fromOffset(5, 0))
+            local edge = if top then 0 else 1
+            local panel = item.Panel
+            local position = UDim2.new(1, -right, edge, y)
+            local flipped = panel.AnchorPoint.Y ~= edge
+            panel.AnchorPoint = Vector2.new(1, edge)
+            if item.Position and flipped then
+                -- Switching launcher sides changes the coordinate origin.
+                motion:Cancel(panel)
+                if item.Group then
+                    motion:Cancel(item.Group)
+                    unwrap(item)
+                end
+                panel.Position = position
+            elseif not item.Position then
+                panel.Position = position
+                if motion:Enabled("Overlay") and self.Window.Surface.Visible and self.Window.Overlay.Visible then
+                    -- Follow the preceding toast from its current location during a queue handoff.
+                    panel.Position += UDim2.fromOffset(12, drift)
+                    local group = transitionGroup(item)
+                    group.GroupTransparency = 1
+                    motion:Play(item.Scope, "Overlay", group, { GroupTransparency = 0 }, function()
+                        unwrap(item)
+                    end)
+                    motion:Play(item.Visual, "Overlay", panel, { Position = position })
+                end
             elseif item.Position ~= position then
-                self.Window.Motion:Play(item.Scope, "Overlay", item.Panel, { Position = position })
+                motion:Play(item.Visual, "Overlay", panel, { Position = position })
             end
             item.Position = position
+            drift = panel.Position.Y.Offset - position.Y.Offset
             y += (item.Height * scale + 8) * (if top then 1 else -1)
         end
     end
@@ -94,49 +235,59 @@ end
 function Notifications:_mount(item)
     local window = self.Window
     local scope = item.Scope
+    local symbol = if item.Kind == "Success" then "lucide:check" elseif item.Kind ~= "Info" then item.Kind else nil
+    local textLeft = if item.Icon or symbol then 44 else 22
+    local textWidth = 266 - textLeft
     local body = if item.Description == ""
         then 0
         else math.min(
             52,
-            math.ceil(TextService:GetTextSize(item.Description, 14, Enum.Font.BuilderSans, Vector2.new(240, 1000)).Y)
-                + 3
+            math.ceil(
+                TextService:GetTextSize(item.Description, 14, Enum.Font.BuilderSans, Vector2.new(textWidth, 1000)).Y
+            ) + 3
         )
-    local contentHeight = 42 + body + (if item.Action then 38 else 0)
+    local actionHeight = if Mobile.IsTouch() then 44 else 32
+    local contentHeight = 46 + body + (if item.Action then actionHeight + 10 else 0)
     item.Height = math.max(58, contentHeight + (if item.Progress ~= nil then 8 else 0))
     local panel = UI.Frame(window.Overlay, 0, 0, 320, item.Height, C.Surface, 13)
     item.Panel = panel
+    item.Visual = Scope.new()
+    -- Promote queued handles immediately, but keep the next panel and its timer
+    -- hidden while the previous visual finishes leaving.
+    panel.Visible = false
     panel.Name = "MonolithNotification"
     panel.AnchorPoint = Vector2.new(1, 1)
     panel.ZIndex = 2
     scope:Give(function()
-        panel:Destroy()
-        item.Panel = nil
+        if item.Visual then
+            item.Visual:Destroy()
+            item.Visual = nil
+            local root = item.Group or panel
+            root:Destroy()
+            item.Group = nil
+            item.Panel = nil
+        end
         item.Scale = nil
     end)
     Material.apply(panel, "Notification", window.Material)
     item.Scale = UI.New("UIScale", panel, {})
     local color = if item.Kind == "Info" then window.Theme.Colors.Accent else colors[item.Kind]
-    local iconSlot = if item.Icon
-        then UI.Frame(panel, 14, if body == 0 and not item.Action then 16 else 10, 24, 24)
-        else nil
-    local icon = iconSlot and window.Icons:CreateInterface(iconSlot, item.Icon, color, 16)
+    local iconSlot = if item.Icon or symbol then UI.Frame(panel, 15, 10, 24, 24) else nil
+    local icon = iconSlot and item.Icon and window.Icons:CreateInterface(iconSlot, item.Icon, color, 16)
+    if iconSlot and not icon and symbol then
+        icon = drawSymbol(iconSlot, symbol, color, 17)
+    end
     if iconSlot and not icon then
         iconSlot:Destroy()
+        iconSlot = nil
+        textLeft = 22
+        textWidth = 266 - textLeft
     end
-    local indicator = UI.Frame(panel, 7, 12, 4, 30, color, 2)
-    local title = UI.Label(
-        panel,
-        item.Title,
-        if icon then 42 else 22,
-        if body == 0 and not item.Action then 16 else 9,
-        if icon then 226 else 245,
-        24,
-        17
-    )
+    local indicator = UI.Frame(panel, 8, 12, 3, 30, color, 2)
+    local title = UI.Label(panel, item.Title, textLeft, 10, textWidth, 24, 17)
     title.FontFace = UI.Bold
     title.TextTruncate = Enum.TextTruncate.AtEnd
-    local description =
-        UI.Label(panel, item.Description, if icon then 42 else 22, 34, if icon then 226 else 238, body, 14, C.Muted)
+    local description = UI.Label(panel, item.Description, textLeft, 34, textWidth, body, 14, C.Muted)
     description.TextWrapped = true
     description.TextYAlignment = Enum.TextYAlignment.Top
     description.TextTruncate = Enum.TextTruncate.AtEnd
@@ -144,22 +295,104 @@ function Notifications:_mount(item)
         item:Dismiss()
     end, 44, 44)
     close.Name = "Dismiss notification"
-    local closeIcon = drawSymbol(close, "Close", C.Muted, 14)
-    close.Position = UDim2.fromOffset(270, if body == 0 and not item.Action then 6 else 0)
     close.BackgroundTransparency = 1
-    local track = UI.Frame(panel, 26, item.Height - 13, 272, 4, C.Control, 2)
-    track.Position = UDim2.new(0, 26, 1, -13)
+    local face = UI.Frame(close, 9, 9, 26, 26, nil, 8)
+    local closeIcon = drawSymbol(face, "Close", C.Muted, 18)
+    local function guard(button)
+        local held, over, selected = false, false, false
+        local function sync()
+            if scope.closed or not item.Panel then
+                return
+            end
+            local pinned = held or over or selected
+            if item.Pinned == button and not pinned then
+                item.Pinned = nil
+                -- Activated follows input release. Do not replace this button
+                -- with a waiting error between those two events.
+                task.defer(function()
+                    if not scope.closed then
+                        self:_advance()
+                    end
+                end)
+            elseif pinned and not item.Pinned then
+                item.Pinned = button
+                if item.UpdateTimer then
+                    item.UpdateTimer(false)
+                end
+                window.Motion:Cancel(panel)
+                item.Position = panel.Position
+            end
+        end
+        UI.BindPress(scope, button, function(down)
+            held = down
+            sync()
+        end)
+        scope:Connect(button.SelectionGained, function()
+            selected = true
+            sync()
+        end)
+        scope:Connect(button.SelectionLost, function()
+            selected = false
+            sync()
+        end)
+        if not Mobile.IsTouch() then
+            scope:Connect(button.MouseEnter, function()
+                over = true
+                sync()
+            end)
+            scope:Connect(button.MouseLeave, function()
+                over = false
+                sync()
+            end)
+        end
+    end
+    guard(close)
+    local hover, focused = false, false
+    local function feedback()
+        window.Motion:Play(scope, "Hover", face, {
+            BackgroundTransparency = if hover or focused then 0.08 else 1,
+        }, nil, close)
+    end
+    scope:Connect(close.MouseEnter, function()
+        hover = true
+        feedback()
+    end)
+    scope:Connect(close.MouseLeave, function()
+        hover = false
+        feedback()
+    end)
+    scope:Connect(close.SelectionGained, function()
+        focused = true
+        feedback()
+    end)
+    scope:Connect(close.SelectionLost, function()
+        focused = false
+        feedback()
+    end)
+    local track = UI.Frame(panel, 0, 0, 276, 4, C.Control, 2)
+    track.Position = UDim2.new(0, 22, 1, -14)
     local progress = UI.Frame(track, 0, 0, 0, 4, color, 2)
     local action
     local function paint()
         track.BackgroundColor3 = window.Theme:Color("Control", C.Control)
+        UI.StyleButton(
+            close,
+            track.BackgroundColor3,
+            window.Theme:Color("Hover", C.Hover),
+            window.Theme:Color("Pressed", C.Edge),
+            window.Motion,
+            nil,
+            face
+        )
         if action then
-            action.TextColor3 = window.Theme:Color("Text", C.Text)
+            local text = window.Theme:Color("Text", C.Text)
+            local accent = window.Theme:Color("Accent", C.Accent)
+            action.TextColor3 = text
             UI.StyleButton(
                 action,
-                track.BackgroundColor3,
-                window.Theme:Color("Hover", C.Hover),
-                window.Theme:Color("Pressed", C.Edge),
+                track.BackgroundColor3:Lerp(accent, 0.22),
+                window.Theme:Color("Hover", C.Hover):Lerp(accent, 0.34),
+                window.Theme:Color("Pressed", C.Edge):Lerp(accent, 0.14),
                 window.Motion
             )
         end
@@ -186,17 +419,34 @@ function Notifications:_mount(item)
         MutedIcon = true,
     }, paint)
     paint()
-    item.PaintProgress = function()
-        track.Visible = item.Progress ~= nil
+    local function placeContent()
+        local singleLine = body == 0 and not item.Action
+        local center = if singleLine then (if track.Visible then 23 else 29) else 22
+        title.Position = UDim2.fromOffset(textLeft, center - 12)
+        close.Position = UDim2.fromOffset(272, center - 22)
+        if iconSlot then
+            iconSlot.Position = UDim2.fromOffset(15, center - 12)
+        end
+        indicator.Position = UDim2.fromOffset(8, if singleLine then center - 15 else 12)
         local height = math.max(58, contentHeight + (if track.Visible then 8 else 0))
         if item.Height ~= height then
             item.Height = height
             panel.Size = UDim2.fromOffset(320, height)
             self:_layout()
         end
+    end
+    track.Visible = item.Progress ~= nil
+    placeContent()
+    item.PaintProgress = function()
+        if track.Visible ~= (item.Progress ~= nil) then
+            track.Visible = item.Progress ~= nil
+            placeContent()
+        end
         window.Motion:Play(scope, "Controls", progress, { Size = UDim2.fromScale(item.Progress or 0, 1) })
     end
-    item.PaintProgress()
+    if track.Visible then
+        item.PaintProgress()
+    end
     if item.Action then
         action = UI.Button(scope, panel, item.Action.Text, function()
             local callback = item.Action.Callback
@@ -205,8 +455,13 @@ function Notifications:_mount(item)
             if not ok then
                 warn("[Monolith] Notification action: " .. tostring(reason))
             end
-        end, 132, 32)
-        action.Position = UDim2.fromOffset(166, 36 + body)
+        end, 132, actionHeight)
+        guard(action)
+        action.Position = UDim2.fromOffset(166, 44 + body)
+        action.TextTruncate = Enum.TextTruncate.AtEnd
+        action.FontFace = UI.Medium
+        action.TextSize = 15
+        UI.New("UIPadding", action, { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) })
         paint()
     end
     table.insert(self.Active, item)
@@ -241,12 +496,36 @@ function Notifications:_advance()
         return
     end
     self.Advancing = true
-    while not self.Closed and not self.Clearing and #self.Active < self:_limit() and #self.Queue > 0 do
+    local limit = self:_limit()
+    while not self.Closed and not self.Clearing and #self.Queue > 0 do
+        local interrupt
+        if #self.Active >= limit then
+            -- One suspended slot lets a persistent stack surface an error
+            -- without discarding a handle or consuming an active timer.
+            if #self.Active > limit or self.Queue[1].Kind ~= "Error" then
+                break
+            end
+            for i, current in ipairs(self.Active) do
+                if current.Pinned or current.Duration > 0 then
+                    interrupt = nil
+                    break
+                end
+                if current.Kind ~= "Error" then
+                    interrupt = i
+                end
+            end
+            if not interrupt then
+                break
+            end
+        end
         local item = table.remove(self.Queue, 1)
         local ok, reason = pcall(self._mount, self, item)
         if not ok then
             item.Error = tostring(reason)
             item:Dismiss()
+        elseif interrupt then
+            table.remove(self.Active)
+            table.insert(self.Active, interrupt, item)
         end
     end
     self.Advancing = false
@@ -302,6 +581,7 @@ function Notifications:Push(options)
         Description = options.Description or "",
         Kind = kind,
         Icon = options.Icon,
+        Avoid = if typeof(options.Avoid) == "Instance" and options.Avoid:IsA("GuiObject") then options.Avoid else nil,
         Duration = duration,
         Progress = options.Progress,
         Action = if options.Action then table.clone(options.Action) else nil,
@@ -327,12 +607,22 @@ function Notifications:Push(options)
                 table.remove(list, index)
             end
         end
+        manager:_exit(notice)
         notice.Scope:Destroy()
         notice.PaintProgress = nil
         notice.Action = nil
+        notice.Pinned = nil
+        notice.Avoid = nil
         manager:_advance()
     end
-    table.insert(self.Queue, item)
+    -- Keep FIFO order within a priority. Never discard an accepted item.
+    local index = #self.Queue + 1
+    if kind == "Error" then
+        while index > 1 and self.Queue[index - 1].Kind ~= "Error" do
+            index -= 1
+        end
+    end
+    table.insert(self.Queue, index, item)
     self:_advance()
     if item.Error then
         return nil, item.Error
@@ -354,6 +644,9 @@ end
 
 function Notifications:Clear()
     self.Clearing = true
+    for exit in self.Exits do
+        exit:Destroy()
+    end
     for _, list in ipairs({ table.clone(self.Active), table.clone(self.Queue) }) do
         for _, item in ipairs(list) do
             item:Dismiss()

@@ -89,11 +89,11 @@ function Editor.Open(host, anchor, current, options, recent, finish)
     title.FontFace = UI.Bold
     local x = UI.Button(scope, panel, "", function()
         close(false)
-    end, 40, 40)
+    end, 44, 44)
     x.Name = "Close color editor"
-    x.Position = UDim2.fromOffset(if wide then 702 else 334, 1)
+    x.Position = UDim2.fromOffset(if wide then 700 else 332, 0)
     x.BackgroundTransparency = 1
-    local closeIcon = drawSymbol(x, "Close", C.Muted, 14)
+    local closeIcon = drawSymbol(x, "Close", C.Muted, 18)
 
     local area = UI.Frame(panel, 16, 45, 350, 123, Color3.fromHSV(h, 1, 1), 7)
     area.Name = "SaturationAndBrightness"
@@ -101,23 +101,23 @@ function Editor.Open(host, anchor, current, options, recent, finish)
     UI.Gradient(UI.Frame(area, 0, 0, 350, 123, black, 7), ColorSequence.new(black), 90, NumberSequence.new(1, 0))
     local svCursor = ring(area, 13)
 
-    local hueTarget = UI.Frame(panel, 16, 185, 350, 24)
-    local hue = UI.Frame(hueTarget, 0, 7, 350, 10, white, 5)
+    local hueTarget = UI.Frame(panel, 16, 181, 350, 32)
+    local hue = UI.Frame(hueTarget, 0, 11, 350, 10, white, 5)
     UI.Label(panel, "Hue", 16, 172, 164, 16, 13, C.Muted)
     local stops = {}
     for index = 0, 6 do
         table.insert(stops, ColorSequenceKeypoint.new(index / 6, Color3.fromHSV(index / 6, 1, 1)))
     end
     UI.Gradient(hue, ColorSequence.new(stops))
-    local hueCursor = ring(hue, 12)
-    local alphaTarget = UI.Frame(panel, 16, 220, 350, 24)
-    local alpha = UI.Frame(alphaTarget, 0, 7, 350, 10, white)
+    local hueCursor = ring(hue, 15)
+    local alphaTarget = UI.Frame(panel, 16, 216, 350, 32)
+    local alpha = UI.Frame(alphaTarget, 0, 11, 350, 10, white)
     local alphaLabel = UI.Label(panel, "", 16, 207, 190, 16, 13, C.Muted)
     checker(alpha, 350, 10, 5)
     UI.New("UIStroke", alpha, { Color = C.Edge, Transparency = 0.35 })
     local tint = UI.Frame(alpha, 0, 0, 350, 10, current.Color)
     UI.Gradient(tint, ColorSequence.new(white), 0, NumberSequence.new(0, 1))
-    local alphaCursor = ring(alpha, 12)
+    local alphaCursor = ring(alpha, 15)
     local fields = if wide then UI.Frame(panel, 368, -207, 382, 538) else panel
     UI.Label(fields, "Previous", 16, 246, 78, 17, 13, C.Muted)
     UI.Label(fields, "Current", 103, 246, 78, 17, 13, C.Muted)
@@ -128,17 +128,24 @@ function Editor.Open(host, anchor, current, options, recent, finish)
     local currentSwatch = UI.Frame(fields, 103, 266, 78, 28, white)
     checker(currentSwatch, 78, 28, 7)
     local active = UI.Frame(currentSwatch, 0, 0, 78, 28, current.Color, 4)
-    UI.Label(fields, "Hex", 205, 246, 100, 17, 13, C.Muted)
+    UI.Label(fields, "Hex · RGB only", 200, 246, 162, 17, 13, C.Muted)
     local hex = UI.Entry(fields, "", 200, 266, 90, 28)
-    local status = UI.Label(fields, "", 16, 298, 350, 17, 13, C.Muted)
+    local status = UI.Label(fields, "Copy and paste change RGB only", 16, 298, 350, 17, 13, C.Muted)
     local rgb, hsv = {}, {}
+    local swatches = {}
+    local presets = UI.Label(fields, "Presets", 16, 374, 78, 16, 13, C.Muted)
+    local selectedPreset = UI.Label(fields, "", 108, 374, 207, 16, 13, C.Muted)
+    selectedPreset.TextXAlignment = Enum.TextXAlignment.Right
+    presets.FontFace = UI.Medium
     UI.Label(fields, "RGB", 16, 317, 45, 18, 13, C.Muted).FontFace = UI.Medium
     UI.Label(fields, "HSV", 196, 317, 45, 18, 13, C.Muted).FontFace = UI.Medium
     for i, name in ipairs({ "R", "G", "B", "H", "S", "V" }) do
         local column = (i - 1) % 3
         local left = (if i <= 3 then 16 else 196) + column * 58
-        UI.Label(fields, name, left, 339, 12, 30, 13, C.Muted)
-        local input = UI.Entry(fields, "", left + 14, 339, 38, 30)
+        UI.Label(fields, name, left, 337, 12, 34, 14, C.Muted)
+        local input = UI.Entry(fields, "", left + 14, 337, 41, 34)
+        input.Name = name
+        input.TextSize = 15
         table.insert(if i <= 3 then rgb else hsv, input)
     end
     local function paint(live)
@@ -153,6 +160,19 @@ function Editor.Open(host, anchor, current, options, recent, finish)
         active.BackgroundColor3 = color
         active.BackgroundTransparency = transparency
         hex.Text = "#" .. color:ToHex():upper()
+        local match
+        for _, sw in ipairs(swatches) do
+            local selected = sw.Hex == hex.Text
+            sw.Ring.Enabled = selected
+            sw.Inner.Enabled = selected
+            if selected and sw.Preset then
+                match = sw.Preset
+            end
+        end
+        selectedPreset.Text = if match then "Preset " .. match .. " selected" else "Custom color"
+        if live then
+            status.Text = "Copy and paste change RGB only"
+        end
         for i, n in ipairs({ color.R * 255, color.G * 255, color.B * 255 }) do
             rgb[i].Text = tostring(math.round(n))
         end
@@ -181,7 +201,9 @@ function Editor.Open(host, anchor, current, options, recent, finish)
         local clipboard = options.Clipboard
         if clipboard and clipboard.Write then
             local ok, result = pcall(clipboard.Write, hex.Text)
-            status.Text = if ok and result ~= false then "Copied hex color" else "Clipboard unavailable"
+            status.Text = if ok and result ~= false
+                then "Copied RGB only · transparency unchanged"
+                else "Clipboard unavailable"
         else
             hex:CaptureFocus()
             hex.SelectionStart = 1
@@ -197,7 +219,7 @@ function Editor.Open(host, anchor, current, options, recent, finish)
             status.Text = if ok
                     and type(result) == "string"
                     and fromHex(result)
-                then "Pasted hex color"
+                then "Pasted RGB · transparency unchanged"
                 else "No valid hex color"
         else
             hex:CaptureFocus()
@@ -220,7 +242,7 @@ function Editor.Open(host, anchor, current, options, recent, finish)
         end
         options.Window.Theme:BindColors(scope, { Icon = true, Text = true }, tintClipboard)
         tintClipboard(options.Window.Theme.Colors)
-        local tooltip = UI.Frame(panel, 246, 314, 120, 23, C.Control, 6)
+        local tooltip = UI.Frame(fields, 246, 314, 120, 23, C.Control, 6)
         tooltip.ZIndex = 5
         tooltip.Visible = false
         local caption = UI.Label(tooltip, label, 0, 0, 120, 23, 13)
@@ -291,17 +313,28 @@ function Editor.Open(host, anchor, current, options, recent, finish)
         paint(true)
     end)
 
-    UI.Label(fields, "Presets", 16, 374, 350, 16, 13, C.Muted).FontFace = UI.Medium
     UI.Label(fields, "Recent", 16, 429, 350, 16, 13, C.Muted).FontFace = UI.Medium
     local function swatch(color, label, index, y)
         local control = UI.Button(scope, fields, "", function()
             h, s, v = color:ToHSV()
             paint(true)
-        end, 44, 36)
+        end, 46, 40)
         control.Name = label
-        control.Position = UDim2.fromOffset(16 + (index - 1) * 51, y)
+        control.Position = UDim2.fromOffset(16 + (index - 1) * 51, y - 1)
         control.BackgroundTransparency = 0.44
-        UI.Frame(control, 5, 4, 34, 28, color, 4)
+        local sample = UI.Frame(control, 6, 6, 34, 28, color, 4)
+        local border = UI.New("UIStroke", sample, { Color = black, Thickness = 2 })
+        local outer = UI.New(
+            "UIStroke",
+            control,
+            { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = white, Thickness = 1.5 }
+        )
+        table.insert(swatches, {
+            Inner = border,
+            Ring = outer,
+            Hex = "#" .. color:ToHex():upper(),
+            Preset = if y == 391 then index else nil,
+        })
     end
     for index = 1, math.min(6, #(options.Presets or palette)) do
         local entry = (options.Presets or palette)[index]

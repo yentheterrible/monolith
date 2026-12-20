@@ -40,6 +40,13 @@ local function check(library)
     })
     assert(choices:GetValue() == "First")
     assert(not choices:SetValue("locked"))
+    local first = choices.Root:FindFirstChild("First", true)
+    local lockedChoice = choices.Root:FindFirstChild("locked", true)
+    assert(first.SelectionMark.Visible and not lockedChoice.SelectionMark.Visible)
+    assert(choices:SetDisabled(true) and not first.Interactable)
+    assert(choices:SetDisabled(false) and first.Interactable and not lockedChoice.Interactable)
+    assert(window:UseTheme("Light") and first.SelectionMark.BackgroundColor3 == window:GetTheme().Accent)
+    assert(window:UseTheme("Graphite") and first.SelectionMark.Visible)
 
     local names = {}
     for index = 1, 1000 do
@@ -64,6 +71,7 @@ local function check(library)
     assert(scroller.ScrollingEnabled and scroller.ScrollBarThickness == 2)
     local mark = assert(scroller:FindFirstChild("SelectionMark", true))
     assert(mark.Visible and mark.Parent.Text == "Option 980")
+    assert(mark.Parent:FindFirstChildWhichIsA("TextLabel").Size.X.Offset > 115, "Selected label did not expand")
     assert(mark.Parent:FindFirstChildWhichIsA("TextLabel").Text == "High Contrast Dark")
     scroller.CanvasPosition = Vector2.new(0, 34 * 45)
     task.wait()
@@ -192,6 +200,9 @@ local function check(library)
     for _, item in ipairs(tableControl.Root:GetDescendants()) do
         if item:IsA("TextLabel") and (item.Text == "2 items" or item.Text == "Alpha") then
             assert(item.TextSize >= 15)
+            if item.Text == "Alpha" then
+                assert(item.Position.X.Offset == 8 and item.Size.X.Offset == -16, "Column inset must not stretch")
+            end
             captionFound = captionFound or item.Text == "2 items"
         end
     end
@@ -202,6 +213,18 @@ local function check(library)
     assert(tableControl:SetQuery("GAMMA") and tableControl:GetVisibleCount() == 1)
 
     local chart = section:LineChart({ Title = "Throughput", Default = { 1, 2, 3 }, Unit = "items", Gridlines = true })
+    local axes = section:LineChart({ Title = "Times", Category = "Lap", Default = { 12, 13 } })
+    local muted = Color3.fromHex("CFB384")
+    assert(window:SetTheme({ Muted = muted }))
+    local axisFound = false
+    for _, axisLabel in axes.Root:GetDescendants() do
+        if axisLabel:IsA("TextLabel") and axisLabel.Text == "Lap 1" then
+            axisFound = true
+            assert(axisLabel.TextColor3 == muted, "Axis retained the old theme")
+        end
+    end
+    assert(axisFound)
+    axes:Destroy()
     local drawing = chart.Root:FindFirstChild("ChartDrawing", true)
     local parts = drawing:GetChildren()
     assert(chart:SetValue({ 8, 4, 6 }))
@@ -296,6 +319,12 @@ local function check(library)
     part:Destroy()
 
     local stepper = section:Stepper({ Title = "Count", Id = "count", Min = 0, Max = 12, Step = 2 })
+    local minus = assert(stepper.Root:FindFirstChild("−", true))
+    local plus = assert(stepper.Root:FindFirstChild("+", true))
+    assert(not minus.Interactable and plus.Interactable)
+    assert(stepper:SetValue(12) and minus.Interactable and not plus.Interactable)
+    assert(stepper:SetDisabled(true) and not minus.Interactable)
+    assert(stepper:SetDisabled(false) and minus.Interactable and not plus.Interactable)
     assert(stepper:SetValue(5) and stepper:GetValue() == 6)
     local changes = 0
     local range = section:RangeSlider({

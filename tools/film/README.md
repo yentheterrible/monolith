@@ -4,7 +4,7 @@ These are fixed-size, simulated Luau stories. The separate [film project](../../
 
 | Story | Window | Monolith features used | Application content and recorded input |
 | --- | --- | --- | --- |
-| Spectre | 820 × 490 | OLED, grouped sidebar, search, sections, toggles, keybind, sliders and color picker | Change preset, color and thickness on a responsive reticle |
+| Spectre | 820 × 490 | OLED, grouped sidebar, search, sections, toggles, keybind, sliders and color picker | Change preset, color and thickness in a live numeric readout |
 | Ascend | 900 × 560 | Themed sidebar, navigation, tree view, progress, notification, data table and nested settings tabs | Browse armor, compare a chestplate and equip it |
 | Velocity | 760 × 420 | Horizontal navigation, minimal controls, line chart and garage settings | Simulated gear shift, open history and inspect lap 8 |
 | Universal | 680 × 480 | Light theme, profiles, keybind, color picker, menu, dialog, palette and notification | Open Commands, press Down and Return to load Focus |

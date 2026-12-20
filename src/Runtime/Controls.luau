@@ -1,3 +1,4 @@
+local TextService = game:GetService("TextService")
 local Gui = game:GetService("GuiService")
 local Input = game:GetService("UserInputService")
 local Components = require(script.Parent.Parent.Components)
@@ -176,7 +177,7 @@ local function row(section, options, widgets, scope, handle)
             end
             if entry.Fill then
                 item.BackgroundTransparency = if handle and handle.Disabled
-                    then math.max(0.42, entry.Alpha)
+                    then math.max(0.55, entry.Alpha)
                     else style.Geometry.SurfaceTransparency or entry.Alpha
             end
             if entry.Outline then
@@ -198,6 +199,11 @@ local function row(section, options, widgets, scope, handle)
                     rest = color("Destructive", Color3.fromHex("A32C42"))
                     hover, pressed = rest:Lerp(Color3.new(1, 1, 1), 0.12), rest:Lerp(Color3.new(), 0.15)
                     item.TextColor3 = Theme.Foreground(rest)
+                end
+                if family == "Button" and handle and handle.Disabled then
+                    item.TextColor3 = color("DisabledText", color("Muted", C.Muted))
+                    rest = color("Control", C.Control)
+                    hover, pressed = rest, rest
                 end
                 UI.StyleButton(item, rest, hover, pressed, section.Window.Motion)
             elseif entry.Fill then
@@ -474,15 +480,16 @@ function Controls.Slider(section, options)
         end
         return math.min(max, min + math.round((value - min) / step) * step)
     end)
+    local suffix = if type(options.Suffix) == "string" then options.Suffix else ""
     local height = UI.ControlHeight(section.Window, 28)
     local control = UI.Frame(nil, 0, 0, 198, height)
     control.Name = "Slider"
     local target = UI.Frame(control, 0, 0, 147, height)
     target.Name = "SliderTrack"
     local track = UI.Frame(target, 0, height / 2 - 2, 147, 4, C.Rule, 2)
-    local fill = UI.Frame(track, 0, 0, 0, 4, section.Window.Theme.Colors.Accent:Lerp(C.Rule, 0.2), 2)
+    local fill = UI.Frame(track, 0, 0, 0, 4, section.Window.Theme.Colors.Accent:Lerp(C.Rule, 0.06), 2)
     section.Window.Theme:Bind(handle.Scope, function(accent)
-        fill.BackgroundColor3 = accent:Lerp(C.Rule, 0.2)
+        fill.BackgroundColor3 = accent:Lerp(C.Rule, 0.06)
     end)
     local dot = UI.Frame(track, 0, 2, 13, 13, C.Text, 7)
     dot.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -503,16 +510,29 @@ function Controls.Slider(section, options)
             handle:SetValue(typed)
         end
         number.BackgroundTransparency = 0.52
-        number.Text = string.format("%.4g", handle:GetValue())
+        number.Text = string.format("%.4g", handle:GetValue()) .. suffix
     end)
     handle.Paint = function(value)
         local fraction = (value - min) / (max - min)
         fill.Size = UDim2.new(fraction, 0, 0, 4)
         dot.Position = UDim2.new(fraction, 0, 0, 2)
         if not number:IsFocused() then
-            number.Text = string.format("%.4g", value)
+            number.Text = string.format("%.4g", value) .. suffix
         end
     end
+    handle.Scope:Connect(number.InputBegan, function(input)
+        if handle.Disabled or not number:IsFocused() then
+            return
+        end
+        local key = input.KeyCode
+        local up = key == Enum.KeyCode.Up or key == Enum.KeyCode.DPadUp
+        if up or key == Enum.KeyCode.Down or key == Enum.KeyCode.DPadDown then
+            handle:SetValue(math.clamp(handle:GetValue() + (if up then step else -step), min, max))
+            if not handle.Scope.closed then
+                number.Text = tostring(handle:GetValue())
+            end
+        end
+    end)
     UI.Drag(handle.Scope, target, function(x)
         if not handle.Disabled then
             handle:SetValue(min + x * (max - min))
@@ -571,7 +591,28 @@ function Controls.Dropdown(section, options)
         end
         local touch = window.Compact or Input.TouchEnabled
         local rowHeight = if touch then UI.Metrics.Touch else 34
+        -- Bound measurement even for virtualized lists with thousands of entries.
         local width = 170
+        local viewport = UI.PopupBounds(window.Overlay).X
+        local limit = if viewport > 0 then math.clamp(viewport - 2 * UI.Metrics.PopupInset, 170, 440) else 440
+        local wrap = false
+        local function measure(choice)
+            local text = labels[choice] or choice
+            local size = TextService:GetTextSize(text, 16, Enum.Font.BuilderSans, Vector2.new(4096, 100))
+            local needed = math.ceil(size.X * 1.06) + 60
+            wrap = wrap or needed > limit
+            width = math.min(limit, math.max(width, needed))
+        end
+        measure(handle:GetValue())
+        for i = 1, math.min(#choices, 48) do
+            if width >= limit then
+                break
+            end
+            measure(choices[i])
+        end
+        if wrap then
+            rowHeight = math.max(rowHeight, 48)
+        end
         local visibleRows = math.min(#choices, 6)
         if touch then
             -- Use the full height beside the field when it saves a swipe.
@@ -635,15 +676,15 @@ function Controls.Dropdown(section, options)
         })
         local entries = {}
         -- Exactly one value can be selected, even as rows recycle.
-        local mark = UI.Frame(panel, 132, 0, 20, rowHeight)
+        local mark = UI.Frame(panel, width - 38, 0, 20, rowHeight)
         mark.Name = "SelectionMark"
         mark.Visible = false
         local check = icons:CreateInterface(mark, "lucide:check", C.Text)
         local activeIndex = indices[handle:GetValue()]
         for slot = 1, math.min(#choices, visibleRows + 1) do
-            local entry = { Index = 0, Hovered = false, Selected = false }
+            local entry = { Index = 0, Hovered = false, Selected = false, Pressed = false }
             local pressedIndex: number?
-            local button = UI.ButtonBase(scroll, "", 158, rowHeight)
+            local button = UI.ButtonBase(scroll, "", width - 12, rowHeight)
             scope:Connect(button.Activated, function()
                 local choice = choices[entry.Index]
                 if close == dismiss and choice and (not pressedIndex or pressedIndex == entry.Index) then
@@ -653,12 +694,17 @@ function Controls.Dropdown(section, options)
             end)
             button.TextTransparency = 1
             button.Selectable = false
-            local label = UI.Label(button, "", 10, 0, 115, rowHeight, 16)
+            local label = UI.Label(button, "", 10, 1, width - 54, rowHeight - 2, 16)
+            label.TextWrapped = wrap
             label.TextTruncate = Enum.TextTruncate.AtEnd
             local function paint()
                 local active = entry.Hovered or entry.Index == activeIndex
-                button.BackgroundColor3 = if entry.Selected
-                    then window.Theme:Color("Selected", window.Theme:Color("AccentSurface", C.Control))
+                button.BackgroundColor3 = if entry.Pressed
+                    then window.Theme:Color("Pressed", C.Edge)
+                    elseif entry.Selected then window.Theme:Color(
+                        "Selected",
+                        window.Theme:Color("AccentSurface", C.Control)
+                    )
                     elseif active then window.Theme:Color("Hover", C.Hover)
                     else window.Theme:Color("Control", C.Control)
                 label.TextColor3 = window.Theme:Color(
@@ -668,8 +714,15 @@ function Controls.Dropdown(section, options)
                 if entry.Selected then
                     UI.TintIcon(check, label.TextColor3)
                 end
-                button.BackgroundTransparency = if active then 0 elseif entry.Selected then 0.45 else 1
+                if entry.Selected and entry.Hovered and not entry.Pressed then
+                    button.BackgroundColor3 = button.BackgroundColor3:Lerp(label.TextColor3, 0.08)
+                end
+                button.BackgroundTransparency = if entry.Pressed or active then 0 elseif entry.Selected then 0.18 else 1
             end
+            UI.BindPress(scope, button, function(held)
+                entry.Pressed = held
+                paint()
+            end)
             -- A recycled button may represent a different option on release.
             scope:Connect(button.InputBegan, function(input)
                 if
@@ -699,7 +752,7 @@ function Controls.Dropdown(section, options)
                 local index = first + slot - 1
                 local choice = choices[index]
                 if entry.Index ~= index then
-                    entry.Index, entry.Hovered = index, false
+                    entry.Index, entry.Hovered, entry.Pressed = index, false, false
                 end
                 entry.Button.Visible = choice ~= nil
                 if choice then
@@ -850,11 +903,15 @@ local function textInput(section, options, search)
         handle:GetValue(),
         0,
         0,
-        options.Width or (if options.Multiline then 244 elseif search then 196 else 170),
+        options.Width or (if options.Multiline then 286 elseif search then 196 else 170),
         if options.Multiline then options.Height or 78 else UI.ControlHeight(section.Window, if search then 36 else 32)
     )
     control.TextSize = 15
     control.MultiLine = not search and options.Multiline == true
+    if not control.MultiLine and not search then
+        control.TextXAlignment = Enum.TextXAlignment.Left
+        UI.New("UIPadding", control, { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) })
+    end
     if control.MultiLine then
         control.TextWrapped = true
         control.TextXAlignment = Enum.TextXAlignment.Left
@@ -945,7 +1002,27 @@ function Controls.Keybind(section, options)
                     if key then
                         handle:SetValue(key)
                     end
-                    control.Text = handle:GetValue()
+                    if handle.Scope.closed then
+                        return
+                    end
+                    local binding = handle:GetValue()
+                    local conflict = false
+                    for _, candidate in manager:List() do
+                        if candidate.Key == binding and candidate.Conflict then
+                            conflict = true
+                            break
+                        end
+                    end
+                    local feedback = if not key
+                        then "Cancelled"
+                        elseif conflict then "In use · " .. binding
+                        else "Set · " .. binding
+                    control.Text = feedback
+                    task.delay(1.2, function()
+                        if not handle.Scope.closed and control.Text == feedback then
+                            control.Text = handle:GetValue()
+                        end
+                    end)
                 end
             end)
         then

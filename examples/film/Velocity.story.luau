@@ -1,6 +1,7 @@
 local K = require(game:GetService("ReplicatedStorage").FilmKit)
-local box, text, button = K.box, K.text, K.button
+local box, text = K.box, K.text
 local ink, accent, muted = "F5F6F8", "FF954D", "B2B5BF"
+local button = K.buttons(accent)
 local laps = {
     { 28.42, 34.81, 24.95 },
     { 27.63, 34.5, 24.38 },
@@ -20,37 +21,55 @@ local function clock(t)
     return string.format("%d:%05.2f", math.floor(t / 60), t % 60)
 end
 return {
-    controls = { Matte = "232327", Detail = false, Isolate = false, Replay = false },
+    controls = { Matte = "232327", Second = false, Detail = false, Isolate = false, Replay = false },
     story = function(props)
         local win, p = K.window(props, "Velocity", 760, 420, "Graphite", "17181C", accent, "24252A", "35363B", {
             Navigation = { Mode = "Horizontal", History = false },
             WindowControls = { Style = "Minimal" },
+            Theme = {
+                Group = Color3.fromHex("252525"),
+                Control = Color3.fromHex("393837"),
+                Input = Color3.fromHex("302F2F"),
+                Hover = Color3.fromHex("494744"),
+                Pressed = Color3.fromHex("55504B"),
+                Inactive = Color3.fromHex("555452"),
+                Selected = Color3.fromHex("4C3425"),
+                SelectedText = Color3.fromHex("FFE5D0"),
+                Popup = Color3.fromHex("292828"),
+                Border = Color3.fromHex("514F4C"),
+                Separator = Color3.fromHex("464442"),
+                Muted = Color3.fromHex("C8C6C3"),
+                Focus = Color3.fromHex(accent),
+            },
         })
         local live = win:CreateTab({ Title = "Telemetry" })
         local history = win:CreateTab({ Title = "Lap times" })
         local settings = win:CreateTab({ Title = "Garage" })
         win.Title.Visible = false
-        win.Nav.Position = UDim2.fromOffset(187, 7)
+        win.Nav.Position = UDim2.fromOffset(212, 7)
         win.Nav.Size = UDim2.fromOffset(427, 44)
         K.mark(p, "Velocity", 20, 12, 33)
         text(p, "Velocity", 62, 7, 118, 44, 24, ink, "Bold")
+        K.light(win.Root, "292827", "191919", "141415", 104)
         local dash = K.page(win, p, live, 0, 0, 760, 420)
         text(dash, "North loop    /    Time trial    /    Lap 9", 23, 65, 420, 28, 16, muted, "Medium")
         local vehicle = text(dash, "Raven GT   •   RWD", 447, 65, 288, 28, 16, ink, "Medium", "Right")
+        local instruments = box(dash, 16, 95, 728, 150, "212120", 10)
+        K.light(instruments, "32302F", "232222", "1C1C1D")
         local speed = text(dash, "184", 20, 86, 198, 102, 100, ink, "Bold")
         text(dash, "km/h", 178, 141, 80, 33, 23, muted, "Medium")
         local gear = text(dash, "4", 315, 104, 75, 57, 49, accent, "Bold", "Center")
         text(dash, "GEAR", 315, 157, 75, 19, 13, muted, "Bold", "Center")
         local ticks = {}
         for i = 1, 40 do
-            ticks[i] = box(dash, 27 + (i - 1) * 9, 194, 6, 19, "3D4046", 2)
+            ticks[i] = box(dash, 30 + (i - 1) * 9, 194, 6, 19, "3D4046", 2)
             ticks[i].Rotation = 11
         end
         local rpm = text(dash, "", 25, 217, 220, 23, 14, muted, "Medium")
         text(dash, "8,000", 295, 217, 90, 23, 14, muted, "Medium", "Right")
-        box(dash, 413, 106, 1, 121, "3E3F47")
+        box(dash, 413, 106, 1, 121, "4B4946")
         local readouts = {}
-        for i, title in { "Current lap", "Session best", "Live delta" } do
+        for i, title in { "Lap elapsed", "Session best", "Live delta" } do
             local y = 96 + (i - 1) * 46
             text(dash, title, 441, y, 132, 39, 17, muted, "Medium")
             readouts[i] =
@@ -67,7 +86,7 @@ return {
             rpm.Text = string.format("%d,%03d RPM", math.floor(rev / 1000), rev % 1000)
             for i, segment in ticks do
                 segment.BackgroundColor3 = Color3.fromHex(
-                    if i <= math.round(rev / 200) then (if i >= 36 then "FA6942" else accent) else "393B41"
+                    if i <= math.round(rev / 200) then (if i >= 36 then "FA6942" else accent) else "454341"
                 )
             end
             readouts[1].Text = clock(61.32 + t)
@@ -91,12 +110,15 @@ return {
             Gridlines = true,
         })
         local analysis = K.page(win, p, history, 20, 72, 720, 333)
-        text(analysis, "Completed laps", 4, 0, 290, 31, 21, ink, "Medium")
+        text(analysis, "Completed laps", 4, 0, 193, 31, 21, ink, "Medium")
+        text(analysis, "Δ vs. best (s)", 193, 0, 130, 31, 14, muted, "Medium", "Right")
         local rows = {}
-        local info = box(analysis, 363, 0, 357, 328, "26272D", 12)
+        local info = box(analysis, 363, 0, 357, 328, "282726", 12)
+        K.light(info, "353230", "292827", "201F1F")
         local function show(index)
             for i, row in rows do
                 row.BackgroundTransparency = if i == index then 0 else 1
+                row.LapMark.Visible = i == index
             end
             for _, child in info:GetChildren() do
                 if child:IsA("GuiObject") then
@@ -149,6 +171,7 @@ return {
                 show(i)
             end)
             rows[i] = b
+            box(b, 0, 7, 3, 20, accent, 2, "LapMark")
             text(b, string.format("Lap %02d", i), 10, 0, 99, 34, 16, ink, "Medium")
             text(b, clock(v), 98, 0, 118, 34, 16, ink, "Medium", "Right", "BuilderMono")
             text(
@@ -166,19 +189,53 @@ return {
         end
         show(if props.controls.Detail or props.controls.Isolate then 8 else 7)
         local garage = K.page(win, p, settings, 20, 78, 720, 324)
-        local prefs = K.section(settings, garage, 0, 0, 720)
+        local spec = box(garage, 0, 0, 252, 320, "262524", 11)
+        K.light(spec, "40342D", "2B2826", "212122")
+        text(spec, "NORTH LOOP", 17, 15, 215, 21, 13, accent, "Bold")
+        local car = text(spec, "", 16, 46, 224, 44, 29, ink, "Bold")
+        local drivetrain = text(spec, "", 18, 89, 218, 24, 15, muted, "Medium")
+        box(spec, 18, 132, 216, 1, "554B43")
+        local numbers = {}
+        for i, key in { "Power", "Mass", "Weight split" } do
+            local y = 145 + (i - 1) * 40
+            text(spec, key, 18, y, 108, 32, 15, muted)
+            numbers[i] = text(spec, "", 110, y, 123, 32, 16, ink, "Medium", "Right")
+        end
+        local telemetry = button(spec, "TelemetryLink", 16, 269, 220, 36, "473126", 7, function()
+            win:SelectTab(live)
+        end)
+        text(telemetry, "Back to telemetry", 0, 0, 220, 36, 15, accent, "Medium", "Center")
+        local specs = {
+            ["Raven GT   •   RWD"] = { "Raven GT", "Rear-wheel drive", "412 kW", "1,420 kg", "48 / 52" },
+            ["Atlas RS   •   AWD"] = { "Atlas RS", "All-wheel drive", "386 kW", "1,510 kg", "53 / 47" },
+            ["Nova 2   •   FWD"] = { "Nova 2", "Front-wheel drive", "232 kW", "1,235 kg", "60 / 40" },
+        }
+        local function selectCar(value)
+            local data = specs[value]
+            vehicle.Text = value
+            car.Text = data[1]
+            drivetrain.Text = data[2]
+            for i, label in numbers do
+                label.Text = data[i + 2]
+            end
+        end
+        selectCar(vehicle.Text)
+        text(garage, "Vehicle setup", 274, 0, 420, 25, 18, ink, "Bold")
+        local prefs = K.section(settings, garage, 272, 35, 448)
         prefs:Dropdown({
             Title = "Vehicle",
             Options = { "Raven GT   •   RWD", "Atlas RS   •   AWD", "Nova 2   •   FWD" },
             Default = "Raven GT   •   RWD",
-            Callback = function(value)
-                vehicle.Text = value
-            end,
+            Callback = selectCar,
         })
-        prefs:Slider({ Title = "Steering assist", Min = 0, Max = 100, Default = 25 })
-        prefs:Toggle({ Title = "Automatic shifting", Default = true })
-        prefs:Toggle({ Title = "Traction control", Default = true })
-        win:SelectTab(if props.controls.Detail then history else live)
+        prefs:Dropdown({ Title = "Tire compound", Options = { "Soft", "Medium", "Hard" }, Default = "Medium" })
+        text(garage, "Driving assists", 274, 128, 420, 25, 18, ink, "Bold")
+        local assists = K.section(settings, garage, 272, 163, 448)
+        assists:Slider({ Title = "Steering assist", Min = 0, Max = 100, Default = 25 })
+        assists:Slider({ Title = "Brake bias", Suffix = "%", Min = 35, Max = 75, Default = 58 })
+        assists:Toggle({ Title = "Automatic shifting", Default = true })
+        assists:Toggle({ Title = "Traction control", Default = true })
+        win:SelectTab(if props.controls.Detail then history elseif props.controls.Second then settings else live)
         K.isolate(props, win, info)
         return function()
             win:Destroy()

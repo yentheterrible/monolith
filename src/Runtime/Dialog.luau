@@ -80,7 +80,10 @@ function Dialog.Open(window, options)
                 TextService:GetTextSize(body, 15, Enum.Font.BuilderSans, Vector2.new(bodyWidth, 10000)).Y
             ) + 2
         local bodyVisible = math.min(128, bodyHeight)
-        local footerY = 60 + bodyVisible + (if bodyHeight > 0 then 12 else 0)
+        local footerY = 60
+            + (if bodyHeight > bodyVisible then 16 else 0)
+            + bodyVisible
+            + (if bodyHeight > 0 then 12 else 0)
         local panelHeight = footerY + 52
         local panel = UI.Frame(cover, 0, 0, 392, panelHeight, UI.Color.Surface, 13)
         panel.Name = "Dialog"
@@ -120,9 +123,18 @@ function Dialog.Open(window, options)
                     Size = UDim2.fromOffset(356, bodyVisible),
                     CanvasSize = UDim2.fromOffset(0, bodyHeight),
                     ScrollingDirection = Enum.ScrollingDirection.Y,
-                    ScrollBarThickness = 3,
+                    ScrollBarThickness = 4,
                 })
                 scrollBody = host
+                local hint = UI.Label(panel, "Scroll for more ↓", 18, 58 + bodyVisible, 350, 18, 13, UI.Color.Muted)
+                local function overflow()
+                    hint.Visible = host.CanvasPosition.Y + host.AbsoluteWindowSize.Y < bodyHeight - 1
+                end
+                scope:Connect(host:GetPropertyChangedSignal("CanvasPosition"), overflow)
+                window.Theme:BindColors(scope, { Muted = true }, function(palette)
+                    hint.TextColor3 = palette.Muted or UI.Color.Muted
+                end)
+                hint.TextColor3 = window.Theme:Color("Muted", UI.Color.Muted)
             end
             description = UI.Label(
                 host,
@@ -211,6 +223,9 @@ function Dialog.Open(window, options)
                 paintAction
             )
             paintAction()
+            if #action.Title > 12 then
+                button.TextSize = 14
+            end
             button.TextTruncate = Enum.TextTruncate.AtEnd
             UI.ButtonIcon(window.Icons, button, action.Icon, button.TextColor3)
             button.Position = UDim2.fromOffset(374 - (#actions - i + 1) * 112 - (#actions - i) * 8, footerY)

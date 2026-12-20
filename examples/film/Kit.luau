@@ -44,6 +44,21 @@ function K.stroke(obj, color, t)
     border.Parent = obj
     return border
 end
+-- Color only the host. Text, marks and child controls keep their own pigment.
+function K.light(host, top, base, bottom, angle)
+    local light = host:FindFirstChildOfClass("UIGradient") or Instance.new("UIGradient")
+    if not light.Parent then
+        light.Name = "PanelLight"
+    end
+    light.Rotation = angle or 112
+    light.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, C(top)),
+        ColorSequenceKeypoint.new(0.54, C(base)),
+        ColorSequenceKeypoint.new(1, C(bottom)),
+    })
+    host.BackgroundColor3 = Color3.new(1, 1, 1)
+    light.Parent = host
+end
 function K.text(parent, value, x, y, w, h, size, color, weight, align, family)
     local l = K.make("TextLabel", parent, "Caption", x, y, w, h)
     l.Text = value
@@ -53,12 +68,59 @@ function K.text(parent, value, x, y, w, h, size, color, weight, align, family)
     l.TextXAlignment = Enum.TextXAlignment[align or "Left"]
     return l
 end
-function K.button(parent, name, x, y, w, h, color, r, fn)
+function K.button(parent, name, x, y, w, h, color, r, fn, accent)
     local b = K.make("TextButton", parent, name, x, y, w, h, color, r)
     b.Text = ""
     b.AutoButtonColor = false
+    -- Use native local events so recycled rows do not retain global input listeners.
+    local edge = K.stroke(b, accent or "8A99AF")
+    edge.Enabled = false
+    local focus, hover, down = false, false, false
+    local function paint()
+        edge.Enabled = b.Interactable and (focus or hover or down)
+        if accent and edge.Enabled then
+            local tint = C(accent)
+            edge.Color = if b.BackgroundTransparency < 0.5 and b.BackgroundColor3 == tint
+                then tint:Lerp(Color3.new(1, 1, 1), 0.68)
+                else tint
+        end
+        edge.Transparency = if focus or down then 0 else 0.32
+        edge.Thickness = if focus or down then 2 else 1
+    end
+    b:GetPropertyChangedSignal("Interactable"):Connect(paint)
+    b.MouseEnter:Connect(function()
+        hover = true
+        paint()
+    end)
+    b.MouseLeave:Connect(function()
+        hover = false
+        down = false
+        paint()
+    end)
+    b.SelectionGained:Connect(function()
+        focus = true
+        paint()
+    end)
+    b.SelectionLost:Connect(function()
+        focus = false
+        down = false
+        paint()
+    end)
+    b.MouseButton1Down:Connect(function()
+        down = true
+        paint()
+    end)
+    b.MouseButton1Up:Connect(function()
+        down = false
+        paint()
+    end)
     b.Activated:Connect(fn)
     return b
+end
+function K.buttons(accent)
+    return function(parent, name, x, y, w, h, color, r, fn)
+        return K.button(parent, name, x, y, w, h, color, r, fn, accent)
+    end
 end
 function K.search(parent, x, y, w, h, hint, bg, ink, muted)
     local t = K.make("TextBox", parent, "Search", x, y, w, h, bg, 7)
@@ -68,6 +130,16 @@ function K.search(parent, x, y, w, h, hint, bg, ink, muted)
     t.TextColor3 = C(ink)
     t.TextSize = 14
     t.PlaceholderColor3 = C(muted)
+    local line = K.stroke(t, muted)
+    line.Transparency = 0.62
+    t.Focused:Connect(function()
+        line.Transparency = 0
+        line.Thickness = 2
+    end)
+    t.FocusLost:Connect(function()
+        line.Transparency = 0.62
+        line.Thickness = 1
+    end)
     t.FontFace = K.font("Medium")
     t.TextXAlignment = Enum.TextXAlignment.Left
     local pad = Instance.new("UIPadding")
@@ -111,11 +183,17 @@ function K.window(props, name, w, h, preset, base, accent, group, control, confi
             Geometry = { Gap = 3, Padding = 7, Radius = 10 },
             Typography = { Size = 15, HeadingSize = 22 },
         },
-        Material = { Opaque = true, Shadows = not K.plate(props) },
+        Material = { Opaque = true, Lighting = true, Borders = true, Shadows = not K.plate(props) },
         Motion = { WindowOpen = false },
     }
     for key, value in config or {} do
-        settings[key] = value
+        if key == "Theme" then
+            for role, color in value do
+                settings.Theme[role] = color
+            end
+        else
+            settings[key] = value
+        end
     end
     local window = M.CreateWindow(props.target, settings)
     window.Scope:Give(function()
@@ -126,6 +204,19 @@ function K.window(props, name, w, h, preset, base, accent, group, control, confi
     if settings.Navigation.Mode == "Sidebar" then
         window.Brand.Stone.Visible = false
         K.mark(window.Brand.Parent, name, 4, 4, 30)
+        -- Reserve the traffic-light hit area and reclaim the unused header gutter.
+        for _, item in
+            {
+                window.Brand.Parent,
+                window.Brand.Title,
+                window.Brand.Subtitle,
+                window.Rail:FindFirstChild("SidebarSearch"),
+            }
+        do
+            item.Position -= offset(0, 14)
+        end
+        window.Nav.Position -= offset(0, 14)
+        window.Nav.Size += offset(0, 14)
     end
     if options.Replay then
         local input = game:GetService("UserInputService")
@@ -180,6 +271,16 @@ end
 -- Arrange actual Monolith sections in a fixed-size artboard. Tab and window still own them.
 function K.section(tab, p, x, y, w)
     local section = tab:Section({})
+    local base = tab.Window.Theme:Color("Group")
+    if base then
+        local light = base.R > 0.85
+        K.light(
+            section.Body,
+            base:Lerp(Color3.new(1, 1, 1), 0.038):ToHex(),
+            base:ToHex(),
+            base:Lerp(Color3.new(), if light then 0.035 else 0.12):ToHex()
+        )
+    end
     section.Root.Parent = p
     section.Root.Position = offset(x, y)
     section.Root.Size = offset(w, 0)

@@ -276,6 +276,16 @@ function Window.new(parent, options)
         search.Name = "SidebarSearch"
         UI.BindFocus(scope, window, search, 0.5)
         search.PlaceholderText = "Search settings"
+        search.TextXAlignment = Enum.TextXAlignment.Left
+        search.TextSize = 14
+        UI.New("UIPadding", search, { PaddingLeft = UDim.new(0, 28), PaddingRight = UDim.new(0, 5) })
+        local holder = UI.Frame(search, -23, 0, 20, 28)
+        local lens = window.Icons:CreateInterface(holder, "lucide:search", C.Muted, 15)
+        local function tintLens(palette)
+            UI.TintIcon(lens, palette.MutedIcon or palette.Muted or C.Muted)
+        end
+        window.Theme:BindColors(scope, { MutedIcon = true, Muted = true }, tintLens)
+        tintLens(window.Theme.Colors)
         scope:Connect(search:GetPropertyChangedSignal("Text"), function()
             window:SetSidebarSearch(search.Text)
         end)
@@ -757,6 +767,9 @@ function Window.new(parent, options)
         local changed = false
         return function(delta)
             if geometry.TouchMode == mode and surface.AbsoluteSize == viewport then
+                if mode and not changed and delta.Magnitude < 8 then
+                    return
+                end
                 changed = geometry:Resize(from, topLeft, delta, startScale) or changed
             end
         end, function()
@@ -1717,7 +1730,7 @@ function Window:_show(tab)
         UI.TintIcon(
             button.Symbol,
             self.Theme:Color("MutedIcon", self.Theme:Color("Muted", C.Muted)),
-            if enabled then 0 else 0.34
+            if enabled then 0 else 0.58
         )
     end
     if tab and GuiService.SelectedObject == tab.Button then

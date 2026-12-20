@@ -81,6 +81,8 @@ local paths = {
         { 4, 9, 5, 9 },
     },
     ["lucide:activity"] = { { 0, 8, 3, 8 }, { 3, 8, 6, 2 }, { 6, 2, 10, 14 }, { 10, 14, 13, 8 }, { 13, 8, 16, 8 } },
+    Warning = { { 8, 1, 15, 14 }, { 15, 14, 1, 14 }, { 1, 14, 8, 1 }, { 8, 6, 8, 9 }, { 8, 11.5, 8, 11.6 } },
+    Error = { { 8, 4, 8, 8.5 }, { 8, 11.2, 8, 11.4 } },
     Close = { { 4, 4, 12, 12 }, { 12, 4, 4, 12 } },
     Minimize = { { 3, 8, 13, 8 } },
     Resize = { { 5, 12, 12, 5 }, { 9, 12, 12, 9 } },
@@ -156,7 +158,7 @@ local refined = {
     ["lucide:sliders-horizontal"] = true,
     ["lucide:sun"] = true,
 }
-local rings = { ["lucide:settings"] = 4.5, ["lucide:sun"] = 6 }
+local rings = { Error = 13, ["lucide:settings"] = 4.5, ["lucide:sun"] = 6 }
 
 for name, outlines in pairs(lucide) do
     local segments = {}

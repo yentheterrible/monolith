@@ -221,6 +221,7 @@ return function(Controls, row, make)
         for _, column in ipairs(columns) do
             column.X = position
             column.Width = width * column.Weight / totalWeight
+            column.Inset = math.min(8, column.Width / 6)
             position += column.Width
         end
         local sortKey, descending
@@ -256,7 +257,7 @@ return function(Controls, row, make)
             end
             for index, column in ipairs(columns) do
                 headers[index].Text = column.Title
-                    .. (if sortKey == column.Id then (if descending then " ↓" else " ↑") else "")
+                    .. (if sortKey == column.Id then (if descending then " ↓" else " ↑") else " ↕")
             end
             refresh(true)
         end
@@ -284,23 +285,62 @@ return function(Controls, row, make)
             button.FontFace = UI.Medium
             button.TextSize = 15
             button.TextXAlignment = Enum.TextXAlignment.Left
-            UI.New("UIPadding", button, { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) })
+            UI.New(
+                "UIPadding",
+                button,
+                { PaddingLeft = UDim.new(0, column.Inset), PaddingRight = UDim.new(0, column.Inset) }
+            )
             button.TextTruncate = Enum.TextTruncate.AtEnd
+            local hover, focus = false, false
+            local function feedback()
+                button.BackgroundTransparency = if button.Interactable and (hover or focus) then 0.15 else 1
+            end
             scope:Connect(button.MouseEnter, function()
-                button.BackgroundTransparency = 0.45
+                hover = true
+                feedback()
             end)
             scope:Connect(button.MouseLeave, function()
-                button.BackgroundTransparency = 1
+                hover = false
+                feedback()
             end)
+            scope:Connect(button.SelectionGained, function()
+                focus = true
+                feedback()
+            end)
+            scope:Connect(button.SelectionLost, function()
+                focus = false
+                feedback()
+            end)
+            scope:Connect(button:GetPropertyChangedSignal("Interactable"), feedback)
             headers[index] = button
         end
+        -- Transparent headers are outside the generic row fill capture.
+        local function paintHeader()
+            local theme = section.Window.Theme
+            local colors = section.Window.Appearance:Overrides("DataTable", options.ItemAppearance).Colors
+            for _, button in headers do
+                UI.StyleButton(
+                    button,
+                    colors.Control or theme:Color("Control", C.Control),
+                    colors.Hover or theme:Color("Hover", C.Hover),
+                    colors.Pressed or theme:Color("Pressed", C.Edge),
+                    section.Window.Motion
+                )
+            end
+        end
+        section.Window.Appearance:Bind(scope, paintHeader)
+        section.Window.Theme:BindColors(scope, { Control = true, Hover = true, Pressed = true }, paintHeader)
         for index = 1, count do
             local labels = {}
-            local background = UI.Frame(panel, 0, 90 + (index - 1) * 34, width, 33, C.Surface, 3)
-            background.BackgroundTransparency = if index % 2 == 0 then 0.4 else 0.1
+            local stripe = index % 2 == 0
+            local background =
+                UI.Frame(panel, 0, 90 + (index - 1) * 34, width, 33, if stripe then C.Control else C.Surface, 3)
+            background.BackgroundTransparency = if stripe then 0.7 else 0.1
             for col, column in ipairs(columns) do
-                local padding = math.min(8, column.Width / 6)
-                local label = UI.Label(background, "", column.X + padding, 0, column.Width - padding * 2, 33, 15)
+                -- Preserve the header inset in pixels when fullWidth stretches columns.
+                local label = UI.Label(background, "", 0, 0, 0, 33, 15)
+                label.Position = UDim2.new(column.X / width, column.Inset, 0, 0)
+                label.Size = UDim2.new(column.Width / width, -2 * column.Inset, 0, 33)
                 label.TextTruncate = Enum.TextTruncate.AtEnd
                 labels[col] = label
             end

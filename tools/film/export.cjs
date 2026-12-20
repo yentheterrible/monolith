@@ -9,7 +9,7 @@ const root = resolve('.dev-tools/film');
 const out = root + '/delivery';
 const archive = root + '/Monolith-Showcase-Assets.zip';
 const apps = {
-    Spectre: ['crosshair', 'color-picker', 'reticle-preview', 'Open preset, lime color, thickness drag and mint color'],
+    Spectre: ['crosshair', 'color-picker', 'reticle-settings', 'Open preset, lime color, thickness drag and mint color'],
     Ascend: ['inventory', 'quests', 'item-comparison', 'Armor selection, Sunward Plate comparison and equip confirmation'],
     Velocity: ['telemetry', 'lap-analysis', 'sector-times', 'Acceleration, gear shift, lap history and lap 8 split comparison'],
     Universal: ['roster', 'command-palette', 'player-list', 'Open Commands, navigate down and apply Focus with Return']

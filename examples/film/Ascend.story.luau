@@ -1,6 +1,7 @@
 local K = require(game:GetService("ReplicatedStorage").FilmKit)
-local box, text, button = K.box, K.text, K.button
+local box, text = K.box, K.text
 local gold, ink, muted = "EDCE90", "F6EFFC", "BDB2CF"
+local button = K.buttons(gold)
 local tiers = { Legendary = gold, Epic = "CBA7FF", Rare = "89BFFB", Uncommon = "81D7B5" }
 local inventory = {
     {
@@ -44,7 +45,7 @@ local inventory = {
     },
 }
 return {
-    controls = { Matte = "1C1924", Detail = false, Isolate = false, Replay = false },
+    controls = { Matte = "1C1924", Second = false, Detail = false, Isolate = false, Replay = false },
     story = function(props)
         local win, p = K.window(props, "Ascend", 900, 560, "Midnight", "181324", gold, "292137", "383048", {
             Navigation = { Mode = "Sidebar", SidebarWidth = 186, GroupSpacing = 12 },
@@ -55,7 +56,19 @@ return {
                 Accent = Color3.fromHex(gold),
                 Group = Color3.fromHex("2B233C"),
                 Control = Color3.fromHex("403353"),
-                Selected = Color3.fromHex("51405B"),
+                Selected = Color3.fromHex("523E5D"),
+                SelectedText = Color3.fromHex("FFF0CE"),
+                Input = Color3.fromHex("342943"),
+                Inactive = Color3.fromHex("655878"),
+                Border = Color3.fromHex("655078"),
+                Separator = Color3.fromHex("514061"),
+                Focus = Color3.fromHex(gold),
+                Popup = Color3.fromHex("302440"),
+                Hover = Color3.fromHex("513F63"),
+                Pressed = Color3.fromHex("614E75"),
+                Placeholder = Color3.fromHex("C7BBD9"),
+                Muted = Color3.fromHex(muted),
+                Icon = Color3.fromHex("D9C9ED"),
             },
         })
         win.Brand.Title.FontFace = K.font("Regular", "AccanthisADFStd")
@@ -82,7 +95,9 @@ return {
             return K.icon(win, parent, id, x, y, s, color or gold)
         end
         local header = box(p, 214, 72, 664, 79, "2B223B", 12)
-        K.stroke(header, "44354D")
+        K.light(header, "493656", "322641", "2B223A")
+        K.stroke(header, "574364")
+        K.light(win.Rail, "443254", "2D2241", "211930")
         text(header, "42", 16, 11, 56, 37, 35, gold, "Bold", "Center")
         text(header, "LEVEL", 15, 48, 59, 18, 11, gold, "Bold", "Center")
         box(header, 86, 15, 1, 49, "54425D")
@@ -90,7 +105,7 @@ return {
         text(header, "Ranger", 245, 10, 124, 24, 14, muted, "Medium", "Right")
         box(header, 105, 40, 264, 6, "544466", 3)
         box(header, 105, 40, 198, 6, gold, 3)
-        text(header, "9,450 / 12,600 XP", 105, 49, 264, 21, 13, muted)
+        text(header, "9,450 / 12,600 XP", 105, 49, 264, 21, 15, ink)
         box(header, 396, 15, 1, 49, "54425D")
         for i, v in { { "Gold", "coins", "18,420" }, { "Session", "clock", "01:38:24" } } do
             local x = 420 + (i - 1) * 125
@@ -105,13 +120,25 @@ return {
         local equipped = { 1, 1, 1 }
         local buttons, rows = {}, {}
         local inspect = box(page, 374, 0, 290, 370, "2B233A", 12)
-        K.stroke(inspect, "423452")
+        K.stroke(inspect, "504062")
+        K.light(inspect, "403051", "30243F", "271F34")
+        local loadout = {}
+        local function updateLoadout()
+            for i, slot in loadout do
+                local entry = inventory[i][4][equipped[i]]
+                slot.name.Text = entry[1]
+                slot.grade.Text = entry[2]
+                slot.grade.TextColor3 = Color3.fromHex(tiers[entry[2]])
+            end
+        end
         local function draw()
             local data = inventory[category]
             local items = data[4]
             local item, previous = items[selected], items[equipped[category]]
             for i, b in buttons do
                 b.BackgroundTransparency = if i == category then 0 else 1
+                b.Caption.TextColor3 = Color3.fromHex(if i == category then "25192C" else muted)
+                b.Caption.FontFace = K.font(if i == category then "Bold" else "Medium")
             end
             for _, row in rows do
                 row:Destroy()
@@ -127,14 +154,18 @@ return {
                 end)
                 table.insert(rows, row)
                 row.BackgroundTransparency = if selected == i then 0 else 1
+                if selected == i then
+                    box(row, 1, 9, 3, 27, gold, 2)
+                end
                 icon(row, data[2], 10, 12, 20, tiers[v[2]])
-                text(row, v[1], 43, 2, 179, 23, 16, ink, "Medium")
+                text(row, v[1], 43, 2, 138, 23, 16, ink, "Medium")
                 text(row, v[2], 43, 23, 158, 19, 13, tiers[v[2]])
                 if equipped[category] == i then
-                    icon(row, "check", 218, 15, 15, gold)
-                    text(row, "Equipped", 238, 0, 70, 45, 13, gold, "Medium")
+                    icon(row, "check", 182, 13, 18, gold)
+                    text(row, "Equipped", 204, 0, 70, 45, 14, gold, "Bold")
                 end
-                text(row, "×1", 308, 0, 36, 45, 14, muted, nil, "Right")
+                local stat = ({ "ATK", "DEF", "SPI" })[category]
+                text(row, v[3] .. " " .. stat, 275, 0, 71, 45, 13, ink, "Medium", "Right")
             end
             if #rows == 0 then
                 table.insert(rows, text(page, "No matching items", 6, 92, 340, 34, 16, muted))
@@ -168,7 +199,7 @@ return {
                 text(inspect, item[j] .. suffix, 136, y, 68, 32, 16, ink, "Medium", "Right")
                 text(
                     inspect,
-                    if delta == 0 then "—" else string.format("%+d", delta) .. suffix,
+                    if delta == 0 then "—" else string.format("%+d", delta) .. (if suffix == "%" then " pp" else ""),
                     205,
                     y,
                     67,
@@ -196,17 +227,21 @@ return {
                     return
                 end
                 equipped[category] = selected
+                updateLoadout()
                 draw()
                 win:Notify({
                     Title = item[1] .. " equipped",
+                    Avoid = inspect:FindFirstChild("Equip"),
                     Description = "Loadout 1 updated",
                     Kind = "Success",
                     Duration = 2,
                 })
             end)
+            equip.Interactable = not active
+            equip.Selectable = not active
             text(
                 equip,
-                if active then "Equipped" else "Equip item",
+                if active then "Equipped" else "Equip " .. item[1],
                 0,
                 0,
                 254,
@@ -218,7 +253,7 @@ return {
             )
         end
         for i, v in inventory do
-            local b = button(page, v[1], (i - 1) * 120, 42, 116, 32, "493855", 7, function()
+            local b = button(page, v[1], (i - 1) * 120, 42, 116, 32, gold, 7, function()
                 category = i
                 selected = 1
                 search.Text = ""
@@ -237,9 +272,9 @@ return {
                     Id = "main",
                     Title = "Story • The sunken city",
                     Children = {
-                        { Id = "gate", Title = "Open the eastern gate" },
-                        { Id = "shards", Title = "Collect three sigil shards" },
-                        { Id = "vault", Title = "Return to the vault" },
+                        { Id = "gate", Title = "Done · Open the eastern gate" },
+                        { Id = "shards", Title = "Done · Collect three sigil shards" },
+                        { Id = "vault", Title = "Active · Return to the vault" },
                     },
                 },
                 {
@@ -252,7 +287,7 @@ return {
         })
         tree:SetExpanded("main", true)
         local tracker = K.section(tabs[3], pages[3], 374, 0, 290)
-        tracker:Progress({ Title = "Story progress", Default = 0.66 })
+        tracker:Progress({ Title = "Story · 2 of 3", Default = 2 / 3 })
         tracker:Progress({ Title = "Bounties", Default = 0.4 })
         tracker:Progress({ Title = "Daily requests", Default = 0.75 })
         local goal = pages[3]
@@ -261,10 +296,63 @@ return {
         icon(goal, "coins", 377, 265, 17)
         text(goal, "600 gold    •    1,250 XP", 404, 260, 245, 26, 15, gold, "Medium")
         local track = K.section(tabs[3], goal, 374, 300, 290)
-        track:Toggle({ Title = "Track quest", Default = true })
+        local tracking = track:Toggle({ Title = "Track quest", Default = true })
         local travel = K.section(tabs[4], pages[4], 0, 0, 664)
         travel:ListBox({ Title = "Waypoints", Options = { "Moonfall", "Sunken city", "Eastern gate", "Old port" } })
-        local character = K.section(tabs[1], pages[1], 0, 0, 664)
+        local dashboard = pages[1]
+        local character = K.section(tabs[1], dashboard, 0, 119, 356)
+        local equipment = box(dashboard, 0, 0, 356, 105, "302340", 10)
+        K.light(equipment, "443153", "302340", "291F39")
+        text(equipment, "Loadout 1", 15, 10, 178, 26, 18, ink, "Bold")
+        local change = button(equipment, "ChangeLoadout", 242, 9, 103, 29, "544060", 7, function()
+            win:SelectTab(tabs[2])
+        end)
+        text(change, "Inventory", 0, 0, 103, 29, 14, gold, "Medium", "Center")
+        local categoryLabel = text(equipment, "", 16, 49, 171, 34, 22, ink, "Bold")
+        local gradeLabel = text(equipment, "", 181, 50, 158, 32, 15, gold, "Medium", "Right")
+        local panel = box(dashboard, 374, 0, 290, 370, "302440", 11)
+        K.light(panel, "3B2C4B", "2C213D", "251E34")
+        icon(panel, "shield", 16, 15, 17)
+        text(panel, "Equipped", 43, 9, 210, 30, 18, ink, "Bold")
+        for i, data in inventory do
+            local y = 42 + (i - 1) * 52
+            local slot = button(panel, "Slot" .. i, 9, y, 272, 50, nil, 7, function()
+                category = i
+                selected = equipped[i]
+                search.Text = ""
+                draw()
+                win:SelectTab(tabs[2])
+            end)
+            icon(slot, data[2], 8, 15, 19)
+            loadout[i] = {
+                name = text(slot, "", 39, 1, 221, 26, 16, ink, "Medium"),
+                grade = text(slot, "", 39, 23, 180, 22, 14, muted),
+            }
+            icon(slot, "chevron-right", 246, 17, 14, muted)
+        end
+        box(panel, 15, 207, 260, 1, "554065")
+        local questTitle = text(panel, "Tracked quest", 16, 219, 215, 24, 14, muted, "Medium")
+        text(panel, "The sunken city", 16, 244, 260, 29, 20, ink, "Bold")
+        local questLink = button(panel, "QuestLink", 15, 311, 260, 42, "473455", 8, function()
+            win:SelectTab(tabs[3])
+        end)
+        text(questLink, "Return to the vault", 13, 0, 220, 42, 15, gold, "Medium")
+        icon(questLink, "chevron-right", 231, 14, 14, gold)
+        box(panel, 16, 284, 212, 6, "5D486D", 3)
+        box(panel, 16, 284, 141, 6, gold, 3)
+        text(panel, "2/3", 229, 273, 43, 26, 14, gold, "Medium", "Right")
+        updateLoadout()
+        local function updateStats()
+            questTitle.Text = if tracking:GetValue() then "Tracked quest" else "Story quest"
+            local power = 0
+            for i, data in inventory do
+                power += data[4][equipped[i]][3]
+            end
+            categoryLabel.Text = power .. " power"
+            gradeLabel.Text = "3 of 3 slots"
+        end
+        updateStats()
+        win.Scope:Connect(dashboard:GetPropertyChangedSignal("Visible"), updateStats)
         character:DataTable({
             Title = "Ranger skills",
             Columns = { { Id = "name", Title = "Skill" }, { Id = "rank", Title = "Rank" } },
@@ -274,6 +362,9 @@ return {
         settings:CreateTab({ Title = "Journal" }):Toggle({ Title = "Track new quests", Default = true })
         settings:CreateTab({ Title = "Inventory" }):Toggle({ Title = "Compare equipment", Default = true })
         win:SelectTab(tabs[2])
+        if props.controls.Second then
+            win:SelectTab(tabs[1])
+        end
         if props.controls.Detail then
             win:SelectTab(tabs[3])
         end

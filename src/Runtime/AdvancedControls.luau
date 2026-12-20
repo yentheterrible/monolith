@@ -281,10 +281,17 @@ return function(Controls, row, make)
                 local check = UI.Label(button, "", 268, 0, 28, 44, 16)
                 slots[index] = { Button = button, Title = title, Detail = detail, Check = check }
             end
+            local prev, nextPage
             local function paint()
-                offset = math.clamp(offset, 1, math.max(1, #filtered - 4))
+                offset = math.clamp(offset, 1, math.max(1, #filtered))
+                prev.Interactable, nextPage.Interactable = offset > 1, offset + 4 < #filtered
+                prev.Selectable, nextPage.Selectable = prev.Interactable, nextPage.Interactable
+                prev.TextTransparency = if prev.Interactable then 0 else 0.55
+                nextPage.TextTransparency = if nextPage.Interactable then 0 else 0.55
                 local value = handle:GetValue()
-                count.Text = tostring(#filtered) .. " results"
+                count.Text = if #filtered == 0
+                    then "No matches"
+                    else string.format("%d–%d of %d", offset, math.min(#filtered, offset + 4), #filtered)
                 for index, slot in ipairs(slots) do
                     local item = filtered[offset + index - 1]
                     slot.Button.Visible = item ~= nil
@@ -293,9 +300,12 @@ return function(Controls, row, make)
                         slot.Button.Selectable = not item.Disabled
                         slot.Title.Text = item.Title
                         slot.Detail.Text = item.Description or item.Group or ""
+                        slot.Title.Position = UDim2.fromOffset(8, if slot.Detail.Text == "" then 11 else 2)
                         local selected = if multiple then table.find(value, item.Id) ~= nil else value == item.Id
                         slot.Check.Text = if selected then "✓" else ""
                         slot.Check.TextColor3 = section.Window.Theme.Colors.Accent
+                        slot.Title.FontFace = if selected then UI.Bold else UI.Font
+                        slot.Detail.TextTransparency = if item.Disabled then 0.46 else 0
                         slot.Title.TextTransparency = if item.Disabled then 0.5 else 0
                         slot.Button.BackgroundTransparency = if selected then 0.1 else 0.65
                     end
@@ -313,12 +323,12 @@ return function(Controls, row, make)
                 offset = 1
                 paint()
             end
-            local prev = UI.Button(scope, panel, "Previous", function()
+            prev = UI.Button(scope, panel, "Previous", function()
                 offset -= 5
                 paint()
             end, 94, 28)
             prev.Position = UDim2.fromOffset(12, 304)
-            local nextPage = UI.Button(scope, panel, "Next", function()
+            nextPage = UI.Button(scope, panel, "Next", function()
                 offset += 5
                 paint()
             end, 94, 28)
@@ -658,6 +668,10 @@ return function(Controls, row, make)
             if bars then
                 low, high = math.min(low, 0), math.max(high, 0)
             end
+            if annotated and high > low and high - low >= 1 and high - low < math.huge then
+                local step = 10 ^ math.floor(math.log10((high - low) / 2))
+                low, high = math.floor(low / step) * step, math.ceil(high / step) * step
+            end
             local span = math.max(high - low, 0.000001)
             local scale = drawing.AbsoluteSize.Y / height
             local w = if scale > 0 and drawing.AbsoluteSize.X > 0
@@ -676,7 +690,8 @@ return function(Controls, row, make)
                 tick.TextColor3 = muted
                 tick.Visible = low ~= high or i == 3
             end
-            local showLabels = annotated and #value <= 16 and w / #value >= 46
+            local showLabels = annotated and #value <= 16 and w / #value >= (if bars then 46 else 27)
+            local compactLabels = w / #value < 46 and not bars
             for i, label in ipairs(labels) do
                 label.Visible = showLabels and i <= #value
                 if readings[i] then
@@ -698,7 +713,7 @@ return function(Controls, row, make)
                         labels[i] = label
                     end
                     label.Position = UDim2.fromOffset(inset + x - 23, 76 + headroom)
-                    label.Text = options.Category .. " " .. i
+                    label.Text = if compactLabels then tostring(i) else options.Category .. " " .. i
                     label.TextColor3 = if best == i then accent else muted
                     label.FontFace = if best == i then UI.Bold else UI.Font
                     if bars then
@@ -736,7 +751,7 @@ return function(Controls, row, make)
                     if #value <= 16 then
                         local dot = primitive(markers, i, 3, accent)
                         dot.Position = UDim2.fromOffset(point.X, point.Y)
-                        dot.Size = if best == i then UDim2.fromOffset(10, 10) else UDim2.fromOffset(5, 5)
+                        dot.Size = if best == i then UDim2.fromOffset(10, 10) else UDim2.fromOffset(6, 6)
                         dot.AnchorPoint = Vector2.new(0.5, 0.5)
                     end
                     previous = point
@@ -768,7 +783,8 @@ return function(Controls, row, make)
         handle.Scope:Connect(drawing:GetPropertyChangedSignal("AbsoluteSize"), function()
             paint(handle:GetValue())
         end)
-        section.Window.Theme:Bind(handle.Scope, function()
+        -- Generated axis labels are created after row capture.
+        section.Window.Theme:BindColors(handle.Scope, { Accent = true, Muted = true }, function()
             paint(handle:GetValue())
         end)
         paint(handle:GetValue())

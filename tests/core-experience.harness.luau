@@ -274,6 +274,86 @@ local function checkTouchGeometry(library, gui)
     window:Destroy()
 end
 
+local function checkNotificationMotion(library, gui)
+    local window = library.CreateWindow(gui, { Motion = { WindowOpen = false } })
+    local manager = window.Notifications
+    manager._limit = function()
+        return 1
+    end
+    local first = assert(window:Notify({ Title = "First", Duration = 0 }))
+    local nextNotice = assert(window:Notify({ Title = "Second", Duration = 0 }))
+    assert(first.Group and not nextNotice.Panel)
+    task.wait(0.06)
+    first:Dismiss()
+    first:Dismiss()
+    assert(first.Scope.closed and not first.Panel and not first:SetProgress(0.5))
+    assert(
+        next(manager.Exits) and nextNotice.Panel and not nextNotice.Panel.Visible,
+        "The active exit must reserve its slot"
+    )
+    assert(window:SetReducedMotion(true))
+    assert(not next(manager.Exits) and nextNotice.Panel and nextNotice.Panel.Position == nextNotice.Position)
+    assert(not window.Overlay:FindFirstChild("NotificationTransition"))
+    nextNotice:Dismiss()
+    assert(not next(manager.Exits))
+    assert(window:SetReducedMotion(false))
+    local rapid = assert(window:Notify({ Title = "Rapid", Duration = 0 }))
+    task.wait(0.04)
+    rapid:Dismiss()
+    manager:Clear()
+    assert(not next(manager.Exits) and not window.Overlay:FindFirstChild("NotificationTransition"))
+    assert(window:SetMotion({ Overlay = false }))
+    local actionable = assert(window:Notify({
+        Title = "Sync paused",
+        Action = { Text = "Resume", Callback = function() end },
+        Duration = 0,
+    }))
+    local close = actionable.Panel["Dismiss notification"]
+    local resume = actionable.Panel.Resume
+    assert(
+        close.Position.Y.Offset + close.Size.Y.Offset <= resume.Position.Y.Offset,
+        "Close and action targets overlap on title-only notifications"
+    )
+    assert(actionable:SetProgress(0.5))
+    assert(resume.Position.Y.Offset + resume.Size.Y.Offset <= actionable.Panel.Size.Y.Offset - 14)
+    actionable:Dismiss()
+    local hold = assert(window:Notify({ Title = "Hold", Duration = 8 }))
+    local queued = assert(window:Notify({ Title = "Waiting", Duration = 0 }))
+    local failure = assert(window:Notify({ Title = "Failed", Kind = "Error", Duration = 0 }))
+    local failure2 = assert(window:Notify({ Title = "Offline", Kind = "Error", Duration = 0 }))
+    assert(manager.Queue[1] == failure and manager.Queue[2] == failure2 and manager.Queue[3] == queued)
+    hold:Dismiss()
+    assert(failure.Panel.Visible and not queued.Panel)
+    failure:Dismiss()
+    failure2:Dismiss()
+    assert(queued.Panel.Visible)
+    queued:Dismiss()
+    local persistent = assert(window:Notify({ Title = "Syncing", Duration = 0 }))
+    local urgent = assert(window:Notify({ Title = "Network failure", Kind = "Error", Duration = 0 }))
+    assert(urgent.Panel.Visible and not persistent.Panel.Visible and not persistent.Scope.closed)
+    urgent:Dismiss()
+    assert(persistent.Panel.Visible)
+    persistent:Dismiss()
+    local instant = assert(window:Notify({ Title = "Instant", Duration = 0 }))
+    assert(not instant.Group)
+    instant:Dismiss()
+    assert(not next(manager.Exits))
+    window.Overlay.Visible = false
+    local paused = assert(window:Notify({ Title = "Paused", Duration = 0.06 }))
+    task.wait(0.12)
+    assert(not paused.Scope.closed, "Hidden overlay consumed its notification timer")
+    window.Overlay.Visible = true
+    task.wait(0.12)
+    assert(paused.Scope.closed)
+    window:SetMotion({})
+    local ending = assert(window:Notify({ Title = "End", Duration = 0 }))
+    task.wait(0.04)
+    ending:Dismiss()
+    assert(next(manager.Exits))
+    window:Destroy()
+    assert(not next(manager.Exits) and not next(window.Motion.Jobs))
+end
+
 local function checkNotificationResize(library, gui)
     local screen = Instance.new("ScreenGui")
     screen.Parent = gui
@@ -312,6 +392,7 @@ return function()
         checkMaterialsAndMotion(library, gui)
         checkTouchGeometry(library, gui)
         checkNotificationResize(library, gui)
+        checkNotificationMotion(library, gui)
     end
 
     local first = require(storage.Monolith).CreateWindow(gui, { Launcher = { Desktop = { Enabled = true } } })

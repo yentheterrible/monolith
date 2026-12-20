@@ -22,10 +22,6 @@ return function(target)
         Description = "Some assets could not be loaded.",
         Kind = "Warning",
         Duration = 0,
-        Action = {
-            Text = "Dismiss",
-            Callback = function() end,
-        },
     }))
     return function()
         window:Destroy()
