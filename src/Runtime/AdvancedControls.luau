@@ -115,8 +115,11 @@ return function(Controls, row, make)
         end)
         local track = UI.Frame(nil, 0, 0, 132, 8, C.Rule, 4)
         track.Name = "ProgressTrack"
-        local fill = UI.Frame(track, 0, 0, 0, 8, section.Window.Theme.Colors.Accent, 4)
+        UI.Finish(track, section.Window, true)
+        local fill = UI.Frame(track, 0, 0, 0, 8, section.Window.Theme.Colors.Accent, 3)
+        UI.Finish(fill, section.Window)
         local number = UI.Label(nil, "", 0, 0, 48, 28, 14, C.Muted)
+        number.FontFace = UI.Numerals
         number.TextXAlignment = Enum.TextXAlignment.Right
         handle.Paint = function(value)
             local size = UDim2.fromScale(value, 1)
@@ -142,6 +145,7 @@ return function(Controls, row, make)
         local pill = UI.Frame(nil, 0, 0, options.Width or 104, 25, C.Control, 8)
         pill.BackgroundTransparency = 1
         local label = UI.Label(pill, "", 5, 0, 1, 25, 14, C.Muted)
+        label.FontFace = UI.Medium
         label.Size = UDim2.new(1, -10, 0, 25)
         label.TextXAlignment = Enum.TextXAlignment.Right
         label.TextTruncate = Enum.TextTruncate.AtEnd
@@ -640,6 +644,7 @@ return function(Controls, row, make)
         if annotated then
             for i = 0, 2 do
                 local tick = UI.Label(plot, "", 3, 5 + headroom + i * (height - 8) / 2, 46, 16, 14, C.Muted)
+                tick.FontFace = UI.Numerals
                 tick.TextXAlignment = Enum.TextXAlignment.Right
                 tick.TextTruncate = Enum.TextTruncate.AtEnd
                 table.insert(ticks, tick)
@@ -649,7 +654,7 @@ return function(Controls, row, make)
             for index = 0, 4 do
                 local line = UI.Frame(drawing, 0, 4 + (height - 8) * index / 4, 0, 1, C.Rule)
                 line.Size = UDim2.new(1, 0, 0, 1)
-                line.BackgroundTransparency = 0.4
+                line.BackgroundTransparency = if index % 2 == 0 then 0.52 else 0.78
             end
         end
         local footer = UI.Label(plot, "", 8, 92 + headroom, width - 16, 16, 14, C.Muted)
@@ -661,6 +666,9 @@ return function(Controls, row, make)
             local item = pool[index]
             if not item then
                 item = UI.Frame(drawing, 0, 0, 0, 0, accent, radius)
+                if bars then
+                    UI.Finish(item, section.Window)
+                end
                 pool[index] = item
             end
             item.BackgroundColor3 = accent
@@ -743,8 +751,9 @@ return function(Controls, row, make)
                     local base = y(0)
                     local top = y(number)
                     local bar = primitive(segments, i, 2, accent)
-                    bar.Position = UDim2.fromOffset((i - 1) * cell + 1, math.min(base, top))
-                    bar.Size = UDim2.fromOffset(math.max(1, cell - 2), math.max(1, math.abs(base - top)))
+                    local gutter = math.clamp(cell * 0.12, 1, 8)
+                    bar.Position = UDim2.fromOffset((i - 1) * cell + gutter, math.min(base, top))
+                    bar.Size = UDim2.fromOffset(math.max(1, cell - 2 * gutter), math.max(1, math.abs(base - top)))
                 else
                     local point = Vector2.new(3 + (i - 1) / math.max(1, #value - 1) * (w - 6), y(number))
                     if previous then

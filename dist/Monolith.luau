@@ -355,7 +355,7 @@ function Components.Row(parent: Instance, options: Options)
         separator.Name = "Separator"
         separator.Size = UDim2.new(1, -2 * theme.Padding, 0, 1)
         separator.BackgroundColor3 = theme.Border
-        separator.BackgroundTransparency = 0.42
+        separator.BackgroundTransparency = 0.58
         separator.Visible = false
         separator.BorderSizePixel = 0
         separator.Parent = root
@@ -468,7 +468,7 @@ function Components.NavigationRow(parent: Instance, options: Options)
     if attachDivider then
         local divider = UI.Frame(button, theme.Padding, 0, 0, 1, theme.Border)
         divider.Size = UDim2.new(1, -2 * theme.Padding, 0, 1)
-        divider.BackgroundTransparency = 0.42
+        divider.BackgroundTransparency = 0.58
         attachDivider(button, divider)
     end
     return { Root = button, Controls = item.Controls, Label = item.Label, Disclosure = disclosure }
@@ -500,7 +500,7 @@ return table.freeze({
     Muted = Color3.fromHex("C0C4CD"),
     Border = Color3.fromHex("4D515C"),
     Icon = Color3.fromHex("B9BDC7"),
-    Radius = 13,
+    Radius = 10,
     Padding = 14,
     Gap = 8,
     Body = 18,
@@ -12051,8 +12051,11 @@ return function(Controls, row, make)
         end)
         local track = UI.Frame(nil, 0, 0, 132, 8, C.Rule, 4)
         track.Name = "ProgressTrack"
-        local fill = UI.Frame(track, 0, 0, 0, 8, section.Window.Theme.Colors.Accent, 4)
+        UI.Finish(track, section.Window, true)
+        local fill = UI.Frame(track, 0, 0, 0, 8, section.Window.Theme.Colors.Accent, 3)
+        UI.Finish(fill, section.Window)
         local number = UI.Label(nil, "", 0, 0, 48, 28, 14, C.Muted)
+        number.FontFace = UI.Numerals
         number.TextXAlignment = Enum.TextXAlignment.Right
         handle.Paint = function(value)
             local size = UDim2.fromScale(value, 1)
@@ -12078,6 +12081,7 @@ return function(Controls, row, make)
         local pill = UI.Frame(nil, 0, 0, options.Width or 104, 25, C.Control, 8)
         pill.BackgroundTransparency = 1
         local label = UI.Label(pill, "", 5, 0, 1, 25, 14, C.Muted)
+        label.FontFace = UI.Medium
         label.Size = UDim2.new(1, -10, 0, 25)
         label.TextXAlignment = Enum.TextXAlignment.Right
         label.TextTruncate = Enum.TextTruncate.AtEnd
@@ -12576,6 +12580,7 @@ return function(Controls, row, make)
         if annotated then
             for i = 0, 2 do
                 local tick = UI.Label(plot, "", 3, 5 + headroom + i * (height - 8) / 2, 46, 16, 14, C.Muted)
+                tick.FontFace = UI.Numerals
                 tick.TextXAlignment = Enum.TextXAlignment.Right
                 tick.TextTruncate = Enum.TextTruncate.AtEnd
                 table.insert(ticks, tick)
@@ -12585,7 +12590,7 @@ return function(Controls, row, make)
             for index = 0, 4 do
                 local line = UI.Frame(drawing, 0, 4 + (height - 8) * index / 4, 0, 1, C.Rule)
                 line.Size = UDim2.new(1, 0, 0, 1)
-                line.BackgroundTransparency = 0.4
+                line.BackgroundTransparency = if index % 2 == 0 then 0.52 else 0.78
             end
         end
         local footer = UI.Label(plot, "", 8, 92 + headroom, width - 16, 16, 14, C.Muted)
@@ -12597,6 +12602,9 @@ return function(Controls, row, make)
             local item = pool[index]
             if not item then
                 item = UI.Frame(drawing, 0, 0, 0, 0, accent, radius)
+                if bars then
+                    UI.Finish(item, section.Window)
+                end
                 pool[index] = item
             end
             item.BackgroundColor3 = accent
@@ -12679,8 +12687,9 @@ return function(Controls, row, make)
                     local base = y(0)
                     local top = y(number)
                     local bar = primitive(segments, i, 2, accent)
-                    bar.Position = UDim2.fromOffset((i - 1) * cell + 1, math.min(base, top))
-                    bar.Size = UDim2.fromOffset(math.max(1, cell - 2), math.max(1, math.abs(base - top)))
+                    local gutter = math.clamp(cell * 0.12, 1, 8)
+                    bar.Position = UDim2.fromOffset((i - 1) * cell + gutter, math.min(base, top))
+                    bar.Size = UDim2.fromOffset(math.max(1, cell - 2 * gutter), math.max(1, math.abs(base - top)))
                 else
                     local point = Vector2.new(3 + (i - 1) / math.max(1, #value - 1) * (w - 6), y(number))
                     if previous then
@@ -13325,7 +13334,8 @@ function Editor.Open(host, anchor, current, options, recent, finish)
             input = UI.Entry(fields, "", left + 14, 337, 41, 34)
         end
         input.Name = name
-        input.TextSize = 15
+        input.FontFace = UI.Numerals
+        input.TextSize = 14
         table.insert(if i <= 3 then rgb else hsv, input)
     end
     local function paint(live)
@@ -13828,6 +13838,13 @@ local function row(section, options, widgets, scope, handle)
     for _, item in ipairs(composition.Controls:GetDescendants()) do
         capture(item)
     end
+    if family == "Button" or family == "Dropdown" or family == "SearchableDropdown" then
+        for _, entry in ipairs(visuals) do
+            if entry.NativeButton then
+                UI.Finish(entry.Object, section.Window, family ~= "Button")
+            end
+        end
+    end
     local rowsColors = {
         Text = true,
         Muted = true,
@@ -14146,8 +14163,12 @@ function Controls.Toggle(section, options)
         handle:SetValue(not handle:GetValue())
     end, 40, 22)
     local face = UI.ButtonFace(control, section.Window)
-    UI.Round(face, 11)
-    local dot = UI.Frame(face, 3, 3, 16, 16, C.Text, 8)
+    UI.Round(face, 8)
+    UI.Finish(face, section.Window, true)
+    local dot = UI.Frame(face, 3, 3, 16, 16, C.Text, 5)
+    UI.Finish(dot, section.Window)
+    local notch = UI.Frame(dot, 7, 4, 2, 8, C.Window, 1)
+    notch.BackgroundTransparency = 0.46
     local window = section.Window
     local painted
     handle.Paint = function(value)
@@ -14172,6 +14193,7 @@ function Controls.Toggle(section, options)
         dot.BackgroundColor3 = if value
             then colors.AccentForeground or window.Theme.Colors.AccentForeground or Color3.fromHex("F2F5FA")
             else colors.Text or Color3.fromHex("EDEEF0")
+        notch.BackgroundColor3 = Theme.Foreground(dot.BackgroundColor3)
         local position = UDim2.fromOffset(if value then 21 else 3, 3)
         if painted == nil then
             dot.Position = position
@@ -14221,12 +14243,13 @@ function Controls.Slider(section, options)
     section.Window.Theme:Bind(handle.Scope, function(accent)
         fill.BackgroundColor3 = accent:Lerp(C.Rule, 0.06)
     end)
-    local dot = UI.Frame(track, 0, 2, 13, 13, C.Text, 7)
-    dot.AnchorPoint = Vector2.new(0.5, 0.5)
+    UI.Finish(track, section.Window, true)
+    local dot = UI.SliderThumb(track, section.Window)
     local number = UI.Entry(control, "", 155, if height == 28 then 2 else 0, 43, UI.ControlHeight(section.Window, 24))
     number.Name = "SliderValue"
     UI.BindFocus(handle.Scope, section.Window, number, 1)
-    number.TextSize = 15
+    number.TextSize = 14
+    number.FontFace = UI.Numerals
     number.BackgroundTransparency = 0.52
     handle.Scope:Connect(number.Focused, function()
         number.BackgroundTransparency = 0.17
@@ -14796,6 +14819,7 @@ function Controls.Keybind(section, options)
         end
     end
     control.FontFace = UI.Medium
+    UI.Finish(control, section.Window)
     control.TextSize = 14
     control.TextTruncate = Enum.TextTruncate.AtEnd
     UI.Round(control, 6)
@@ -15256,7 +15280,7 @@ return function(Controls, row, make)
             button.RichText = true
             button.Position = UDim2.fromOffset(column.X, 0)
             button.BackgroundTransparency = 1
-            button.FontFace = UI.Medium
+            button.FontFace = UI.Bold
             button.TextSize = 15
             button.TextXAlignment = Enum.TextXAlignment.Left
             UI.New(
@@ -15309,10 +15333,13 @@ return function(Controls, row, make)
             local stripe = index % 2 == 0
             local background =
                 UI.Frame(panel, 0, 90 + (index - 1) * 34, width, 33, if stripe then C.Control else C.Surface, 3)
-            background.BackgroundTransparency = if stripe then 0.7 else 0.1
+            background.BackgroundTransparency = if stripe then 0.60 else 0.1
             for col, column in ipairs(columns) do
                 -- Preserve the header inset in pixels when fullWidth stretches columns.
                 local label = UI.Label(background, "", 0, 0, 0, 33, 15)
+                if col == 1 then
+                    label.FontFace = UI.Medium
+                end
                 label.Position = UDim2.new(column.X / width, column.Inset, 0, 0)
                 label.Size = UDim2.new(column.Width / width, -2 * column.Inset, 0, 33)
                 label.TextTruncate = Enum.TextTruncate.AtEnd
@@ -15772,16 +15799,16 @@ return function(Controls, row, make)
     local function state(section, options, isError)
         local scope = Scope.new()
         local handle = {}
-        local panel = UI.Frame(nil, 0, 0, 160, 38)
+        local panel = UI.Frame(nil, 0, 0, 166, 38)
         panel.AutomaticSize = Enum.AutomaticSize.Y
         local label = UI.Label(
             panel,
             options.Text or (if isError then "Unable to load" else "Nothing to display"),
             8,
             0,
-            144,
+            154,
             38,
-            14,
+            15,
             if isError then Color3.fromHex("E89A9C") else C.Muted
         )
         label.TextWrapped = true
@@ -15965,7 +15992,7 @@ function Dialog.Open(window, options)
             + bodyVisible
             + (if bodyHeight > 0 then 12 else 0)
         local panelHeight = footerY + 52
-        local panel = UI.Frame(cover, 0, 0, 392, panelHeight, UI.Color.Surface, 13)
+        local panel = UI.Frame(cover, 0, 0, 392, panelHeight, UI.Color.Surface, 12)
         panel.Name = "Dialog"
         panel.AnchorPoint = Vector2.new(0.5, 0.5)
         panel.Position = UDim2.fromScale(0.5, 0.5)
@@ -16134,7 +16161,7 @@ local DEFAULT = Vector2.new(826, 510)
 local MARGIN = 12
 local touchProfiles = {
     Landscape = { Default = Vector2.new(0.83, 0.79), Minimum = Vector2.new(460, 200) },
-    Portrait = { Default = Vector2.new(0.87, 0.74), Minimum = Vector2.new(246, 320) },
+    Portrait = { Default = Vector2.new(0.94, 0.87), Minimum = Vector2.new(246, 320) },
 }
 local marginPixels = Vector2.new(MARGIN, MARGIN)
 local Http = game:GetService("HttpService")
@@ -16276,6 +16303,7 @@ function Geometry:Layout()
                     math.max(self.Size.X, math.round(maximum.X * 0.77)),
                     math.max(self.Size.Y, math.round(maximum.Y * 0.78))
                 )
+                elseif touchMode == "Portrait" then Vector2.new(self.Size.X, math.max(self.Size.Y, 448))
                 else self.Size
             wanted = self.TouchSizes[touchMode]
                 or Vector2.new(
@@ -17494,15 +17522,22 @@ type Recipe = {
 local recipes: { [Kind]: Recipe } = {
     Foundation = {
         Transmission = 1,
-        Angle = 112,
-        Highlight = 0.05,
-        Shade = 0.12,
-        Rim = 0.66,
-        Shadow = { 48, 14, 0.48 },
+        Angle = 117,
+        Highlight = 0.063,
+        Shade = 0.14,
+        Rim = 0.52,
+        Shadow = { 42, 13, 0.46 },
     },
-    Surface = { Transmission = 0.45, Angle = 112, Highlight = 0.065, Shade = 0.15, Rim = 0.72 },
-    Glass = { Transmission = 1.35, Angle = 112, Highlight = 0.085, Shade = 0.09, Rim = 0.63, Shadow = { 21, 7, 0.54 } },
-    Elevated = { Transmission = 0, Angle = 96, Highlight = 0.048, Shade = 0.045, Rim = 0.36, Shadow = { 34, 10, 0.40 } },
+    Surface = { Transmission = 0.45, Angle = 112, Highlight = 0.054, Shade = 0.12, Rim = 0.68 },
+    Glass = { Transmission = 1.35, Angle = 123, Highlight = 0.102, Shade = 0.12, Rim = 0.52, Shadow = { 19, 6, 0.51 } },
+    Elevated = {
+        Transmission = 0,
+        Angle = 103,
+        Highlight = 0.073,
+        Shade = 0.084,
+        Rim = 0.32,
+        Shadow = { 32, 11, 0.38 },
+    },
 }
 local kinds: { [Role]: Kind } = {
     Window = "Foundation",
@@ -17568,7 +17603,7 @@ function Material.new(options: Options?, colors: { [string]: Color3 }?): Setting
         GroupOpacity = surfaceOpacity(supplied.GroupOpacity, 0.55),
         PopupOpacity = surfaceOpacity(supplied.PopupOpacity, 0.90) or 1,
         Lighting = supplied.Lighting ~= false,
-        SurfaceLighting = supplied.SurfaceLighting == true,
+        SurfaceLighting = supplied.SurfaceLighting ~= false,
         Shadows = supplied.Shadows ~= false,
         Borders = supplied.Borders ~= false,
         Tint = supplied.Tint,
@@ -17589,7 +17624,8 @@ local function shadow(target: GuiObject, settings: Settings, profile: { number }
     if supported then
         item.Name = "MaterialShadow"
         item.BlurRadius = UDim.new(0, profile[1])
-        item.Color = (settings.Colors and settings.Colors.Shadow) or Color3.new()
+        item.Color = (settings.Colors and settings.Colors.Shadow)
+            or (if bright then Color3.fromHex("142335") else Color3.new())
         item.Offset = UDim2.fromOffset(0, profile[2])
         item.Transparency = if bright then 1 - (1 - profile[3]) * 0.34 else profile[3]
         item.ShowBehindParent = true
@@ -17656,17 +17692,33 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
         light.Name = "MaterialLight"
         light.Rotation = recipe.Angle
         target.BackgroundColor3 = Color3.new(1, 1, 1)
-        local flat = black or neutralRail
-        local highlight = if flat then base else base:Lerp(Color3.new(1, 1, 1), recipe.Highlight)
-        local shade = if flat then base else base:Lerp(Color3.new(), if bright then 0.024 else recipe.Shade)
-        local stops = {
-            ColorSequenceKeypoint.new(0, highlight),
-            ColorSequenceKeypoint.new(if kind == "Surface" then 0.54 else 0.39, base),
-            ColorSequenceKeypoint.new(1, shade),
-        }
-        if kind == "Foundation" and not black then
-            stops[1] = ColorSequenceKeypoint.new(0, base:Lerp(highlight, 0.45))
-            table.insert(stops, 2, ColorSequenceKeypoint.new(0.16, highlight))
+        -- Shape the light within each material. Keep the middle stop tied
+        -- to the exact theme pigment so live edits never compound a tint.
+        local strength = if bright then (if kind == "Surface" then 0.016 else 0.032) else recipe.Shade
+        local highlight =
+            base:Lerp(Color3.new(1, 1, 1), if black or neutralRail then 0 elseif bright then 0.57 else recipe.Highlight)
+        local shade = base:Lerp(Color3.new(), if neutralRail then 0 else strength)
+        local stop = ColorSequenceKeypoint.new
+        local stops
+        if kind == "Foundation" then
+            stops = { stop(0, base:Lerp(highlight, 0.38)), stop(0.14, highlight), stop(0.48, base), stop(1, shade) }
+        elseif kind == "Glass" then
+            stops = { stop(0, highlight), stop(0.38, base), stop(0.82, shade), stop(1, shade:Lerp(base, 0.55)) }
+        elseif kind == "Elevated" then
+            stops = { stop(0, highlight), stop(0.29, base), stop(0.72, base:Lerp(shade, 0.38)), stop(1, shade) }
+        else
+            stops = { stop(0, highlight), stop(0.57, base), stop(1, shade) }
+        end
+        -- A local section override also serves as a readable background
+        -- property for consumers. Modulate that authored pigment in place.
+        if kind == "Surface" and (customColor or (settings.Colors and settings.Colors.Section)) then
+            target.BackgroundColor3 = base
+            local white = Color3.new(1, 1, 1)
+            stops = {
+                stop(0, white),
+                stop(0.57, white:Lerp(Color3.new(), strength * 0.35)),
+                stop(1, white:Lerp(Color3.new(), strength)),
+            }
         end
         light.Color = ColorSequence.new(stops)
         light.Transparency = NumberSequence.new(0.04 * transmission, 0)
@@ -17684,12 +17736,21 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
         -- Avoid a second bright outline parallel to the window edge.
         -- Keep strong user-supplied and high-contrast borders intact.
         if role == "Sidebar" and rim.Color.G < 0.65 then
-            rim.Transparency = 0.82
+            rim.Transparency = 0.68
         end
-        if settings.Lighting and kind ~= "Surface" and not rim:FindFirstChildOfClass("UIGradient") then
-            local falloff = Instance.new("UIGradient")
+        if settings.Lighting then
+            local falloff = rim:FindFirstChildOfClass("UIGradient") or Instance.new("UIGradient")
             falloff.Rotation = recipe.Angle
-            falloff.Transparency = NumberSequence.new(0.05, 0.6)
+            -- A grazing reflection catches the upper edge and dies away
+            -- towards the shadow. The lower return stays barely visible.
+            local fade = NumberSequenceKeypoint.new
+            falloff.Transparency = NumberSequence.new({
+                fade(0, 0.12),
+                fade(0.16, 0),
+                fade(0.49, 0.50),
+                fade(0.82, 0.76),
+                fade(1, 0.46),
+            })
             falloff.Parent = rim
         end
         rim.Parent = target
@@ -17996,7 +18057,14 @@ function Motion.Validate(options)
         local duration = if spec == false or parent == false
             then 0
             else config.Duration or inherited.Duration or default
-        local style = config.EasingStyle or inherited.EasingStyle or Enum.EasingStyle.Quad
+        local settle = name == "WindowOpen"
+            or name == "Navigation"
+            or name == "Dropdown"
+            or name == "Dialog"
+            or name == "Toggle"
+        local style = config.EasingStyle
+            or inherited.EasingStyle
+            or (if settle then Enum.EasingStyle.Cubic else Enum.EasingStyle.Quad)
         local direction = config.EasingDirection or inherited.EasingDirection or Enum.EasingDirection.Out
         assert(type(duration) == "number" and duration >= 0 and duration <= 2, "Invalid motion duration for " .. name)
         assert(typeof(style) == "EnumItem" and style.EnumType == Enum.EasingStyle, "Invalid motion easing style")
@@ -18912,7 +18980,7 @@ function Notifications:_mount(item)
     local actionHeight = if Mobile.IsTouch() then 44 else 32
     local contentHeight = 46 + body + (if item.Action then actionHeight + 10 else 0)
     item.Height = math.max(58, contentHeight + (if item.Progress ~= nil then 8 else 0))
-    local panel = UI.Frame(window.Overlay, 0, 0, 320, item.Height, C.Surface, 13)
+    local panel = UI.Frame(window.Overlay, 0, 0, 320, item.Height, C.Surface, 10)
     item.Panel = panel
     item.Visual = Scope.new()
     -- Promote queued handles immediately, but keep the next panel and its timer
@@ -18956,6 +19024,7 @@ function Notifications:_mount(item)
     description.TextTruncate = Enum.TextTruncate.AtEnd
     local count = UI.Label(panel, "", 188, 10, 78, 24, 13, C.Muted)
     count.Name = "NotificationQueueCount"
+    count.FontFace = UI.Medium
     count.TextXAlignment = Enum.TextXAlignment.Right
     count.Visible = false
     item.ShowCount = function(n)
@@ -19043,6 +19112,7 @@ function Notifications:_mount(item)
     end)
     local track = UI.Frame(panel, 0, 0, 276, 4, C.Control, 2)
     track.Position = UDim2.new(0, 22, 1, -14)
+    UI.Finish(track, window, true)
     local progress = UI.Frame(track, 0, 0, 0, 4, color, 2)
     local action
     local function paint()
@@ -19700,7 +19770,7 @@ function Palette:Open()
         scope:Give(function()
             cover:Destroy()
         end)
-        local panel = UI.Frame(cover, 0, 0, 540, 430, C.Surface, 16)
+        local panel = UI.Frame(cover, 0, 0, 540, 430, C.Surface, 12)
         panel.Name = "CommandPalette"
         panel.Position = UDim2.fromScale(0.5, 0.44)
         panel.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -19847,7 +19917,7 @@ function Palette:Open()
             category.Size = UDim2.new(0.3, -12, 0, 46)
             category.TextXAlignment = Enum.TextXAlignment.Right
             category.TextTruncate = Enum.TextTruncate.AtEnd
-            local marker = UI.Frame(button, 2, 7, 3, 32, C.Accent, 2)
+            local marker = UI.Frame(button, 2, 11, 3, 24, C.Accent, 1)
             local more = UI.Button(scope, list, "•••", function()
                 inspect(first + index - 1)
             end, 44, 44)
@@ -20797,7 +20867,8 @@ return function(Controls, row, make)
             end
         end, 24, 24)
         local face = UI.ButtonFace(button, section.Window)
-        UI.Round(face, 6)
+        UI.Round(face, 5)
+        UI.Finish(face, section.Window)
         button.TextTransparency = 1
         local tick = section.Window.Icons:CreateInterface(face, "lucide:check", C.Window)
         local mixed = UI.Frame(face, 6, 11, 12, 2, C.Window, 1)
@@ -20901,6 +20972,7 @@ return function(Controls, row, make)
             label.TextXAlignment = if segmented then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
             local bead
             if segmented then
+                UI.Finish(button, section.Window)
                 -- One persistent selection cue, independent of hover and keyboard focus.
                 bead = UI.Frame(button, 0, 0, math.min(26, step - 16), 2, nil, 1)
                 bead.Name = "SelectionMark"
@@ -21096,13 +21168,8 @@ return function(Controls, row, make)
         section.Window.Theme:Bind(scope, function(accent)
             fill.BackgroundColor3 = accent:Lerp(C.Rule, 0.06)
         end)
-        local dots = {
-            UI.Frame(track, 0, 2, 13, 13, C.Text, 7),
-            UI.Frame(track, 0, 2, 13, 13, C.Text, 7),
-        }
-        for _, dot in ipairs(dots) do
-            dot.AnchorPoint = Vector2.new(0.5, 0.5)
-        end
+        UI.Finish(track, section.Window, true)
+        local dots = { UI.SliderThumb(track, section.Window), UI.SliderThumb(track, section.Window) }
         local low = numberEntry(section.Window, scope, group, handle, 0, (width - 8) / 2, options, function()
             return handle:GetValue().Min
         end, function(value)
@@ -21537,18 +21604,28 @@ local allowed = {
 }
 
 local presets = {
-    Graphite = { Muted = "C9CCD4", Placeholder = "AAB1C0", Input = "20232B", Selected = "34465A", Separator = "505763" },
+    Graphite = {
+        Muted = "C2C8D1",
+        Placeholder = "AAB4C3",
+        Input = "1E2127",
+        Selected = "364A60",
+        Separator = "565D69",
+        Hover = "444C58",
+        Pressed = "292F3A",
+        Focus = "86C3FF",
+        Icon = "C5D2E0",
+    },
     Midnight = {
         Accent = "83A8F6",
-        Window = "111622",
-        Sidebar = "202B42",
-        Group = "1C2535",
-        Popup = "20283A",
+        Window = "0E1422",
+        Sidebar = "192640",
+        Group = "18243A",
+        Popup = "1A2841",
         Control = "303F5B",
-        Input = "27354D",
+        Input = "121D30",
         Hover = "405375",
         Pressed = "50678B",
-        Selected = "394F76",
+        Selected = "304F80",
         Inactive = "4C6081",
         Border = "506583",
         Separator = "4A5974",
@@ -21561,15 +21638,15 @@ local presets = {
     },
     Slate = {
         Accent = "90C5D6",
-        Window = "20262D",
-        Sidebar = "313D48",
-        Group = "2C353E",
-        Popup = "303A45",
+        Window = "192429",
+        Sidebar = "263941",
+        Group = "28373C",
+        Popup = "2C3D45",
         Control = "42515F",
-        Input = "374653",
+        Input = "1D2B32",
         Hover = "506271",
         Pressed = "607889",
-        Selected = "485F72",
+        Selected = "375C68",
         Inactive = "5A6C7B",
         Border = "627588",
         Separator = "536576",
@@ -21584,16 +21661,16 @@ local presets = {
         Accent = "84BDF6",
         Window = "000000",
         Sidebar = "101010",
-        Group = "131519",
-        Popup = "181B21",
+        Group = "101215",
+        Popup = "161A20",
         Control = "22262E",
-        Input = "1E222A",
-        Hover = "323843",
+        Input = "191E24",
+        Hover = "303943",
         Pressed = "404958",
-        Selected = "2B3442",
+        Selected = "243549",
         Inactive = "424A57",
         Border = "424953",
-        Separator = "525C69",
+        Separator = "4C545F",
         Muted = "BCC5D3",
         Placeholder = "A0AABA",
         Icon = "C8DEF7",
@@ -21609,10 +21686,10 @@ local presets = {
         Popup = "181818",
         Control = "30343A",
         Input = "202328",
-        Hover = "414852",
-        Pressed = "515D6D",
-        Selected = "394D67",
-        Inactive = "717986",
+        Hover = "465260",
+        Pressed = "59697C",
+        Selected = "264360",
+        Inactive = "838D9A",
         Border = "B1BDCC",
         Separator = "C2CEDC",
         Muted = "EDF3FC",
@@ -21628,18 +21705,18 @@ local presets = {
     },
     Light = {
         Accent = "285FAD",
-        Window = "F8F8F9",
-        Sidebar = "EFEFF1",
+        Window = "EFF2F6",
+        Sidebar = "E3E9F1",
         Group = "FFFFFF",
         Popup = "FFFFFF",
-        Control = "E7E8EB",
-        Input = "FAFBFC",
+        Control = "E5EAF1",
+        Input = "F5F7FA",
         Hover = "E1E6EF",
-        Pressed = "CFD9EA",
-        Selected = "CEDFF8",
+        Pressed = "C1D0E5",
+        Selected = "C5DCF8",
         Inactive = "77797F",
-        Border = "A2A7B0",
-        Separator = "B4B8BF",
+        Border = "94A3B6",
+        Separator = "ABB7C6",
         Muted = "414B5B",
         Placeholder = "475971",
         Icon = "233C5C",
@@ -21943,7 +22020,7 @@ function Tooltip.Attach(window, anchor, options)
         local owner = Scope.new()
         visible = owner
         window.Tooltip = hide
-        local box = UI.Frame(window.Overlay, 0, 0, 220, 0, UI.Color.Surface, 6)
+        local box = UI.Frame(window.Overlay, 0, 0, 220, 0, UI.Color.Surface, 5)
         box.Name = "MonolithTooltip"
         box.ZIndex = 8
         box.AutomaticSize = Enum.AutomaticSize.Y
@@ -22433,6 +22510,27 @@ local fontFamily = "rbxasset://fonts/families/BuilderSans.json"
 UI.Font = Font.new(fontFamily)
 UI.Medium = Font.new(fontFamily, Enum.FontWeight.Medium)
 UI.Bold = Font.new(fontFamily, Enum.FontWeight.Bold)
+UI.Numerals = Font.new("rbxasset://fonts/families/BuilderMono.json", Enum.FontWeight.Medium)
+
+-- These neutral multipliers keep the authored color and animated state
+-- on the instance. No listener or new gradient is needed during a repaint.
+local white = Color3.new(1, 1, 1)
+local raised = ColorSequence.new(white, Color3.fromRGB(230, 233, 238))
+local recessed = ColorSequence.new(Color3.fromRGB(238, 240, 244), white)
+function UI.Finish(target, window, inset)
+    if window.Material.Lighting and not target:FindFirstChildOfClass("UIGradient") then
+        UI.New("UIGradient", target, { Name = "FaceLight", Rotation = 96, Color = if inset then recessed else raised })
+    end
+end
+
+function UI.SliderThumb(parent, window)
+    local knob = UI.Frame(parent, 0, 2, 12, 18, UI.Color.Text, 4)
+    knob.AnchorPoint = Vector2.new(0.5, 0.5)
+    UI.Finish(knob, window)
+    local line = UI.Frame(knob, 5, 5, 2, 8, UI.Color.Surface, 1)
+    line.BackgroundTransparency = 0.26
+    return knob
+end
 
 function UI.New(class, parent, properties)
     local item = Instance.new(class)
@@ -22473,15 +22571,17 @@ function UI.Label(parent, content, x, y, w, h, size, color)
     })
 end
 
-UI.Metrics = table.freeze({ Control = 32, Touch = 44, Radius = 8, PopupInset = 8, PopupGap = 7 })
+UI.Metrics = table.freeze({ Control = 32, Touch = 44, Radius = 6, PopupInset = 8, PopupGap = 7 })
 
 function UI.ControlHeight(window, height)
-    return if window.Geometry.Tablet then UI.Metrics.Touch else height or UI.Metrics.Control
+    return if window.Geometry.Tablet or window.Geometry.TouchMode == "Portrait"
+        then UI.Metrics.Touch
+        else height or UI.Metrics.Control
 end
 
 -- Small symbols keep their proportions within a larger press target.
 function UI.ButtonFace(button, window)
-    if not window.Geometry.Tablet then
+    if not window.Geometry.Tablet and window.Geometry.TouchMode ~= "Portrait" then
         return button
     end
     local w, h = button.Size.X.Offset, button.Size.Y.Offset
@@ -22519,6 +22619,11 @@ function UI.Button(scope, parent, title, action, width, height)
     local hovered, pressed, styled, focused = false, false, false, false
     local function paint(transition)
         local color = if pressed then style.Pressed elseif hovered or focused then style.Hover else style.Rest
+        -- Physical keyboard and controller focus must stay distinguishable
+        -- from a pointer hovering over the same button.
+        if focused and not pressed and button.Interactable then
+            color = color:Lerp(button.TextColor3, 0.12)
+        end
         if style.Motion and button.Parent then
             style.Motion:Play(
                 scope,
@@ -22594,13 +22699,14 @@ end
 -- Text fields share a focus treatment without replacing their input color.
 function UI.BindFocus(scope, window, input, resting)
     local theme = window.Theme
+    UI.Finish(input, window, true)
     local ring = UI.New("UIStroke", input, { Name = "FocusRim", ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
     local function paint()
         local focused = input:IsFocused()
         local border = theme:Color("Border", UI.Color.Edge)
         ring.Color = if focused
             then theme:Color("Focus", theme.Colors.Accent)
-            else border:Lerp(theme:Color("Text", UI.Color.Text), 0.12)
+            else border:Lerp(theme:Color("Text", UI.Color.Text), 0.06)
         ring.Thickness = if focused then 2 else 1
         ring.Transparency = if focused then 0 elseif window.Material.Borders then resting else 1
         Material.focus(input, window.Material, focused)
@@ -22644,6 +22750,7 @@ function UI.BindOverlay(scope, panel, window, primary)
                 item.PlaceholderColor3 = theme:Color("Placeholder", C.Muted)
                 item.BackgroundColor3 = theme:Color("Input", C.Control)
             elseif item == primary then
+                UI.Finish(item, window)
                 local accent = theme.Colors.Accent
                 item.TextColor3 = theme:Color("AccentForeground")
                 UI.StyleButton(item, accent, theme:Color("AccentHover"), theme:Color("AccentPressed"), window.Motion)
@@ -23033,7 +23140,7 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
         AutoButtonColor = false,
         BackgroundTransparency = 1,
     })
-    local panel = UI.Frame(cover, 0, 0, width, height, UI.Color.Surface, 15)
+    local panel = UI.Frame(cover, 0, 0, width, height, UI.Color.Surface, 11)
     Material.apply(panel, role or "Popup", material or Material.Default)
     local transition = if role == "Dialog" then "Dialog" else "Dropdown"
     panel.Active = true
@@ -24011,7 +24118,7 @@ function Window.new(parent, options)
     scope:Give(function()
         surface:Destroy()
     end)
-    local root = UI.Frame(surface, 0, 0, WIDTH, HEIGHT, C.Window, 22)
+    local root = UI.Frame(surface, 0, 0, WIDTH, HEIGHT, C.Window, 17)
     root.Name = "MonolithWindow"
     root.Position = UDim2.fromScale(0.5, 0.5)
     root.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -24024,7 +24131,7 @@ function Window.new(parent, options)
     local overlay = UI.Frame(surface, 0, 0, 0, 0)
     overlay.Size = UDim2.fromScale(1, 1)
     overlay.ZIndex = 10
-    local rail = UI.Frame(root, 8, 8, RAIL, HEIGHT - 16, Color3.new(1, 1, 1), 16)
+    local rail = UI.Frame(root, 8, 8, RAIL, HEIGHT - 16, Color3.new(1, 1, 1), 10)
     rail.Name = "WindowSidebar"
     rail.Size = UDim2.new(0, RAIL, 1, -16)
     rail.Visible = navigationMode ~= "None" and navigationMode ~= "Horizontal" and navigationMode ~= "Custom"
@@ -24163,7 +24270,7 @@ function Window.new(parent, options)
         window.Nav.Position = UDim2.fromOffset(9, 148)
         window.Nav.Size = UDim2.new(1, -18, 1, -161)
     end
-    local history = UI.Frame(root, WIDTH - 82, 15, 62, 28, C.Surface, 14)
+    local history = UI.Frame(root, WIDTH - 82, 15, 62, 28, C.Surface, 6)
     history.Position = UDim2.new(1, -82, 0, 15)
     history.Visible = if nav.History == nil then navigationMode ~= "None" else nav.History
     local function paintHistory()
@@ -24171,6 +24278,7 @@ function Window.new(parent, options)
     end
     theme:BindColors(scope, { Control = true }, paintHistory)
     paintHistory()
+    history.BackgroundTransparency = 0.25
     local historyDivider = UI.Frame(history, 30, 7, 1, 14, C.Edge)
     historyDivider.BackgroundTransparency = 0.68
     window.Back = chrome(history, "Back", 0, -1, function()
@@ -24181,7 +24289,7 @@ function Window.new(parent, options)
     end)
     for _, button in ipairs({ window.Back, window.Forward }) do
         button.BackgroundTransparency = 1
-        UI.Round(button, 14)
+        UI.Round(button, 6)
         scope:Connect(button.MouseEnter, function()
             button.BackgroundTransparency = if button.Interactable then 0.38 else 1
         end)
@@ -24230,7 +24338,7 @@ function Window.new(parent, options)
     }, paintWindow)
     paintWindow(theme.Colors)
     rule.Size = UDim2.new(1, -CONTENT_X - 19, 0, 1)
-    rule.BackgroundTransparency = 0.62
+    rule.BackgroundTransparency = 0.68
     local drag = UI.Frame(root, CONTENT_X, 0, 0, 56)
     drag.Name = "WindowDragArea"
     drag.Size = UDim2.new(1, -CONTENT_X - 90, 0, 56)
@@ -24353,12 +24461,16 @@ function Window.new(parent, options)
         window.UseDrawer = drawer
         window.HideRail = flat or hideNavigation
         local content = if drawer or flat or hideNavigation then 12 else sidebarWidth + (if landscape then 18 else 25)
-        -- Keep the grip's full touch target outside the scrollable controls.
-        local right = if geometry
+        -- Reserve one strip for the full resize target. In portrait,
+        -- spending height instead of width keeps the label column usable.
+        local gripSpace = if geometry
                 and geometry.TouchMode
                 and geometry:CanResize()
             then math.ceil(44 / scale.Scale) + 4
-            else 13
+            else nil
+        local portrait = geometry and geometry.TouchMode == "Portrait"
+        local right = if gripSpace and not portrait then gripSpace else 13
+        window.PageBottom = if gripSpace and portrait then gripSpace else 11
         local surplus = math.max(0, root.Size.X.Offset - content - right - maxContentWidth)
         content += math.floor(surplus / 2)
         window.PageRight = right + math.ceil(surplus / 2)
@@ -24462,9 +24574,9 @@ function Window.new(parent, options)
         local appearanceSettings = appearance.Settings
         local dimensions = appearanceSettings.Geometry
         railWidth = nav.SidebarWidth or dimensions.SidebarWidth or RAIL
-        UI.Round(root, dimensions.Radius or 22)
+        UI.Round(root, dimensions.Radius or 17)
         if window.Wallpaper and window.Wallpaper.Parent == root then
-            UI.Round(window.Wallpaper, dimensions.Radius or 22)
+            UI.Round(window.Wallpaper, dimensions.Radius or 17)
         end
         window.Title.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Bold)
         identity.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Medium)
@@ -25492,7 +25604,7 @@ function Window:_historyIndex(step)
 end
 
 function Window:_pageSize()
-    return UDim2.new(1, -self.ContentX - (self.PageRight or 13), 1, -(self.PageTop or 67) - 11)
+    return UDim2.new(1, -self.ContentX - (self.PageRight or 13), 1, -(self.PageTop or 67) - (self.PageBottom or 11))
 end
 
 function Window:_fitFocusedInput(reset)
@@ -25640,6 +25752,9 @@ function Window:_createTab(options, parent)
     button.Name = options.Title
     button.BackgroundTransparency = 1
     button.Size = UDim2.new(1, 0, 0, 43)
+    local indexMark = UI.Frame(button, 0, 0, 3, 18, C.Accent, 1)
+    indexMark.Name = "SelectionIndex"
+    indexMark.AnchorPoint = Vector2.new(0.5, 0.5)
     local label = UI.Label(button, options.Title, 13, 1, RAIL - 66, 42, 18)
     label.TextTruncate = Enum.TextTruncate.AtEnd
     local tile, icon
@@ -25688,6 +25803,10 @@ function Window:_createTab(options, parent)
         wasSelected = selected
         local theme = self.Theme
         local highlight = hovered or focused or pressed
+        indexMark.Visible = selected or focused
+        indexMark.BackgroundColor3 = if focused then theme:Color("Focus", theme.Colors.Accent) else theme.Colors.Accent
+        indexMark.Size = if self.HorizontalNavigation then UDim2.fromOffset(24, 3) else UDim2.fromOffset(3, 18)
+        indexMark.Position = if self.HorizontalNavigation then UDim2.new(0.5, 0, 1, -2) else UDim2.new(0, 3, 0.5, 0)
         local color = if pressed
             then theme:Color("Pressed", C.Hover)
             elseif selected then theme:Color("Selected", C.Hover)
@@ -25696,7 +25815,7 @@ function Window:_createTab(options, parent)
         self.Motion:Play(tab.Scope, transition, button, {
             BackgroundColor3 = color,
             BackgroundTransparency = if selected
-                then (if highlight then 0.12 else 0.36)
+                then (if highlight then 0.02 else 0.16)
                 elseif highlight then 0.48
                 else 1,
         })
@@ -25705,7 +25824,7 @@ function Window:_createTab(options, parent)
             then theme:Color("SelectedText", text)
             elseif highlight then text
             else theme:Color("Muted", C.Muted)
-        label.FontFace = if selected then UI.Medium else UI.Font
+        label.FontFace = if selected then UI.Bold else UI.Font
         label.TextTransparency = if button.Interactable then 0 else 0.42
         if tile then
             tile.BackgroundTransparency = 1
@@ -26255,7 +26374,7 @@ local draw = requireModule("Runtime/Symbols")
 local Scope = requireModule("Runtime/Scope")
 
 local Chrome = {}
-local styles = { TrafficLights = true, Minimal = true, Windows = true, Custom = true, None = true }
+local styles = { Monolith = true, TrafficLights = true, Minimal = true, Windows = true, Custom = true, None = true }
 local defaults = { Close = "F66A64", Minimize = "EFC061", Maximize = "65C981" }
 local leftOrder = { "Close", "Minimize", "Maximize" }
 local rightOrder = { "Minimize", "Maximize", "Close" }
@@ -26269,9 +26388,11 @@ end
 function Chrome.Validate(raw, legacy)
     raw = raw or {}
     assert(type(raw) == "table", "WindowControls must be a table")
-    local style = raw.Style or (if legacy == false then "None" else "TrafficLights")
+    local style = raw.Style
+        or (if legacy == false then "None" elseif legacy == true then "TrafficLights" else "Monolith")
+    local keys = style == "Monolith"
     assert(styles[style], "Invalid window control style")
-    local alignment = raw.Alignment or (if style == "TrafficLights" then "Left" else "Right")
+    local alignment = raw.Alignment or (if keys or style == "TrafficLights" then "Left" else "Right")
     assert(alignment == "Left" or alignment == "Right", "Invalid window control alignment")
     local order, seen = raw.Order or (if style == "Windows" or style == "Minimal" then rightOrder else leftOrder), {}
     assert(type(order) == "table" and #order <= 3, "Invalid window control order")
@@ -26285,9 +26406,19 @@ function Chrome.Validate(raw, legacy)
         local config = {
             Name = name,
             Enabled = item.Enabled ~= false,
-            IconSize = number(item.IconSize or raw.IconSize, 16, 8, 32),
-            Size = number(item.Size or raw.Size, if style == "TrafficLights" then 22 else 32, 18, 52),
-            Radius = number(item.CornerRadius or raw.CornerRadius, if style == "Windows" then 3 else 8, 0, 26),
+            IconSize = number(item.IconSize or raw.IconSize, if keys then 14 else 16, 8, 32),
+            Size = number(
+                item.Size or raw.Size,
+                if style == "TrafficLights" then 22 elseif keys then 24 else 32,
+                18,
+                52
+            ),
+            Radius = number(
+                item.CornerRadius or raw.CornerRadius,
+                if style == "Windows" then 3 elseif keys then 5 else 8,
+                0,
+                26
+            ),
             Icon = item.Icon,
             RestoreIcon = item.RestoreIcon,
         }
@@ -26329,6 +26460,7 @@ function Chrome.Build(window, root, rail, settings)
     scope:Give(function()
         container:Destroy()
     end)
+    local keys = settings.Style == "Monolith"
     local entries = {}
     local function glyph(parent, item, name, custom)
         if custom then
@@ -26366,14 +26498,20 @@ function Chrome.Build(window, root, rail, settings)
             local isTraffic = settings.Style == "TrafficLights"
             local rest = item.BackgroundColor
                 or (if isTraffic then Color3.fromHex(defaults[name]) else UI.Color.Control)
-            local mark = if isTraffic then UI.Frame(button, 0, 0, 14, 14, rest, 10) else button
-            if isTraffic then
+            local mark = if isTraffic
+                then UI.Frame(button, 0, 0, 14, 14, rest, 10)
+                elseif keys then UI.Frame(button, 0, 0, item.Size, item.Size, rest, item.Radius)
+                else button
+            if keys then
+                UI.Finish(mark, window)
+            end
+            if isTraffic or keys then
                 mark.Position, mark.AnchorPoint = UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)
             end
             mark.BackgroundColor3 = rest
             local icon = glyph(mark, item, name, item.Icon)
             local restore = if name == "Maximize" then glyph(mark, item, "Restore", item.RestoreIcon) else nil
-            local entry = { Button = button, Icon = icon, Restore = restore, Item = item }
+            local entry = { Button = button, Face = mark, Icon = icon, Restore = restore, Item = item }
             table.insert(entries, entry)
             local hovered, pressed, focused = false, false, false
             function entry.Paint()
@@ -26382,8 +26520,20 @@ function Chrome.Build(window, root, rail, settings)
                 local maximum = restore and window.Geometry and window.Geometry.Maximized
                 local show = not isTraffic or highlighted or window.Compact == true
                 local theme = window.Theme
+                if keys and not item.BackgroundColor then
+                    rest = theme:Color("Control", UI.Color.Control)
+                end
                 local ink = item.IconColor
-                    or (if isTraffic then UI.Color.Window else theme:Color("Icon", theme:Color("Text", UI.Color.Text)))
+                    or (
+                        if isTraffic
+                            then UI.Color.Window
+                            elseif keys and name == "Close" and highlighted then theme:Color(
+                                "Error",
+                                Color3.fromHex("FF9A94")
+                            )
+                            elseif keys then theme:Color("Muted", UI.Color.Muted)
+                            else theme:Color("Icon", theme:Color("Text", UI.Color.Text))
+                    )
                 UI.TintIcon(icon, ink, if enabled then 0 else 0.4)
                 UI.TintIcon(restore, ink, if enabled then 0 else 0.4)
                 icon.Visible = show and not maximum
@@ -26402,6 +26552,7 @@ function Chrome.Build(window, root, rail, settings)
                 local alpha = if not enabled
                     then 0.7
                     elseif isTraffic or highlighted or item.BackgroundColor then 0
+                    elseif keys then 0.14
                     else 1
                 window.Motion:Play(
                     scope,
@@ -26410,7 +26561,11 @@ function Chrome.Build(window, root, rail, settings)
                     { BackgroundColor3 = shade, BackgroundTransparency = alpha }
                 )
             end
-            window.Theme:BindColors(scope, { Icon = true, Text = true, Hover = true, Pressed = true }, entry.Paint)
+            window.Theme:BindColors(
+                scope,
+                { Icon = true, Text = true, Hover = true, Pressed = true, Control = true, Muted = true, Error = true },
+                entry.Paint
+            )
             scope:Connect(button.MouseEnter, function()
                 hovered = true
                 entry.Paint()
@@ -26445,14 +26600,17 @@ function Chrome.Build(window, root, rail, settings)
         end
     end
     local function layout(compact, rightReserve, landscape)
-        local inRail = settings.Style == "TrafficLights"
+        local inRail = (keys or settings.Style == "TrafficLights")
             and settings.Alignment == "Left"
             and (not compact or (landscape and not window.SidebarTabsOnly))
         container.Parent = if inRail then rail else root
         local x, height = 0, 0
         for _, entry in ipairs(entries) do
             local size = if compact then math.max(40, entry.Item.Size) else entry.Item.Size
-            if settings.Style == "TrafficLights" then
+            if keys then
+                local keySize = if compact then math.min(size, entry.Item.Size + 6) else size
+                entry.Face.Size = UDim2.fromOffset(keySize, keySize)
+            elseif settings.Style == "TrafficLights" then
                 local diameter = if compact then 20 else 14
                 entry.Icon.Parent.Size = UDim2.fromOffset(diameter, diameter)
             end
@@ -26471,10 +26629,10 @@ function Chrome.Build(window, root, rail, settings)
         end
         local width = math.max(0, x - settings.Spacing)
         local right = settings.Alignment == "Right"
-        local compactTraffic = compact and settings.Style == "TrafficLights"
+        local compactTraffic = compact and (keys or settings.Style == "TrafficLights")
         container.Size = UDim2.fromOffset(width, height)
         container.Position = if inRail
-            then UDim2.fromOffset(settings.Margin, 11)
+            then UDim2.fromOffset(settings.Margin, if keys and compact then 4 else 11)
             elseif right or compactTraffic then UDim2.new(
                 1,
                 -rightReserve - width - settings.Margin,

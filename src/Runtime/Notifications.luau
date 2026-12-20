@@ -327,7 +327,7 @@ function Notifications:_mount(item)
     local actionHeight = if Mobile.IsTouch() then 44 else 32
     local contentHeight = 46 + body + (if item.Action then actionHeight + 10 else 0)
     item.Height = math.max(58, contentHeight + (if item.Progress ~= nil then 8 else 0))
-    local panel = UI.Frame(window.Overlay, 0, 0, 320, item.Height, C.Surface, 13)
+    local panel = UI.Frame(window.Overlay, 0, 0, 320, item.Height, C.Surface, 10)
     item.Panel = panel
     item.Visual = Scope.new()
     -- Promote queued handles immediately, but keep the next panel and its timer
@@ -371,6 +371,7 @@ function Notifications:_mount(item)
     description.TextTruncate = Enum.TextTruncate.AtEnd
     local count = UI.Label(panel, "", 188, 10, 78, 24, 13, C.Muted)
     count.Name = "NotificationQueueCount"
+    count.FontFace = UI.Medium
     count.TextXAlignment = Enum.TextXAlignment.Right
     count.Visible = false
     item.ShowCount = function(n)
@@ -458,6 +459,7 @@ function Notifications:_mount(item)
     end)
     local track = UI.Frame(panel, 0, 0, 276, 4, C.Control, 2)
     track.Position = UDim2.new(0, 22, 1, -14)
+    UI.Finish(track, window, true)
     local progress = UI.Frame(track, 0, 0, 0, 4, color, 2)
     local action
     local function paint()

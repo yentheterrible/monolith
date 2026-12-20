@@ -116,7 +116,8 @@ return function(Controls, row, make)
             end
         end, 24, 24)
         local face = UI.ButtonFace(button, section.Window)
-        UI.Round(face, 6)
+        UI.Round(face, 5)
+        UI.Finish(face, section.Window)
         button.TextTransparency = 1
         local tick = section.Window.Icons:CreateInterface(face, "lucide:check", C.Window)
         local mixed = UI.Frame(face, 6, 11, 12, 2, C.Window, 1)
@@ -220,6 +221,7 @@ return function(Controls, row, make)
             label.TextXAlignment = if segmented then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
             local bead
             if segmented then
+                UI.Finish(button, section.Window)
                 -- One persistent selection cue, independent of hover and keyboard focus.
                 bead = UI.Frame(button, 0, 0, math.min(26, step - 16), 2, nil, 1)
                 bead.Name = "SelectionMark"
@@ -415,13 +417,8 @@ return function(Controls, row, make)
         section.Window.Theme:Bind(scope, function(accent)
             fill.BackgroundColor3 = accent:Lerp(C.Rule, 0.06)
         end)
-        local dots = {
-            UI.Frame(track, 0, 2, 13, 13, C.Text, 7),
-            UI.Frame(track, 0, 2, 13, 13, C.Text, 7),
-        }
-        for _, dot in ipairs(dots) do
-            dot.AnchorPoint = Vector2.new(0.5, 0.5)
-        end
+        UI.Finish(track, section.Window, true)
+        local dots = { UI.SliderThumb(track, section.Window), UI.SliderThumb(track, section.Window) }
         local low = numberEntry(section.Window, scope, group, handle, 0, (width - 8) / 2, options, function()
             return handle:GetValue().Min
         end, function(value)

@@ -20,6 +20,27 @@ local fontFamily = "rbxasset://fonts/families/BuilderSans.json"
 UI.Font = Font.new(fontFamily)
 UI.Medium = Font.new(fontFamily, Enum.FontWeight.Medium)
 UI.Bold = Font.new(fontFamily, Enum.FontWeight.Bold)
+UI.Numerals = Font.new("rbxasset://fonts/families/BuilderMono.json", Enum.FontWeight.Medium)
+
+-- These neutral multipliers keep the authored color and animated state
+-- on the instance. No listener or new gradient is needed during a repaint.
+local white = Color3.new(1, 1, 1)
+local raised = ColorSequence.new(white, Color3.fromRGB(230, 233, 238))
+local recessed = ColorSequence.new(Color3.fromRGB(238, 240, 244), white)
+function UI.Finish(target, window, inset)
+    if window.Material.Lighting and not target:FindFirstChildOfClass("UIGradient") then
+        UI.New("UIGradient", target, { Name = "FaceLight", Rotation = 96, Color = if inset then recessed else raised })
+    end
+end
+
+function UI.SliderThumb(parent, window)
+    local knob = UI.Frame(parent, 0, 2, 12, 18, UI.Color.Text, 4)
+    knob.AnchorPoint = Vector2.new(0.5, 0.5)
+    UI.Finish(knob, window)
+    local line = UI.Frame(knob, 5, 5, 2, 8, UI.Color.Surface, 1)
+    line.BackgroundTransparency = 0.26
+    return knob
+end
 
 function UI.New(class, parent, properties)
     local item = Instance.new(class)
@@ -60,15 +81,17 @@ function UI.Label(parent, content, x, y, w, h, size, color)
     })
 end
 
-UI.Metrics = table.freeze({ Control = 32, Touch = 44, Radius = 8, PopupInset = 8, PopupGap = 7 })
+UI.Metrics = table.freeze({ Control = 32, Touch = 44, Radius = 6, PopupInset = 8, PopupGap = 7 })
 
 function UI.ControlHeight(window, height)
-    return if window.Geometry.Tablet then UI.Metrics.Touch else height or UI.Metrics.Control
+    return if window.Geometry.Tablet or window.Geometry.TouchMode == "Portrait"
+        then UI.Metrics.Touch
+        else height or UI.Metrics.Control
 end
 
 -- Small symbols keep their proportions within a larger press target.
 function UI.ButtonFace(button, window)
-    if not window.Geometry.Tablet then
+    if not window.Geometry.Tablet and window.Geometry.TouchMode ~= "Portrait" then
         return button
     end
     local w, h = button.Size.X.Offset, button.Size.Y.Offset
@@ -106,6 +129,11 @@ function UI.Button(scope, parent, title, action, width, height)
     local hovered, pressed, styled, focused = false, false, false, false
     local function paint(transition)
         local color = if pressed then style.Pressed elseif hovered or focused then style.Hover else style.Rest
+        -- Physical keyboard and controller focus must stay distinguishable
+        -- from a pointer hovering over the same button.
+        if focused and not pressed and button.Interactable then
+            color = color:Lerp(button.TextColor3, 0.12)
+        end
         if style.Motion and button.Parent then
             style.Motion:Play(
                 scope,
@@ -181,13 +209,14 @@ end
 -- Text fields share a focus treatment without replacing their input color.
 function UI.BindFocus(scope, window, input, resting)
     local theme = window.Theme
+    UI.Finish(input, window, true)
     local ring = UI.New("UIStroke", input, { Name = "FocusRim", ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
     local function paint()
         local focused = input:IsFocused()
         local border = theme:Color("Border", UI.Color.Edge)
         ring.Color = if focused
             then theme:Color("Focus", theme.Colors.Accent)
-            else border:Lerp(theme:Color("Text", UI.Color.Text), 0.12)
+            else border:Lerp(theme:Color("Text", UI.Color.Text), 0.06)
         ring.Thickness = if focused then 2 else 1
         ring.Transparency = if focused then 0 elseif window.Material.Borders then resting else 1
         Material.focus(input, window.Material, focused)
@@ -231,6 +260,7 @@ function UI.BindOverlay(scope, panel, window, primary)
                 item.PlaceholderColor3 = theme:Color("Placeholder", C.Muted)
                 item.BackgroundColor3 = theme:Color("Input", C.Control)
             elseif item == primary then
+                UI.Finish(item, window)
                 local accent = theme.Colors.Accent
                 item.TextColor3 = theme:Color("AccentForeground")
                 UI.StyleButton(item, accent, theme:Color("AccentHover"), theme:Color("AccentPressed"), window.Motion)
@@ -620,7 +650,7 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
         AutoButtonColor = false,
         BackgroundTransparency = 1,
     })
-    local panel = UI.Frame(cover, 0, 0, width, height, UI.Color.Surface, 15)
+    local panel = UI.Frame(cover, 0, 0, width, height, UI.Color.Surface, 11)
     Material.apply(panel, role or "Popup", material or Material.Default)
     local transition = if role == "Dialog" then "Dialog" else "Dropdown"
     panel.Active = true

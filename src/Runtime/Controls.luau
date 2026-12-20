@@ -101,6 +101,13 @@ local function row(section, options, widgets, scope, handle)
     for _, item in ipairs(composition.Controls:GetDescendants()) do
         capture(item)
     end
+    if family == "Button" or family == "Dropdown" or family == "SearchableDropdown" then
+        for _, entry in ipairs(visuals) do
+            if entry.NativeButton then
+                UI.Finish(entry.Object, section.Window, family ~= "Button")
+            end
+        end
+    end
     local rowsColors = {
         Text = true,
         Muted = true,
@@ -419,8 +426,12 @@ function Controls.Toggle(section, options)
         handle:SetValue(not handle:GetValue())
     end, 40, 22)
     local face = UI.ButtonFace(control, section.Window)
-    UI.Round(face, 11)
-    local dot = UI.Frame(face, 3, 3, 16, 16, C.Text, 8)
+    UI.Round(face, 8)
+    UI.Finish(face, section.Window, true)
+    local dot = UI.Frame(face, 3, 3, 16, 16, C.Text, 5)
+    UI.Finish(dot, section.Window)
+    local notch = UI.Frame(dot, 7, 4, 2, 8, C.Window, 1)
+    notch.BackgroundTransparency = 0.46
     local window = section.Window
     local painted
     handle.Paint = function(value)
@@ -445,6 +456,7 @@ function Controls.Toggle(section, options)
         dot.BackgroundColor3 = if value
             then colors.AccentForeground or window.Theme.Colors.AccentForeground or Color3.fromHex("F2F5FA")
             else colors.Text or Color3.fromHex("EDEEF0")
+        notch.BackgroundColor3 = Theme.Foreground(dot.BackgroundColor3)
         local position = UDim2.fromOffset(if value then 21 else 3, 3)
         if painted == nil then
             dot.Position = position
@@ -494,12 +506,13 @@ function Controls.Slider(section, options)
     section.Window.Theme:Bind(handle.Scope, function(accent)
         fill.BackgroundColor3 = accent:Lerp(C.Rule, 0.06)
     end)
-    local dot = UI.Frame(track, 0, 2, 13, 13, C.Text, 7)
-    dot.AnchorPoint = Vector2.new(0.5, 0.5)
+    UI.Finish(track, section.Window, true)
+    local dot = UI.SliderThumb(track, section.Window)
     local number = UI.Entry(control, "", 155, if height == 28 then 2 else 0, 43, UI.ControlHeight(section.Window, 24))
     number.Name = "SliderValue"
     UI.BindFocus(handle.Scope, section.Window, number, 1)
-    number.TextSize = 15
+    number.TextSize = 14
+    number.FontFace = UI.Numerals
     number.BackgroundTransparency = 0.52
     handle.Scope:Connect(number.Focused, function()
         number.BackgroundTransparency = 0.17
@@ -1069,6 +1082,7 @@ function Controls.Keybind(section, options)
         end
     end
     control.FontFace = UI.Medium
+    UI.Finish(control, section.Window)
     control.TextSize = 14
     control.TextTruncate = Enum.TextTruncate.AtEnd
     UI.Round(control, 6)

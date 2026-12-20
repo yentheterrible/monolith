@@ -47,7 +47,14 @@ function Motion.Validate(options)
         local duration = if spec == false or parent == false
             then 0
             else config.Duration or inherited.Duration or default
-        local style = config.EasingStyle or inherited.EasingStyle or Enum.EasingStyle.Quad
+        local settle = name == "WindowOpen"
+            or name == "Navigation"
+            or name == "Dropdown"
+            or name == "Dialog"
+            or name == "Toggle"
+        local style = config.EasingStyle
+            or inherited.EasingStyle
+            or (if settle then Enum.EasingStyle.Cubic else Enum.EasingStyle.Quad)
         local direction = config.EasingDirection or inherited.EasingDirection or Enum.EasingDirection.Out
         assert(type(duration) == "number" and duration >= 0 and duration <= 2, "Invalid motion duration for " .. name)
         assert(typeof(style) == "EnumItem" and style.EnumType == Enum.EasingStyle, "Invalid motion easing style")

@@ -5,7 +5,7 @@ local DEFAULT = Vector2.new(826, 510)
 local MARGIN = 12
 local touchProfiles = {
     Landscape = { Default = Vector2.new(0.83, 0.79), Minimum = Vector2.new(460, 200) },
-    Portrait = { Default = Vector2.new(0.87, 0.74), Minimum = Vector2.new(246, 320) },
+    Portrait = { Default = Vector2.new(0.94, 0.87), Minimum = Vector2.new(246, 320) },
 }
 local marginPixels = Vector2.new(MARGIN, MARGIN)
 local Http = game:GetService("HttpService")
@@ -147,6 +147,7 @@ function Geometry:Layout()
                     math.max(self.Size.X, math.round(maximum.X * 0.77)),
                     math.max(self.Size.Y, math.round(maximum.Y * 0.78))
                 )
+                elseif touchMode == "Portrait" then Vector2.new(self.Size.X, math.max(self.Size.Y, 448))
                 else self.Size
             wanted = self.TouchSizes[touchMode]
                 or Vector2.new(

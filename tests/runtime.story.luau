@@ -128,6 +128,10 @@ local function check(Monolith, target)
         end
     end
     shaded:Destroy()
+    local matte = Monolith.CreateWindow(target, { Material = { SurfaceLighting = false } })
+    local body = matte:CreateTab({ Title = "General" }):Section({ Title = "Surface" }).Body
+    assert(not body:FindFirstChild("MaterialLight") and matte.Root:FindFirstChild("MaterialLight"))
+    matte:Destroy()
     local opaque = Monolith.CreateWindow(target, {
         Material = { Opaque = true, Lighting = false, SurfaceLighting = true, Shadows = false },
     })

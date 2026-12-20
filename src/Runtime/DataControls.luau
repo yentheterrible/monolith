@@ -284,7 +284,7 @@ return function(Controls, row, make)
             button.RichText = true
             button.Position = UDim2.fromOffset(column.X, 0)
             button.BackgroundTransparency = 1
-            button.FontFace = UI.Medium
+            button.FontFace = UI.Bold
             button.TextSize = 15
             button.TextXAlignment = Enum.TextXAlignment.Left
             UI.New(
@@ -337,10 +337,13 @@ return function(Controls, row, make)
             local stripe = index % 2 == 0
             local background =
                 UI.Frame(panel, 0, 90 + (index - 1) * 34, width, 33, if stripe then C.Control else C.Surface, 3)
-            background.BackgroundTransparency = if stripe then 0.7 else 0.1
+            background.BackgroundTransparency = if stripe then 0.60 else 0.1
             for col, column in ipairs(columns) do
                 -- Preserve the header inset in pixels when fullWidth stretches columns.
                 local label = UI.Label(background, "", 0, 0, 0, 33, 15)
+                if col == 1 then
+                    label.FontFace = UI.Medium
+                end
                 label.Position = UDim2.new(column.X / width, column.Inset, 0, 0)
                 label.Size = UDim2.new(column.Width / width, -2 * column.Inset, 0, 33)
                 label.TextTruncate = Enum.TextTruncate.AtEnd
@@ -800,16 +803,16 @@ return function(Controls, row, make)
     local function state(section, options, isError)
         local scope = Scope.new()
         local handle = {}
-        local panel = UI.Frame(nil, 0, 0, 160, 38)
+        local panel = UI.Frame(nil, 0, 0, 166, 38)
         panel.AutomaticSize = Enum.AutomaticSize.Y
         local label = UI.Label(
             panel,
             options.Text or (if isError then "Unable to load" else "Nothing to display"),
             8,
             0,
-            144,
+            154,
             38,
-            14,
+            15,
             if isError then Color3.fromHex("E89A9C") else C.Muted
         )
         label.TextWrapped = true

@@ -316,7 +316,7 @@ function Palette:Open()
         scope:Give(function()
             cover:Destroy()
         end)
-        local panel = UI.Frame(cover, 0, 0, 540, 430, C.Surface, 16)
+        local panel = UI.Frame(cover, 0, 0, 540, 430, C.Surface, 12)
         panel.Name = "CommandPalette"
         panel.Position = UDim2.fromScale(0.5, 0.44)
         panel.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -463,7 +463,7 @@ function Palette:Open()
             category.Size = UDim2.new(0.3, -12, 0, 46)
             category.TextXAlignment = Enum.TextXAlignment.Right
             category.TextTruncate = Enum.TextTruncate.AtEnd
-            local marker = UI.Frame(button, 2, 7, 3, 32, C.Accent, 2)
+            local marker = UI.Frame(button, 2, 11, 3, 24, C.Accent, 1)
             local more = UI.Button(scope, list, "•••", function()
                 inspect(first + index - 1)
             end, 44, 44)

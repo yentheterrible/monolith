@@ -85,7 +85,7 @@ function Dialog.Open(window, options)
             + bodyVisible
             + (if bodyHeight > 0 then 12 else 0)
         local panelHeight = footerY + 52
-        local panel = UI.Frame(cover, 0, 0, 392, panelHeight, UI.Color.Surface, 13)
+        local panel = UI.Frame(cover, 0, 0, 392, panelHeight, UI.Color.Surface, 12)
         panel.Name = "Dialog"
         panel.AnchorPoint = Vector2.new(0.5, 0.5)
         panel.Position = UDim2.fromScale(0.5, 0.5)

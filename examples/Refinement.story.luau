@@ -6,7 +6,7 @@ return {
         local options = props.controls
         local win = M.CreateWindow(props.target, {
             Title = "Session",
-            Size = Vector2.new(720, 600),
+            Size = Vector2.new(720, 540),
             ThemePreset = options.Preset,
             Navigation = { Mode = "None", History = false },
             Material = { Opaque = true, Lighting = true, SurfaceLighting = true },

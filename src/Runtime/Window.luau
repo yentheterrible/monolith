@@ -140,7 +140,7 @@ function Window.new(parent, options)
     scope:Give(function()
         surface:Destroy()
     end)
-    local root = UI.Frame(surface, 0, 0, WIDTH, HEIGHT, C.Window, 22)
+    local root = UI.Frame(surface, 0, 0, WIDTH, HEIGHT, C.Window, 17)
     root.Name = "MonolithWindow"
     root.Position = UDim2.fromScale(0.5, 0.5)
     root.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -153,7 +153,7 @@ function Window.new(parent, options)
     local overlay = UI.Frame(surface, 0, 0, 0, 0)
     overlay.Size = UDim2.fromScale(1, 1)
     overlay.ZIndex = 10
-    local rail = UI.Frame(root, 8, 8, RAIL, HEIGHT - 16, Color3.new(1, 1, 1), 16)
+    local rail = UI.Frame(root, 8, 8, RAIL, HEIGHT - 16, Color3.new(1, 1, 1), 10)
     rail.Name = "WindowSidebar"
     rail.Size = UDim2.new(0, RAIL, 1, -16)
     rail.Visible = navigationMode ~= "None" and navigationMode ~= "Horizontal" and navigationMode ~= "Custom"
@@ -292,7 +292,7 @@ function Window.new(parent, options)
         window.Nav.Position = UDim2.fromOffset(9, 148)
         window.Nav.Size = UDim2.new(1, -18, 1, -161)
     end
-    local history = UI.Frame(root, WIDTH - 82, 15, 62, 28, C.Surface, 14)
+    local history = UI.Frame(root, WIDTH - 82, 15, 62, 28, C.Surface, 6)
     history.Position = UDim2.new(1, -82, 0, 15)
     history.Visible = if nav.History == nil then navigationMode ~= "None" else nav.History
     local function paintHistory()
@@ -300,6 +300,7 @@ function Window.new(parent, options)
     end
     theme:BindColors(scope, { Control = true }, paintHistory)
     paintHistory()
+    history.BackgroundTransparency = 0.25
     local historyDivider = UI.Frame(history, 30, 7, 1, 14, C.Edge)
     historyDivider.BackgroundTransparency = 0.68
     window.Back = chrome(history, "Back", 0, -1, function()
@@ -310,7 +311,7 @@ function Window.new(parent, options)
     end)
     for _, button in ipairs({ window.Back, window.Forward }) do
         button.BackgroundTransparency = 1
-        UI.Round(button, 14)
+        UI.Round(button, 6)
         scope:Connect(button.MouseEnter, function()
             button.BackgroundTransparency = if button.Interactable then 0.38 else 1
         end)
@@ -359,7 +360,7 @@ function Window.new(parent, options)
     }, paintWindow)
     paintWindow(theme.Colors)
     rule.Size = UDim2.new(1, -CONTENT_X - 19, 0, 1)
-    rule.BackgroundTransparency = 0.62
+    rule.BackgroundTransparency = 0.68
     local drag = UI.Frame(root, CONTENT_X, 0, 0, 56)
     drag.Name = "WindowDragArea"
     drag.Size = UDim2.new(1, -CONTENT_X - 90, 0, 56)
@@ -482,12 +483,16 @@ function Window.new(parent, options)
         window.UseDrawer = drawer
         window.HideRail = flat or hideNavigation
         local content = if drawer or flat or hideNavigation then 12 else sidebarWidth + (if landscape then 18 else 25)
-        -- Keep the grip's full touch target outside the scrollable controls.
-        local right = if geometry
+        -- Reserve one strip for the full resize target. In portrait,
+        -- spending height instead of width keeps the label column usable.
+        local gripSpace = if geometry
                 and geometry.TouchMode
                 and geometry:CanResize()
             then math.ceil(44 / scale.Scale) + 4
-            else 13
+            else nil
+        local portrait = geometry and geometry.TouchMode == "Portrait"
+        local right = if gripSpace and not portrait then gripSpace else 13
+        window.PageBottom = if gripSpace and portrait then gripSpace else 11
         local surplus = math.max(0, root.Size.X.Offset - content - right - maxContentWidth)
         content += math.floor(surplus / 2)
         window.PageRight = right + math.ceil(surplus / 2)
@@ -591,9 +596,9 @@ function Window.new(parent, options)
         local appearanceSettings = appearance.Settings
         local dimensions = appearanceSettings.Geometry
         railWidth = nav.SidebarWidth or dimensions.SidebarWidth or RAIL
-        UI.Round(root, dimensions.Radius or 22)
+        UI.Round(root, dimensions.Radius or 17)
         if window.Wallpaper and window.Wallpaper.Parent == root then
-            UI.Round(window.Wallpaper, dimensions.Radius or 22)
+            UI.Round(window.Wallpaper, dimensions.Radius or 17)
         end
         window.Title.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Bold)
         identity.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Medium)
@@ -1621,7 +1626,7 @@ function Window:_historyIndex(step)
 end
 
 function Window:_pageSize()
-    return UDim2.new(1, -self.ContentX - (self.PageRight or 13), 1, -(self.PageTop or 67) - 11)
+    return UDim2.new(1, -self.ContentX - (self.PageRight or 13), 1, -(self.PageTop or 67) - (self.PageBottom or 11))
 end
 
 function Window:_fitFocusedInput(reset)
@@ -1769,6 +1774,9 @@ function Window:_createTab(options, parent)
     button.Name = options.Title
     button.BackgroundTransparency = 1
     button.Size = UDim2.new(1, 0, 0, 43)
+    local indexMark = UI.Frame(button, 0, 0, 3, 18, C.Accent, 1)
+    indexMark.Name = "SelectionIndex"
+    indexMark.AnchorPoint = Vector2.new(0.5, 0.5)
     local label = UI.Label(button, options.Title, 13, 1, RAIL - 66, 42, 18)
     label.TextTruncate = Enum.TextTruncate.AtEnd
     local tile, icon
@@ -1817,6 +1825,10 @@ function Window:_createTab(options, parent)
         wasSelected = selected
         local theme = self.Theme
         local highlight = hovered or focused or pressed
+        indexMark.Visible = selected or focused
+        indexMark.BackgroundColor3 = if focused then theme:Color("Focus", theme.Colors.Accent) else theme.Colors.Accent
+        indexMark.Size = if self.HorizontalNavigation then UDim2.fromOffset(24, 3) else UDim2.fromOffset(3, 18)
+        indexMark.Position = if self.HorizontalNavigation then UDim2.new(0.5, 0, 1, -2) else UDim2.new(0, 3, 0.5, 0)
         local color = if pressed
             then theme:Color("Pressed", C.Hover)
             elseif selected then theme:Color("Selected", C.Hover)
@@ -1825,7 +1837,7 @@ function Window:_createTab(options, parent)
         self.Motion:Play(tab.Scope, transition, button, {
             BackgroundColor3 = color,
             BackgroundTransparency = if selected
-                then (if highlight then 0.12 else 0.36)
+                then (if highlight then 0.02 else 0.16)
                 elseif highlight then 0.48
                 else 1,
         })
@@ -1834,7 +1846,7 @@ function Window:_createTab(options, parent)
             then theme:Color("SelectedText", text)
             elseif highlight then text
             else theme:Color("Muted", C.Muted)
-        label.FontFace = if selected then UI.Medium else UI.Font
+        label.FontFace = if selected then UI.Bold else UI.Font
         label.TextTransparency = if button.Interactable then 0 else 0.42
         if tile then
             tile.BackgroundTransparency = 1

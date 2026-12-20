@@ -198,7 +198,8 @@ function Editor.Open(host, anchor, current, options, recent, finish)
             input = UI.Entry(fields, "", left + 14, 337, 41, 34)
         end
         input.Name = name
-        input.TextSize = 15
+        input.FontFace = UI.Numerals
+        input.TextSize = 14
         table.insert(if i <= 3 then rgb else hsv, input)
     end
     local function paint(live)

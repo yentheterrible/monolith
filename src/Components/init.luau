@@ -328,7 +328,7 @@ function Components.Row(parent: Instance, options: Options)
         separator.Name = "Separator"
         separator.Size = UDim2.new(1, -2 * theme.Padding, 0, 1)
         separator.BackgroundColor3 = theme.Border
-        separator.BackgroundTransparency = 0.42
+        separator.BackgroundTransparency = 0.58
         separator.Visible = false
         separator.BorderSizePixel = 0
         separator.Parent = root
@@ -441,7 +441,7 @@ function Components.NavigationRow(parent: Instance, options: Options)
     if attachDivider then
         local divider = UI.Frame(button, theme.Padding, 0, 0, 1, theme.Border)
         divider.Size = UDim2.new(1, -2 * theme.Padding, 0, 1)
-        divider.BackgroundTransparency = 0.42
+        divider.BackgroundTransparency = 0.58
         attachDivider(button, divider)
     end
     return { Root = button, Controls = item.Controls, Label = item.Label, Disclosure = disclosure }

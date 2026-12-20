@@ -7,7 +7,7 @@ return table.freeze({
     Muted = Color3.fromHex("C0C4CD"),
     Border = Color3.fromHex("4D515C"),
     Icon = Color3.fromHex("B9BDC7"),
-    Radius = 13,
+    Radius = 10,
     Padding = 14,
     Gap = 8,
     Body = 18,

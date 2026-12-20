@@ -167,7 +167,7 @@ function K.window(props, name, w, h, preset, base, accent, group, control, confi
         Resizable = false,
         Responsive = false,
         Navigation = { Mode = "None", History = false },
-        WindowControls = { Style = "TrafficLights" },
+        WindowControls = { Style = "Monolith" },
         CommandPalette = name == "Universal",
         ThemePreset = preset,
         Theme = {
@@ -204,7 +204,7 @@ function K.window(props, name, w, h, preset, base, accent, group, control, confi
     if settings.Navigation.Mode == "Sidebar" then
         window.Brand.Stone.Visible = false
         K.mark(window.Brand.Parent, name, 4, 4, 30)
-        -- Reserve the traffic-light hit area and reclaim the unused header gutter.
+        -- Reserve the window controls and reclaim the unused header gutter.
         for _, item in
             {
                 window.Brand.Parent,

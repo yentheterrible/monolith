@@ -51,15 +51,22 @@ type Recipe = {
 local recipes: { [Kind]: Recipe } = {
     Foundation = {
         Transmission = 1,
-        Angle = 112,
-        Highlight = 0.05,
-        Shade = 0.12,
-        Rim = 0.66,
-        Shadow = { 48, 14, 0.48 },
+        Angle = 117,
+        Highlight = 0.063,
+        Shade = 0.14,
+        Rim = 0.52,
+        Shadow = { 42, 13, 0.46 },
     },
-    Surface = { Transmission = 0.45, Angle = 112, Highlight = 0.065, Shade = 0.15, Rim = 0.72 },
-    Glass = { Transmission = 1.35, Angle = 112, Highlight = 0.085, Shade = 0.09, Rim = 0.63, Shadow = { 21, 7, 0.54 } },
-    Elevated = { Transmission = 0, Angle = 96, Highlight = 0.048, Shade = 0.045, Rim = 0.36, Shadow = { 34, 10, 0.40 } },
+    Surface = { Transmission = 0.45, Angle = 112, Highlight = 0.054, Shade = 0.12, Rim = 0.68 },
+    Glass = { Transmission = 1.35, Angle = 123, Highlight = 0.102, Shade = 0.12, Rim = 0.52, Shadow = { 19, 6, 0.51 } },
+    Elevated = {
+        Transmission = 0,
+        Angle = 103,
+        Highlight = 0.073,
+        Shade = 0.084,
+        Rim = 0.32,
+        Shadow = { 32, 11, 0.38 },
+    },
 }
 local kinds: { [Role]: Kind } = {
     Window = "Foundation",
@@ -125,7 +132,7 @@ function Material.new(options: Options?, colors: { [string]: Color3 }?): Setting
         GroupOpacity = surfaceOpacity(supplied.GroupOpacity, 0.55),
         PopupOpacity = surfaceOpacity(supplied.PopupOpacity, 0.90) or 1,
         Lighting = supplied.Lighting ~= false,
-        SurfaceLighting = supplied.SurfaceLighting == true,
+        SurfaceLighting = supplied.SurfaceLighting ~= false,
         Shadows = supplied.Shadows ~= false,
         Borders = supplied.Borders ~= false,
         Tint = supplied.Tint,
@@ -146,7 +153,8 @@ local function shadow(target: GuiObject, settings: Settings, profile: { number }
     if supported then
         item.Name = "MaterialShadow"
         item.BlurRadius = UDim.new(0, profile[1])
-        item.Color = (settings.Colors and settings.Colors.Shadow) or Color3.new()
+        item.Color = (settings.Colors and settings.Colors.Shadow)
+            or (if bright then Color3.fromHex("142335") else Color3.new())
         item.Offset = UDim2.fromOffset(0, profile[2])
         item.Transparency = if bright then 1 - (1 - profile[3]) * 0.34 else profile[3]
         item.ShowBehindParent = true
@@ -213,17 +221,33 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
         light.Name = "MaterialLight"
         light.Rotation = recipe.Angle
         target.BackgroundColor3 = Color3.new(1, 1, 1)
-        local flat = black or neutralRail
-        local highlight = if flat then base else base:Lerp(Color3.new(1, 1, 1), recipe.Highlight)
-        local shade = if flat then base else base:Lerp(Color3.new(), if bright then 0.024 else recipe.Shade)
-        local stops = {
-            ColorSequenceKeypoint.new(0, highlight),
-            ColorSequenceKeypoint.new(if kind == "Surface" then 0.54 else 0.39, base),
-            ColorSequenceKeypoint.new(1, shade),
-        }
-        if kind == "Foundation" and not black then
-            stops[1] = ColorSequenceKeypoint.new(0, base:Lerp(highlight, 0.45))
-            table.insert(stops, 2, ColorSequenceKeypoint.new(0.16, highlight))
+        -- Shape the light within each material. Keep the middle stop tied
+        -- to the exact theme pigment so live edits never compound a tint.
+        local strength = if bright then (if kind == "Surface" then 0.016 else 0.032) else recipe.Shade
+        local highlight =
+            base:Lerp(Color3.new(1, 1, 1), if black or neutralRail then 0 elseif bright then 0.57 else recipe.Highlight)
+        local shade = base:Lerp(Color3.new(), if neutralRail then 0 else strength)
+        local stop = ColorSequenceKeypoint.new
+        local stops
+        if kind == "Foundation" then
+            stops = { stop(0, base:Lerp(highlight, 0.38)), stop(0.14, highlight), stop(0.48, base), stop(1, shade) }
+        elseif kind == "Glass" then
+            stops = { stop(0, highlight), stop(0.38, base), stop(0.82, shade), stop(1, shade:Lerp(base, 0.55)) }
+        elseif kind == "Elevated" then
+            stops = { stop(0, highlight), stop(0.29, base), stop(0.72, base:Lerp(shade, 0.38)), stop(1, shade) }
+        else
+            stops = { stop(0, highlight), stop(0.57, base), stop(1, shade) }
+        end
+        -- A local section override also serves as a readable background
+        -- property for consumers. Modulate that authored pigment in place.
+        if kind == "Surface" and (customColor or (settings.Colors and settings.Colors.Section)) then
+            target.BackgroundColor3 = base
+            local white = Color3.new(1, 1, 1)
+            stops = {
+                stop(0, white),
+                stop(0.57, white:Lerp(Color3.new(), strength * 0.35)),
+                stop(1, white:Lerp(Color3.new(), strength)),
+            }
         end
         light.Color = ColorSequence.new(stops)
         light.Transparency = NumberSequence.new(0.04 * transmission, 0)
@@ -241,12 +265,21 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
         -- Avoid a second bright outline parallel to the window edge.
         -- Keep strong user-supplied and high-contrast borders intact.
         if role == "Sidebar" and rim.Color.G < 0.65 then
-            rim.Transparency = 0.82
+            rim.Transparency = 0.68
         end
-        if settings.Lighting and kind ~= "Surface" and not rim:FindFirstChildOfClass("UIGradient") then
-            local falloff = Instance.new("UIGradient")
+        if settings.Lighting then
+            local falloff = rim:FindFirstChildOfClass("UIGradient") or Instance.new("UIGradient")
             falloff.Rotation = recipe.Angle
-            falloff.Transparency = NumberSequence.new(0.05, 0.6)
+            -- A grazing reflection catches the upper edge and dies away
+            -- towards the shadow. The lower return stays barely visible.
+            local fade = NumberSequenceKeypoint.new
+            falloff.Transparency = NumberSequence.new({
+                fade(0, 0.12),
+                fade(0.16, 0),
+                fade(0.49, 0.50),
+                fade(0.82, 0.76),
+                fade(1, 0.46),
+            })
             falloff.Parent = rim
         end
         rim.Parent = target
