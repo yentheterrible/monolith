@@ -231,7 +231,7 @@ return {
         prefs:Dropdown({ Title = "Tire compound", Options = { "Soft", "Medium", "Hard" }, Default = "Medium" })
         text(garage, "Driving assists", 274, 128, 420, 25, 18, ink, "Bold")
         local assists = K.section(settings, garage, 272, 163, 448)
-        assists:Slider({ Title = "Steering assist", Min = 0, Max = 100, Default = 25 })
+        assists:Slider({ Title = "Steering assist", Suffix = "%", Min = 0, Max = 100, Default = 25 })
         assists:Slider({ Title = "Brake bias", Suffix = "%", Min = 35, Max = 75, Default = 58 })
         assists:Toggle({ Title = "Automatic shifting", Default = true })
         assists:Toggle({ Title = "Traction control", Default = true })

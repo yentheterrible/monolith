@@ -9,6 +9,7 @@ export type Options = {
     PopupOpacity: number?,
     Opaque: boolean?,
     Lighting: boolean?,
+    SurfaceLighting: boolean?,
     Shadows: boolean?,
     Borders: boolean?,
     Tint: Color3?,
@@ -27,6 +28,7 @@ export type Settings = {
     GroupOpacity: number?,
     PopupOpacity: number?,
     Lighting: boolean,
+    SurfaceLighting: boolean,
     Shadows: boolean,
     Borders: boolean,
     Tint: Color3?,
@@ -55,7 +57,7 @@ local recipes: { [Kind]: Recipe } = {
         Rim = 0.66,
         Shadow = { 48, 14, 0.48 },
     },
-    Surface = { Transmission = 0.45, Angle = 0, Highlight = 0, Shade = 0, Rim = 0.72 },
+    Surface = { Transmission = 0.45, Angle = 112, Highlight = 0.065, Shade = 0.15, Rim = 0.72 },
     Glass = { Transmission = 1.35, Angle = 112, Highlight = 0.085, Shade = 0.09, Rim = 0.63, Shadow = { 21, 7, 0.54 } },
     Elevated = { Transmission = 0, Angle = 96, Highlight = 0.048, Shade = 0.045, Rim = 0.36, Shadow = { 34, 10, 0.40 } },
 }
@@ -94,7 +96,13 @@ local baseRoles: { [Role]: BaseRole } = {
 
 function Material.new(options: Options?, colors: { [string]: Color3 }?): Settings
     local supplied: Options = options or {}
-    for _, flag in pairs({ supplied.Opaque, supplied.Lighting, supplied.Shadows, supplied.Borders }) do
+    for _, flag in pairs({
+        supplied.Opaque,
+        supplied.Lighting,
+        supplied.SurfaceLighting,
+        supplied.Shadows,
+        supplied.Borders,
+    }) do
         assert(type(flag) == "boolean", "Expected boolean material switches")
     end
     local opacity = if supplied.Opacity == nil then 0.87 else supplied.Opacity
@@ -117,6 +125,7 @@ function Material.new(options: Options?, colors: { [string]: Color3 }?): Setting
         GroupOpacity = surfaceOpacity(supplied.GroupOpacity, 0.55),
         PopupOpacity = surfaceOpacity(supplied.PopupOpacity, 0.90) or 1,
         Lighting = supplied.Lighting ~= false,
+        SurfaceLighting = supplied.SurfaceLighting == true,
         Shadows = supplied.Shadows ~= false,
         Borders = supplied.Borders ~= false,
         Tint = supplied.Tint,
@@ -199,7 +208,7 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
     end
     target.BackgroundColor3 = base
     target.BackgroundTransparency = transmission
-    if settings.Lighting and kind ~= "Surface" then
+    if settings.Lighting and (kind ~= "Surface" or settings.SurfaceLighting) then
         local light = (target:FindFirstChild("MaterialLight") :: UIGradient?) or Instance.new("UIGradient")
         light.Name = "MaterialLight"
         light.Rotation = recipe.Angle
@@ -209,7 +218,7 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
         local shade = if flat then base else base:Lerp(Color3.new(), if bright then 0.024 else recipe.Shade)
         local stops = {
             ColorSequenceKeypoint.new(0, highlight),
-            ColorSequenceKeypoint.new(0.39, base),
+            ColorSequenceKeypoint.new(if kind == "Surface" then 0.54 else 0.39, base),
             ColorSequenceKeypoint.new(1, shade),
         }
         if kind == "Foundation" and not black then

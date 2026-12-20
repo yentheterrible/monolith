@@ -9,7 +9,7 @@ return {
             Size = Vector2.new(720, 600),
             ThemePreset = options.Preset,
             Navigation = { Mode = "None", History = false },
-            Material = { Opaque = true, Lighting = true },
+            Material = { Opaque = true, Lighting = true, SurfaceLighting = true },
             Motion = { WindowOpen = false },
         })
         local tab = win:CreateTab({ Title = "Session settings" })

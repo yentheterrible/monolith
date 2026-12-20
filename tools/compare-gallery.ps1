@@ -1,4 +1,10 @@
-param([string]$Baseline = 'docs/previews', [string]$Actual = '.dev-tools/gallery', [switch]$Published)
+param(
+    [string]$Baseline = 'docs/previews',
+    [string]$Actual = '.dev-tools/gallery',
+    [switch]$Published,
+    [ValidateSet('Windows','Linux','HistoricalLinux')]
+    [string]$Renderer = $(if ($IsWindows) { 'Windows' } else { 'Linux' })
+)
 $ErrorActionPreference = 'Stop'
 if ($IsWindows) {
     Add-Type -AssemblyName System.Drawing
@@ -9,6 +15,16 @@ if ($IsWindows) {
 Add-Type -TypeDefinition @"
 using System;
 public static class GalleryDiff {
+    // The two pinned renderers differ by up to two RGB levels. For the
+    // five reviewed changes without Linux pins, check every channel, with
+    // exact alpha and no allowance for missing pixels or shifted glyphs.
+    public static void ComparePortable(byte[] a, byte[] b, int width, string id) {
+        if (a.Length != b.Length) throw new Exception("Pixel size changed: " + id);
+        for (int i = 0; i < a.Length; ++i)
+            if (Math.Abs(a[i] - b[i]) > (i % 4 == 3 ? 0 : 2))
+                throw new Exception(String.Format("{0}: renderer delta at ({1},{2}), channel {3}: {4} vs {5}",
+                    id, i/4%width, i/4/width, i%4, a[i], b[i]));
+    }
     // BGRA. Allow small antialiasing changes but catch isolated missing glyphs.
     public static void Compare(byte[] a, byte[] b, int width, int height, string id) {
         int total = 0, max = 0, left = 0, top = 0;
@@ -70,15 +86,27 @@ function Read-GalleryPixels([string]$Path) {
 
 $public = Get-Content -Raw "$Baseline/manifest.json" | ConvertFrom-Json -AsHashtable
 $expected = $public.files
-# The published images predate the current layouts. Keep them intact and verify
-# exact pre-audit native PNGs until that specific gallery is republished.
+# Published artwork and the historical Linux pin remain independently verifiable.
 $reference = $null
+$portable = @()
 if (!$Published -and $Baseline -eq 'docs/previews') {
     $pin = Get-Content -Raw "$PSScriptRoot/../tests/gallery-reference.json" | ConvertFrom-Json -AsHashtable
     if ($public.source -eq $pin.publishedSource) {
         if (!$pin.files.Count -or (Compare-Object @($expected.Keys) @($pin.files.Keys))) { throw 'Review fixture list changed' }
-        $reference = $pin.files
-        Write-Host "Checking exact native PNGs from $($pin.revision). Use -Published to compare with published artwork."
+        if ($Renderer -eq 'HistoricalLinux') {
+            $reference = $pin.files
+        } else {
+            $reviewDir = Join-Path $PSScriptRoot '../tests/gallery-reviewed'
+            $review = Get-Content -Raw "$reviewDir/manifest.json" | ConvertFrom-Json -AsHashtable
+            if (Compare-Object @($expected.Keys) @($review.reviewedWindows.Keys)) { throw 'Incomplete Windows review' }
+            $reference = $review.reviewedWindows
+            if ($Renderer -eq 'Linux') {
+                $portable = @($review.portable)
+                $reference = $review.reviewedLinux
+                if (Compare-Object @($expected.Keys) (@($reference.Keys) + $portable)) { throw 'Incomplete Linux review' }
+            }
+        }
+        Write-Host "Checking $Renderer native review. Use -Published to compare with published artwork."
     }
 }
 $rendered = (Get-Content -Raw "$Actual/review.json" | ConvertFrom-Json -AsHashtable).files
@@ -91,7 +119,13 @@ foreach ($id in $expected.Keys) {
     if ((Get-FileHash $capture).Hash -ne $rendered[$id]) { throw "Capture hash mismatch for $id" }
     $b = Read-GalleryPixels $capture
     if ($a.Width -ne $b.Width -or $a.Height -ne $b.Height) { throw "Dimensions changed for $id" }
-    if ($reference) {
+    if ($id -in $portable) {
+        $fixture = "$reviewDir/$id.png"
+        if ((Get-FileHash $fixture).Hash -ne $review.reviewedWindows[$id]) { throw "Portable fixture hash mismatch for $id" }
+        $reviewed = Read-GalleryPixels $fixture
+        if ($reviewed.Width -ne $b.Width -or $reviewed.Height -ne $b.Height) { throw "Portable dimensions changed for $id" }
+        [GalleryDiff]::ComparePortable($reviewed.Pixels,$b.Pixels,$b.Width,$id)
+    } elseif ($reference) {
         if ($rendered[$id] -ne $reference[$id]) { throw "Native PNG differs from reviewed reference for $id" }
     } else {
         [GalleryDiff]::Compare($a.Pixels,$b.Pixels,$a.Width,$a.Height,$id)

@@ -45,7 +45,7 @@ preferences:CreateTab({ Title = "Presets", Icon = "lucide:folder-open" })
 | Group `Icon` | Optional catalog identifier or Roblox image ID. The group's heading can contain an icon without text. |
 | Group `Order`, `Hidden`, `Description` | Initial order, visibility, and optional search terms. A group with no matching visible descendants does not display a heading. |
 | `Navigation.IconLayout` | `Aligned` reserves an icon column when any visible tab or category has an icon. `Individual` reserves space only on rows with icons. `None` hides developer-supplied navigation icons. |
-| `Navigation.Mode` | `Auto` normally uses a sidebar. In compact touch landscape, hiding the mark, title and subtitle puts tabs in the title row unless you use sidebar search or a sidebar wallpaper. Monolith hides in mobile portrait. `Sidebar`, `Compact`, and `Horizontal` select layouts explicitly. `None` hides built-in navigation. `Custom` calls `Render(container, window, scope)`. |
+| `Navigation.Mode` | `Auto` normally uses a sidebar. In compact touch landscape, hiding the mark, title and subtitle puts tabs in the title row unless you use sidebar search or a sidebar wallpaper. Portrait touch windows use the available safe area and collapse navigation when space is limited. `Sidebar`, `Compact`, and `Horizontal` select layouts explicitly. `None` hides built-in navigation. `Custom` calls `Render(container, window, scope)`. |
 | `Navigation.SidebarWidth` | In Auto mode, one short tab uses 178 pixels and two or three short tabs use 204. Longer titles, groups, search and larger brands retain the full rail. On desktop, a single short tab with the mark, title and subtitle disabled needs no rail unless it has a sidebar wallpaper. Explicit widths take precedence on desktop. Compact landscape may narrow the sidebar to fit. |
 | `MaxContentWidth` | Window option, in logical pixels. Wide windows center the page and limit it to 664 by default. Choose 320–1920. Set 1920 for a full-width canvas on typical displays. Resizable touch layouts leave the grip clear of scrolling controls. |
 | `Navigation.History` | Controls the Back and Forward buttons. Defaults off in `None` mode and in the compact title-row layout. Programmatic `window:MoveHistory(step)` remains available. A window retains up to 128 visits including the current one, even with the buttons hidden. |
@@ -101,7 +101,7 @@ Style precedence for built-in component rows runs from library defaults to the w
 
 ## Renderer and client coverage
 
-The native renderer exercises desktop and mobile landscape layouts, and suppression in mobile portrait. The icon-provider stories resolve real Roblox IDs and atlas rectangles. The public Roblox asset endpoint can reject those textures for an unauthenticated renderer. Separately labeled artwork previews use the repository's pinned vectors and atlas thumbnails to show the intended imagery. They do not establish that a specific experience can load the Roblox assets.
+The native renderer exercises desktop and touch layouts in both orientations, including restoring a minimized portrait window from its launcher. The icon-provider stories resolve real Roblox IDs and atlas rectangles. The public Roblox asset endpoint can reject those textures for an unauthenticated renderer. Separately labeled artwork previews use the repository's pinned vectors and atlas thumbnails to show the intended imagery. They do not establish that a specific experience can load the Roblox assets.
 
 ## Customization audit
 

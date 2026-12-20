@@ -108,10 +108,31 @@ local function check(Monolith, target)
     first:Destroy()
     assert(second.Root.Parent ~= nil)
     second:Destroy()
+    local shaded = Monolith.CreateWindow(target, {
+        ThemePreset = "OLED",
+        Material = { Opaque = true, Lighting = true, SurfaceLighting = true },
+    })
+    local surface = shaded:CreateTab({ Title = "General" }):Section({ Title = "Controls" }).Body
+    local light = assert(surface:FindFirstChild("MaterialLight"))
+    assert(light.Rotation == 112 and surface.BackgroundTransparency == 0)
+    for _, preset in { "OLED", "Light", "Graphite", "Slate", "Midnight", "HighContrastDark", "OLED" } do
+        assert(shaded:UseTheme(preset))
+        assert(surface.MaterialLight == light)
+        local points = light.Color.Keypoints
+        assert(points[1].Value.R > points[3].Value.R)
+        assert(points[2].Value == (shaded:GetTheme().Section or shaded:GetTheme().Group))
+        if preset == "OLED" then
+            for _, point in shaded.Root.MaterialLight.Color.Keypoints do
+                assert(point.Value == Color3.new())
+            end
+        end
+    end
+    shaded:Destroy()
     local opaque = Monolith.CreateWindow(target, {
-        Material = { Opaque = true, Lighting = false, Shadows = false },
+        Material = { Opaque = true, Lighting = false, SurfaceLighting = true, Shadows = false },
     })
     local opaqueSection = opaque:CreateTab({ Title = "Opaque" }):Section({ Title = "Preferences" })
+    assert(not opaqueSection.Body:FindFirstChild("MaterialLight"))
     assert(opaque.Root.BackgroundTransparency == 0 and opaqueSection.Body.BackgroundTransparency == 0)
     assert(not opaque.Root:FindFirstChild("MaterialLight") and not opaque.Root:FindFirstChildOfClass("UIShadow"))
     local opaquePicker = opaqueSection:ColorPicker({ Title = "Accent" })
@@ -409,10 +430,32 @@ local function checkAdditionalManagers(Monolith, target)
     local extra = window.Keybinds:Register({ Id = "other", Key = "Ctrl + K", Callback = function() end })
     local bindings = window.Keybinds:List()
     assert(#bindings == 2 and bindings[1].Conflict and bindings[2].Conflict)
+    local shortcut = key.Root:FindFirstChildWhichIsA("TextButton", true)
+    assert(shortcut.Text:find("Ctrl + K", 1, true) and shortcut.FocusRim.Enabled)
     assert(key:SetValue("Shift + K") and not window.Keybinds:List()[1].Conflict)
+    assert(not shortcut.FocusRim.Enabled)
     extra:Destroy()
     assert(#window.Keybinds:List() == 1)
+    assert(not key:SetValue("") and key:SetValue("Backspace"))
     key:Destroy()
+    local otherTab = window:CreateTab({ Title = "Other" })
+    local first = section:Keybind({ Title = "First", Id = "local1", Default = "M" })
+    local second = otherTab:Section({ Title = "Other" }):Keybind({ Title = "Second", Id = "local2", Default = "M" })
+    assert(not window.Keybinds:List()[1].Conflict and not window.Keybinds:List()[2].Conflict)
+    local global = window.Keybinds:Register({ Id = "global", Key = "M", Callback = function() end })
+    assert(window.Keybinds:List()[2].Conflict)
+    local button = first.Root:FindFirstChildWhichIsA("TextButton", true)
+    assert(button.Text == "Conflict · M" and button.FocusRim.Enabled)
+    global:Destroy()
+    assert(button.Text == "M" and not button.FocusRim.Enabled)
+    first:Destroy()
+    second:Destroy()
+    otherTab:Destroy()
+    local clearable = section:Keybind({ Title = "Optional", Id = "optional", Default = "G", AllowClear = true })
+    assert(clearable:Clear() and clearable:GetValue() == "" and #window.Keybinds:List() == 0)
+    assert(window.Profiles:Save("unbound") and clearable:Reset() and clearable:GetValue() == "G")
+    assert(window.Profiles:Load("unbound") and clearable:GetValue() == "")
+    clearable:Destroy()
     assert(#window.Keybinds:List() == 0)
     window:Destroy()
     assert(next(window.Localization.Bindings) == nil)

@@ -427,7 +427,7 @@ Window:SetMaximized(false)
 Window:SetVisibilityKeybind("Ctrl+K")
 ```
 
-Windows support drag, resize, snapping, maximize, minimize, focus and geometry configuration. Automatic navigation keeps the sidebar for branded mobile windows. In compact landscape, hiding the mark, title and subtitle moves tabs into the title bar unless you use sidebar search or a sidebar wallpaper. Monolith hides its window and launcher in mobile portrait and resumes the previous open or minimized state in landscape. Set `Navigation.Mode = "Horizontal"` to opt into tabs across the top.
+Windows support drag, resize, snapping, maximize, minimize, focus and geometry configuration. Automatic navigation keeps the sidebar for branded mobile windows. In compact landscape, hiding the mark, title and subtitle moves tabs into the title bar unless you use sidebar search or a sidebar wallpaper. Touch windows and launchers stay available in portrait and landscape. Rotation preserves the open or minimized state and each orientation keeps its own window size. Set `Navigation.Mode = "Horizontal"` to opt into tabs across the top.
 
 On touch devices, drag the lower-right grip sideways to change the width or vertically to change the height. The window remembers its landscape size across rotation. If you supply `GeometryStorage`, that size is saved alongside desktop geometry. In short landscape windows, the sidebar reserves space for up to five tabs where the safe area permits. Swipe the sidebar to reach additional tabs.
 
@@ -465,7 +465,11 @@ Window.CommandPalette:Open()
 
 The palette searches registered commands and eligible value controls by name, description and keywords, with support for favorites, recent-use ordering and keyboard selection.
 
-Notifications support duration, progress, an optional action, manual dismissal and a bounded queue. A duration of zero makes a notification persistent until dismissed.
+For settings panels like [Session settings](examples/Refinement.story.luau), pass `Material = { Lighting = true, SurfaceLighting = true }` when creating a window. This adds directional shading to group and section backgrounds. The default leaves these surfaces flat. A custom surface color supplies the middle gradient stop.
+
+The command palette preserves the ending of long command names. Use the three-dot button or F1 for the full text. Back returns to the same page.
+
+Notifications support duration, progress, an optional action, manual dismissal and a bounded queue. A duration of zero makes a notification persistent until dismissed. Pass a `GuiObject` as `Avoid` to help the stack steer clear of an important control. When a popup or dialog opens, notifications hide and their timers pause. Closing the overlay restores the queue with its remaining time. A +N indicator counts pending notices. For a progress notice without an action, call `notice:Complete("Saved")` to show success in the same slot. This clears the progress and description and keeps the original expiry. Dismiss a persistent notice explicitly.
 
 ```lua
 Window:Dialog({
@@ -540,7 +544,7 @@ Destroy the window when its lifecycle ends to release owned instances, connectio
 
 Configure `Localization = { Language = "en", Dictionaries = { en = { title = "Settings" } } }` when creating a window. Use `TitleKey` and `DescriptionKey` on supported components and `Window:SetLanguage(language)` to update bound labels.
 
-Keybinds support Press, Hold and Toggle modes and optional global activation. `Window.Keybinds:List()` exposes registered bindings and conflict information.
+Keybinds support Press, Hold and Toggle modes and optional global activation. `Window.Keybinds:List()` exposes registered bindings and conflicts. Shortcuts conflict when their chords match on the same tab or one binding is global. Bindings on separate tabs can share a shortcut. Set `AllowClear = true` to let users press Backspace during capture or call `:Clear()` on the control. An empty string represents an unbound shortcut. Escape cancels capture and keeps the previous binding.
 
 </details>
 
@@ -577,10 +581,10 @@ The development build passed offline runtime and native visual verification. The
 | [Chart details](examples/ChartDetails.story.luau) | Line and bar charts |
 | [Dropdown](examples/DropdownOpen.story.luau) | Searchable selections |
 | [Large dropdown](examples/LargeDropdown.story.luau) | A 1,000-option menu with pooled rows |
-| [Context menu](examples/ContextMenu.story.luau) | Anchored actions and disabled states |
+| [Context menu](examples/ContextMenu.story.luau) | Anchored actions, disabled states and an optional `Selected = true` checkmark |
 | [3D viewport](examples/Viewport.story.luau) | Model preview, orbit and zoom |
 | [Command palette](examples/CommandPalette.story.luau) | Commands and searchable settings |
-| [Notifications](examples/Notifications.story.luau) | Progress and notification actions |
+| [Notifications](examples/Notifications.story.luau) | Persistent notices, status symbols and progress |
 | [Mobile launcher](examples/MobileLauncher.story.luau) | Compact navigation and restoration |
 | [Mobile overlays](examples/MobileOverlays.story.luau) | Notifications and launcher layout |
 

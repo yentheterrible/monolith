@@ -27,13 +27,14 @@ function Mobile.IsTouch()
     return not Input.KeyboardEnabled
 end
 
-function Mobile.FitLandscapeSurface(surface, owner, screen)
+function Mobile.FitTouchSurface(surface, owner, screen)
     local position, size = UDim2.fromScale(0, 0), UDim2.fromScale(1, 1)
     local screenSize = screen.AbsoluteSize
     local ownerSize = owner.AbsoluteSize
     if
         Mobile.IsTouch()
-        and screenSize.X > screenSize.Y
+        and screenSize.X > 0
+        and screenSize.Y > 0
         and ownerSize.X > 0
         and ownerSize.Y > 0
         and screen.ScreenInsets ~= Enum.ScreenInsets.CoreUISafeInsets

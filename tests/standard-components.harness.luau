@@ -64,7 +64,9 @@ local function check(library)
     })
     names[980] = "External edit"
     assert(dropdown:GetValue() == "Option 980")
+    local notice = assert(window:Notify({ Title = "Saved", Duration = 0 }))
     assert(dropdown.Open())
+    assert(not notice.Panel.Visible, "Dropdown left a notification in front")
     local scroller = window.Overlay:FindFirstChild("DropdownOptions", true)
     assert(scroller and #scroller:GetChildren() <= 7, "Dropdown must bound row allocation")
     assert(scroller.CanvasSize.Y.Offset == 34000)
@@ -120,6 +122,8 @@ local function check(library)
     assert(window.Overlay:FindFirstChild("PopupShield") == nil)
     dialog:Close()
 
+    assert(not window.Popup and not window.Modal and notice.Panel.Visible)
+    notice:Dismiss()
     local accent = Color3.fromRGB(80, 120, 230)
     local scheme = { Accent = accent }
     assert(window:RegisterTheme("Periwinkle", scheme))

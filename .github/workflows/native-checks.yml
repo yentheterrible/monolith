@@ -106,4 +106,4 @@ jobs:
           path: .dev-tools/gallery
       - name: Compare native gallery
         shell: pwsh
-        run: ./tools/compare-gallery.ps1
+        run: ./tools/compare-gallery.ps1 -Renderer Linux

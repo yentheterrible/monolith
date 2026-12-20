@@ -23,6 +23,7 @@ function ContextMenu.Open(window, anchor, options)
             or type(action.Title) ~= "string"
             or action.Title == ""
             or type(action.Callback) ~= "function"
+            or (action.Selected ~= nil and type(action.Selected) ~= "boolean")
             or (action.Disabled ~= nil and type(action.Disabled) ~= "boolean")
         then
             return nil, "Invalid context action at index " .. index
@@ -64,6 +65,7 @@ function ContextMenu.Open(window, anchor, options)
     end)
     local enabled = {}
     local handlers = {}
+    local selectedPaint = {}
     for index, action in ipairs(actions) do
         local function activate()
             if scope.closed or closing or action.Disabled then
@@ -79,18 +81,44 @@ function ContextMenu.Open(window, anchor, options)
         button.Position = UDim2.fromOffset(6, 6 + (index - 1) * height)
         button.TextXAlignment = Enum.TextXAlignment.Left
         button.TextTruncate = Enum.TextTruncate.AtEnd
-        UI.New("UIPadding", button, { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) })
+        UI.New(
+            "UIPadding",
+            button,
+            { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, if action.Selected then 32 else 9) }
+        )
+        if action.Selected then
+            local mark = UI.Label(button, "✓", 0, 0, 20, height - 2, 17)
+            mark.Name = "SelectionMark"
+            mark.Position = UDim2.new(1, 6, 0, 0)
+            mark.TextXAlignment = Enum.TextXAlignment.Center
+            button.FontFace = UI.Medium
+            local function paint()
+                button.BackgroundColor3 = window.Theme:Color("Selected", UI.Color.Hover)
+                button.TextColor3 = window.Theme:Color("SelectedText", UI.Color.Text)
+                mark.TextColor3 = button.TextColor3
+            end
+            table.insert(selectedPaint, paint)
+        end
         button.Interactable = not action.Disabled
         button.Selectable = not action.Disabled
         if action.Disabled then
-            button.TextTransparency = 0.45
+            button.TextTransparency = if action.Selected then 0 else 0.45
         else
             table.insert(enabled, button)
             handlers[button] = activate
         end
     end
     UI.BindOverlay(scope, panel, window)
+    for _, repaint in ipairs(selectedPaint) do
+        window.Theme:BindColors(scope, nil, repaint)
+        repaint()
+    end
     if #enabled > 0 then
+        -- Keep native gamepad selection on actionable rows, including at the ends.
+        for index, button in ipairs(enabled) do
+            button.NextSelectionUp = enabled[(index - 2) % #enabled + 1]
+            button.NextSelectionDown = enabled[index % #enabled + 1]
+        end
         local cursor
         local function focus(index)
             cursor = index

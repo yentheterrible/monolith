@@ -2,6 +2,7 @@ local Scope = require(script.Parent.Scope)
 local UI = require(script.Parent.UI)
 local Material = require(script.Parent.Material)
 
+local TextService = game:GetService("TextService")
 local Tooltip = {}
 
 function Tooltip.Attach(window, anchor, options)
@@ -86,25 +87,71 @@ function Tooltip.Attach(window, anchor, options)
                 self:Hide()
                 return
             end
-            local viewport = window.Overlay.AbsoluteSize
+            local viewport = UI.PopupBounds(window.Overlay)
             box.Visible = viewport.X > 20 and viewport.Y > 20
             if not box.Visible then
                 return
             end
             local point, size = anchor.AbsolutePosition - window.Overlay.AbsolutePosition, anchor.AbsoluteSize
-            box.Size = UDim2.fromOffset(math.min(220, viewport.X - 16), 0)
+            local natural = TextService:GetTextSize(text, 13, Enum.Font.BuilderSans, Vector2.new(2048, 512))
+            local available = math.min(220, viewport.X - 16)
+            local single = math.ceil(natural.X * 1.08) + 20
+            local minHeight = if single <= available and natural.Y <= 17 then 21 else 28
+            label.Size = UDim2.new(1, -18, 0, minHeight)
+            box.Size = UDim2.fromOffset(math.min(available, math.max(54, single)), 0)
             local maxX = math.max(8, viewport.X - box.AbsoluteSize.X - 8)
             local maxY = math.max(8, viewport.Y - box.AbsoluteSize.Y - 8)
-            local below = point.Y + size.Y + 6
-            local y = if below <= maxY then below else point.Y - box.AbsoluteSize.Y - 6
-            box.Position = UDim2.fromOffset(math.clamp(point.X, 8, maxX), math.clamp(y, 8, maxY))
+            local width, height = box.AbsoluteSize.X, box.AbsoluteSize.Y
+            local choices = {}
+            local function consider(x, y, bias)
+                if y >= 8 and y <= maxY then
+                    table.insert(choices, { X = math.clamp(x, 8, maxX), Y = y, Cost = bias })
+                end
+            end
+            local center = point.Y + (size.Y - height) / 2
+            consider(point.X, point.Y + size.Y + 7, 0)
+            consider(point.X, point.Y - height - 7, 1)
+            consider(point.X, point.Y - height - 3, 2)
+            consider(point.X, point.Y + size.Y + 3, 2)
+            consider(point.X + size.X + 7, center, 2)
+            consider(point.X - width - 7, center, 3)
+            for dy = 1, 3 do
+                consider(point.X, point.Y + size.Y + 7 + dy * 24, 4 + dy)
+                consider(point.X, point.Y - height - 7 - dy * 24, 4 + dy)
+            end
+            local function avoid(x, y, w, h, cost)
+                for _, choice in choices do
+                    if
+                        choice.X < x + w + 2
+                        and choice.X + width > x - 2
+                        and choice.Y < y + h + 2
+                        and choice.Y + height > y - 2
+                    then
+                        choice.Cost += cost
+                    end
+                end
+            end
+            avoid(point.X, point.Y, size.X, size.Y, 10000)
+            UI.VisitContent(window, viewport, avoid)
+            local best = choices[1]
+            for _, choice in choices do
+                if choice.Cost < best.Cost then
+                    best = choice
+                end
+            end
+            box.Position = if best then UDim2.fromOffset(best.X, best.Y) else UDim2.fromOffset(8, 8)
         end
         owner:Connect(anchor:GetPropertyChangedSignal("AbsolutePosition"), position)
         owner:Connect(anchor:GetPropertyChangedSignal("AbsoluteSize"), position)
         owner:Connect(window.Overlay:GetPropertyChangedSignal("AbsoluteSize"), position)
         owner:Connect(box:GetPropertyChangedSignal("AbsoluteSize"), position)
         position()
-        window.Motion:Enter(owner, "Overlay", box, UDim2.fromOffset(0, 3))
+        task.defer(function()
+            if not owner.closed then
+                position()
+            end
+        end)
+        window.Motion:Enter(owner, "Overlay", box, UDim2.fromOffset(0, 1))
         return true
     end
     function handle:Hide()

@@ -114,6 +114,7 @@ return function(Controls, row, make)
             return if finite(value) and value >= 0 and value <= 1 then value else nil
         end)
         local track = UI.Frame(nil, 0, 0, 132, 8, C.Rule, 4)
+        track.Name = "ProgressTrack"
         local fill = UI.Frame(track, 0, 0, 0, 8, section.Window.Theme.Colors.Accent, 4)
         local number = UI.Label(nil, "", 0, 0, 48, 28, 14, C.Muted)
         number.TextXAlignment = Enum.TextXAlignment.Right
@@ -139,9 +140,10 @@ return function(Controls, row, make)
             return if type(value) == "string" and #value <= 120 then value else nil
         end)
         local pill = UI.Frame(nil, 0, 0, options.Width or 104, 25, C.Control, 8)
-        local label = UI.Label(pill, "", 5, 0, 1, 25, 13)
+        pill.BackgroundTransparency = 1
+        local label = UI.Label(pill, "", 5, 0, 1, 25, 14, C.Muted)
         label.Size = UDim2.new(1, -10, 0, 25)
-        label.TextXAlignment = Enum.TextXAlignment.Center
+        label.TextXAlignment = Enum.TextXAlignment.Right
         label.TextTruncate = Enum.TextTruncate.AtEnd
         handle.Paint = function(value)
             label.Text = value
@@ -151,6 +153,8 @@ return function(Controls, row, make)
                 return false
             end
             pill.BackgroundColor3 = color
+            pill.BackgroundTransparency = 0
+            label.TextXAlignment = Enum.TextXAlignment.Center
             return true
         end
         if typeof(options.Color) == "Color3" then
@@ -237,7 +241,11 @@ return function(Controls, row, make)
                 close,
                 section.Window.Material,
                 "Dropdown",
-                section.Window.Motion
+                section.Window.Motion,
+                nil,
+                section.Window.Root:FindFirstChild("WindowControls")
+                    or section.Window.Rail:FindFirstChild("WindowControls"),
+                if handle.SearchDescription and handle.SearchDescription ~= "" then handle.Root else nil
             )
             panel.Name = "SearchablePicker"
             if not section.Window:TrackPopup(close) then

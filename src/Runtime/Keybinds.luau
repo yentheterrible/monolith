@@ -72,7 +72,21 @@ function Keybinds.new(window)
     if not inputScope then
         inputScope = Scope.new()
         inputScope:Connect(Input.InputBegan, function(input, consumed)
-            if down[input.KeyCode] or input.KeyCode.Name == "Unknown" or input.KeyCode.Name == "None" then
+            if input.KeyCode.Name == "Unknown" or input.KeyCode.Name == "None" then
+                if input.UserInputType == Enum.UserInputType.Keyboard then
+                    for i = #managers, 1, -1 do
+                        local recording = managers[i].Recording
+                        if recording then
+                            if recording.Hint then
+                                recording.Hint("Unsupported")
+                            end
+                            break
+                        end
+                    end
+                end
+                return
+            end
+            if down[input.KeyCode] then
                 return
             end
             down[input.KeyCode] = true
@@ -177,6 +191,7 @@ function Keybinds:Register(options, scope)
         Id = options.Id,
         Title = options.Title or options.Id or "Shortcut",
         GetChord = get,
+        Tab = options.Tab,
         Callback = options.Callback,
         Available = options.Available,
         Mode = mode,
@@ -196,6 +211,7 @@ function Keybinds:Register(options, scope)
         if binding.Id then
             manager.ById[binding.Id] = nil
         end
+        manager:RefreshConflicts()
         if manager.Recording and manager.Recording.Entry == binding then
             manager:CancelCapture()
         end
@@ -209,6 +225,7 @@ function Keybinds:Register(options, scope)
             entry:Destroy()
         end)
     end
+    self:RefreshConflicts()
     return entry
 end
 
@@ -220,13 +237,13 @@ function Keybinds:CancelCapture()
     end
 end
 
-function Keybinds:Capture(entry, finish)
+function Keybinds:Capture(entry, finish, hint)
     assert(type(finish) == "function", "Capture requires a callback")
     self:CancelCapture()
     if not self:Available(entry) then
         return false
     end
-    self.Recording = { Entry = entry, Finish = finish }
+    self.Recording = { Entry = entry, Finish = finish, Hint = hint }
     return true
 end
 
@@ -256,6 +273,8 @@ function Keybinds:_began(input, consumed)
         if key then
             self.Recording = nil
             recording.Finish(if input.KeyCode == Enum.KeyCode.Escape then nil else key)
+        elseif recording.Hint then
+            recording.Hint("Add a key")
         end
         return
     end
@@ -310,22 +329,49 @@ function Keybinds:_ended(input)
     end
 end
 
-function Keybinds:List()
-    local result = {}
-    local counts = {}
-    for _, entry in ipairs(self.Entries) do
+-- Local shortcuts on mutually exclusive tabs cannot fire together.
+local function resolve(entries, update)
+    local groups = {}
+    for _, entry in entries do
         local ok, value = pcall(entry.GetChord)
         local key = if ok then Keybinds.Normalize(value) else nil
+        entry.CurrentKey = key
         if key then
-            counts[key] = (counts[key] or 0) + 1
-            table.insert(
-                result,
-                { Id = entry.Id, Title = entry.Title, Key = key, Mode = entry.Mode, Active = entry.Active }
-            )
+            local group = groups[key] or { Total = 0 }
+            local tab = entry.Tab or "Global"
+            group[tab] = (group[tab] or 0) + 1
+            group.Total += 1
+            groups[key] = group
         end
     end
-    for _, entry in ipairs(result) do
-        entry.Conflict = counts[entry.Key] > 1
+    for _, entry in entries do
+        local group = groups[entry.CurrentKey]
+        entry.Conflict = group ~= nil
+            and (if entry.Tab then group.Global ~= nil or group[entry.Tab] > 1 else group.Total > 1)
+        if update and entry.ShowConflict then
+            entry.ShowConflict(entry.Conflict)
+        end
+    end
+end
+
+function Keybinds:RefreshConflicts()
+    resolve(self.Entries, true)
+end
+
+function Keybinds:List()
+    resolve(self.Entries, false)
+    local result = {}
+    for _, entry in ipairs(self.Entries) do
+        if entry.CurrentKey then
+            table.insert(result, {
+                Id = entry.Id,
+                Title = entry.Title,
+                Key = entry.CurrentKey,
+                Mode = entry.Mode,
+                Active = entry.Active,
+                Conflict = entry.Conflict,
+            })
+        end
     end
     return result
 end

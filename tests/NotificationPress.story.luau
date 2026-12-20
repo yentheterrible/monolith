@@ -24,6 +24,10 @@ return {
         local start, urgent
         task.delay(0.4, function()
             start = button.AbsolutePosition
+            assert(
+                start.Y > status.Root.AbsolutePosition.Y + status.Root.AbsoluteSize.Y,
+                "Notification obscures playback status"
+            )
         end)
         task.delay(0.8, function()
             assert(toast.Pinned == button)

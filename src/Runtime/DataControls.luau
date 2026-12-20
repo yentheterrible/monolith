@@ -256,8 +256,9 @@ return function(Controls, row, make)
                 end)
             end
             for index, column in ipairs(columns) do
-                headers[index].Text = column.Title
-                    .. (if sortKey == column.Id then (if descending then " ↓" else " ↑") else " ↕")
+                local arrow = if sortKey == column.Id then (if descending then "↓" else "↑") else "↕"
+                local title = column.Title:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
+                headers[index].Text = title .. '  <font size="19"><b>' .. arrow .. "</b></font>"
             end
             refresh(true)
         end
@@ -280,6 +281,7 @@ return function(Controls, row, make)
                 end
                 filter()
             end, column.Width, 44)
+            button.RichText = true
             button.Position = UDim2.fromOffset(column.X, 0)
             button.BackgroundTransparency = 1
             button.FontFace = UI.Medium
@@ -501,6 +503,7 @@ return function(Controls, row, make)
                     end
                     button.UIPadding.PaddingLeft = UDim.new(0, 31 + math.min(84, record.Depth * 14))
                     button.Text = node.Title
+                    button.FontFace = if node.Id == options.Current then UI.Bold else UI.Font
                     button.BackgroundTransparency = if selected == node.Id then 0.1 else 0.65
                 end
             end
@@ -797,7 +800,8 @@ return function(Controls, row, make)
     local function state(section, options, isError)
         local scope = Scope.new()
         local handle = {}
-        local panel = UI.Frame(nil, 0, 0, 160, 38, C.Surface, 8)
+        local panel = UI.Frame(nil, 0, 0, 160, 38)
+        panel.AutomaticSize = Enum.AutomaticSize.Y
         local label = UI.Label(
             panel,
             options.Text or (if isError then "Unable to load" else "Nothing to display"),
@@ -805,13 +809,16 @@ return function(Controls, row, make)
             0,
             144,
             38,
-            13,
+            14,
             if isError then Color3.fromHex("E89A9C") else C.Muted
         )
         label.TextWrapped = true
+        label.AutomaticSize = Enum.AutomaticSize.Y
+        label.TextXAlignment = Enum.TextXAlignment.Right
         if isError then
+            label.FontFace = UI.Medium
             local function paintError(colors)
-                label.TextColor3 = colors.Error or Color3.fromHex("E89A9C")
+                label.TextColor3 = colors.Error or Color3.fromHex("FFB3B9")
             end
             section.Window.Theme:BindColors(scope, { Error = true }, paintError)
             paintError(section.Window.Theme.Colors)

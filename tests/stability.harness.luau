@@ -78,13 +78,34 @@ local function check(library)
         local label = window.Overlay:FindFirstChild("MonolithTooltip"):FindFirstChildWhichIsA("TextLabel")
         assert(label.TextColor3 == (window:GetTheme().Text or Color3.fromHex("EDEEF0")))
         tip:Destroy()
+        local gui = game:GetService("GuiService")
+        gui.SelectedObject = box
         local context = assert(window:OpenContextMenu(box, {
-            Actions = { { Title = "Restore", Callback = function() end } },
+            Actions = {
+                {
+                    Title = "Current",
+                    Selected = true,
+                    Disabled = true,
+                    Callback = function()
+                        error("Disabled action")
+                    end,
+                },
+                { Title = "Restore", Callback = function() end },
+                { Title = "Save", Callback = function() end },
+            },
         }))
         local restore = assert(window.Overlay:FindFirstChild("Restore", true))
         assert(window:UseTheme(if preset == "Light" then "OLED" else "Light"))
         assert(restore.TextColor3 == window:GetTheme().Text)
+        local current = restore.Parent.Current
+        assert(not current.Selectable and not current.Interactable and current.SelectionMark.Visible)
+        assert(gui.SelectedObject == restore)
+        assert(restore.NextSelectionDown == restore.Parent.Save and restore.Parent.Save.NextSelectionUp == restore)
+        assert(restore.Parent.Save.NextSelectionDown == restore and restore.NextSelectionUp == restore.Parent.Save)
+        gui.SelectedObject = restore.NextSelectionDown
         context.Close()
+        assert(gui.SelectedObject == box)
+        gui.SelectedObject = nil
         local dialog = assert(window:Dialog({ Title = "Restore profile?" }))
         local notice = assert(window:Notify({ Title = "Saving", Duration = 0, Progress = 0.5 }))
         assert(window:UseTheme(preset))

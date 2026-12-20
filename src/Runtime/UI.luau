@@ -548,6 +548,56 @@ function UI.PointerGesture(scope, target, begin)
 end
 
 -- Overlay coordinates exclude the top inset, keyboard coordinates do not.
+-- Visit clipped text and interactive regions only when an overlay is placed.
+-- Bound work for deep or custom windows, even if every page is populated.
+function UI.VisitContent(window, bounds, protect)
+    local root, origin = window.Root, window.Overlay.AbsolutePosition
+    local remaining = 512
+    local function scan(parent, low, high)
+        for _, node in parent:GetChildren() do
+            if remaining <= 0 then
+                return
+            end
+            remaining -= 1
+            if not node:IsA("GuiObject") or not node.Visible then
+                continue
+            end
+            local pos = node.AbsolutePosition - origin
+            local extent = pos + node.AbsoluteSize
+            local start = Vector2.new(math.max(low.X, pos.X), math.max(low.Y, pos.Y))
+            local finish = Vector2.new(math.min(high.X, extent.X), math.min(high.Y, extent.Y))
+            if finish.X > start.X and finish.Y > start.Y then
+                local input = node:IsA("TextBox") or (node:IsA("GuiButton") and node.Interactable)
+                local label = node:IsA("TextLabel") and node.Text ~= "" and node.TextTransparency < 1
+                if
+                    node.Name == "ChartDrawing"
+                    or node.Name == "ProgressTrack"
+                    or node.Name == "WindowControls"
+                    or (node:IsA("GuiButton") and (node.Name == "Back" or node.Name == "Forward"))
+                then
+                    protect(start.X, start.Y, finish.X - start.X, finish.Y - start.Y, 500)
+                elseif input or label then
+                    if label and node.TextBounds.X > 0 then
+                        local pad = math.max(0, node.AbsoluteSize.X - node.TextBounds.X)
+                        local offset = if node.TextXAlignment == Enum.TextXAlignment.Left
+                            then 0
+                            elseif node.TextXAlignment == Enum.TextXAlignment.Center then pad / 2
+                            else pad
+                        start = Vector2.new(math.max(start.X, pos.X + offset), start.Y)
+                        finish = Vector2.new(math.min(finish.X, pos.X + offset + node.TextBounds.X), finish.Y)
+                    end
+                    local weight = if input then 75 elseif node.TextSize >= 17 then 45 else 14
+                    protect(start.X, start.Y, finish.X - start.X, finish.Y - start.Y, weight)
+                end
+            elseif node.ClipsDescendants then
+                continue
+            end
+            scan(node, if node.ClipsDescendants then start else low, if node.ClipsDescendants then finish else high)
+        end
+    end
+    scan(root, Vector2.zero, bounds)
+end
+
 function UI.PopupBounds(host)
     local bounds = host.AbsoluteSize
     if Input.OnScreenKeyboardVisible and Input.OnScreenKeyboardSize.Y > 0 then
@@ -560,10 +610,11 @@ function UI.PopupBounds(host)
     return bounds
 end
 
-function UI.Popup(host, anchor, width, height, close, material, role, motion, owner, avoid)
+function UI.Popup(host, anchor, width, height, close, material, role, motion, owner, avoid, row)
     local scope = Scope.new()
     local cover = UI.New("TextButton", host, {
         Name = "PopupShield",
+        ZIndex = 12,
         Size = UDim2.fromScale(1, 1),
         Text = "",
         AutoButtonColor = false,
@@ -577,7 +628,8 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
     local destination, dismissing
     local inset, gap = UI.Metrics.PopupInset, UI.Metrics.PopupGap
     if role == "Dialog" and width > height then
-        inset = math.max(inset, 16)
+        -- Keep the 44 px targets intact when 12 px of clearance fits.
+        inset = math.max(inset, 12)
     end
     local function position()
         local bounds = UI.PopupBounds(cover)
@@ -589,12 +641,31 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
         local anchorOffset = anchor.AbsolutePosition - cover.AbsolutePosition
         local scaledWidth, scaledHeight = width * factor, height * factor
         local x = anchorOffset.X + anchor.AbsoluteSize.X - scaledWidth
-        local below = anchorOffset.Y + anchor.AbsoluteSize.Y + gap
-        local above = anchorOffset.Y - scaledHeight - gap
+        -- Include wrapped descriptions and stacked controls in the exclusion area.
+        local rowTop = if row then row.AbsolutePosition.Y - cover.AbsolutePosition.Y else anchorOffset.Y
+        local rowBottom = rowTop + (if row then row.AbsoluteSize.Y else anchor.AbsoluteSize.Y)
+        local fieldEnd = anchorOffset.Y + anchor.AbsoluteSize.Y
+        local below = math.max(rowBottom, fieldEnd) + gap
+        -- On stacked rows the padding below the field is usable space.
+        if
+            row
+            and anchorOffset.Y > (rowTop + rowBottom) / 2
+            and below + scaledHeight > bounds.Y - inset
+            and fieldEnd + gap + scaledHeight <= bounds.Y - inset
+        then
+            below = fieldEnd + gap
+        end
+        local above = math.min(rowTop, anchorOffset.Y) - scaledHeight - gap
         local y = below
         if below + scaledHeight > bounds.Y - inset then
-            local left = anchorOffset.X - scaledWidth - gap
-            local right = anchorOffset.X + anchor.AbsoluteSize.X + gap
+            local rowX = if row then row.AbsolutePosition.X - cover.AbsolutePosition.X else anchorOffset.X
+            local left = rowX - scaledWidth - gap
+            local right = rowX + (if row then row.AbsoluteSize.X else anchor.AbsoluteSize.X) + gap
+            if above < inset and left < inset and right + scaledWidth > bounds.X - inset then
+                -- A full-height menu on a small screen may only fit beside the field.
+                left = anchorOffset.X - scaledWidth - gap
+                right = anchorOffset.X + anchor.AbsoluteSize.X + gap
+            end
             if above < inset and (left >= inset or right + scaledWidth <= bounds.X - inset) then
                 x = if left >= inset then left else right
                 -- Align the nearest ends when opening beside a touch field.
@@ -668,6 +739,10 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
     scope:Connect(cover:GetPropertyChangedSignal("AbsoluteSize"), position)
     scope:Connect(anchor:GetPropertyChangedSignal("AbsolutePosition"), position)
     scope:Connect(anchor:GetPropertyChangedSignal("AbsoluteSize"), position)
+    if row then
+        scope:Connect(row:GetPropertyChangedSignal("AbsolutePosition"), position)
+        scope:Connect(row:GetPropertyChangedSignal("AbsoluteSize"), position)
+    end
     if owner then
         scope:Connect(owner:GetPropertyChangedSignal("AbsolutePosition"), position)
         scope:Connect(owner:GetPropertyChangedSignal("AbsoluteSize"), position)
@@ -689,7 +764,11 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
         end
     end)
     scope:Connect(Input.InputBegan, function(input)
-        if not dismissing and input.KeyCode == Enum.KeyCode.Escape and not Input:GetFocusedTextBox() then
+        if
+            not dismissing
+            and (input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB)
+            and not Input:GetFocusedTextBox()
+        then
             close()
         end
     end)

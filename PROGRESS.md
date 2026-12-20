@@ -125,3 +125,28 @@ Resume from `codex/monolith-ui-refinements` at implementation commit `79aed26`. 
 - Windows passed `pwsh -NoProfile -File tools/check-native.ps1 -StrictTypes` with 8 emulator runs and 110 offline native renders, including bundle verification. All 13 showcase replay checkpoints passed. `node tools/gallery.mjs inspect` passed.
 - `node tools/gallery.mjs check` still fails exact image comparison at Monolith-Hub. All 23 revised Windows images differ from Windows main, and neither Windows set matches the pinned Linux hashes. Review pixel differences on Linux with `source tools/cloud-env.sh` and `node tools/gallery.mjs check` before considering any reference update.
 - Remaining work includes checking controller focus, simultaneous touches, key clearing and unsupported input, safe areas, and performance in Studio and on physical devices. Review edge positioning and package the updated evidence. The earlier preview ZIP predates this pass. Local Windows captures are under `.dev-tools/refine/next`, `.dev-tools/notify/review`, and `.dev-tools/checks`. They are generated artifacts outside Git.
+
+### Local follow-up to c462e81
+
+- Notifications now yield to popups and dialogs, including the bottom-right editor where a persistent message covered Apply. The four-corner replay checked 24 states with no overlaps. Holding Resume while the queue changed kept the action in place on desktop, tablet and landscape.
+- The 320 × 568 color editor now fits six 44 × 44 numeric fields. Confirmed preset selection, Apply and Cancel in offline renders. Key capture supports opt-in clearing and reports pending modifiers and unsupported keys.
+- Windows passed `pwsh -NoProfile -File tools/check-native.ps1 -StrictTypes`, all 13 showcase replay checkpoints and `node tools/gallery.mjs inspect`. Exact matching still fails on Monolith-Hub. No baseline was updated.
+- [CI for c462e81](https://github.com/yentheterrible/monolith/actions/runs/50656786712) passed Windows verification and Linux rendering. The image comparison failed. All 23 Linux images differ from the pin, with less than 1% of pixels affected in 20 scenes. The largest change is the resized landscape editor. Review the differences before any baseline decision. The local changes above have only been checked on Windows.
+- Studio, physical touch and controller hardware, safe areas and live performance still require testing.
+
+
+### Functional polish after the second review
+
+- The local branch continues from c462e81. Runtime changes cover overlays, notification completion and queue counts, keyboard states, compact color editing, feedback and table headings. Material.SurfaceLighting is opt-in. Session settings enables it. The four film stories retain their compositions.
+- Windows passed `node tools/bundle.mjs --check`, `pwsh -NoProfile -File tools/check-native.ps1 -StrictTypes` (8 emulator runs, 110 renders), `node tools/gallery.mjs check` and `node tools/gallery.mjs inspect`. The 13 showcase checkpoints, 15 overlay scenarios, 24 corner cases and 708 queue frames passed offline.
+- The old Linux regression pin and public artwork are preserved. See docs/release-verification.md for the new platform manifest and five reviewed PNG fixtures in tests/gallery-reviewed. The comparison rejected both stale candidates. The mixed comparator exercise used 18 historical Linux images and five Windows fixtures. It does not certify a fresh Linux build.
+- No remote changes. After review, validate this revision on configured Ubuntu with `source tools/cloud-env.sh` and `node tools/gallery.mjs check`. Inspect any mismatched channels before adopting Linux pins. Live Studio, safe areas, touch and controller hardware remain outstanding.
+
+
+### Final local release pass
+
+- Continued from the updated local polish files. Removed portrait suppression, applied touch safe-area fitting in both orientations and verified minimized state through rotation. Added a launcher restoration regression case.
+- Measured compact tooltip geometry keeps all three Spectre presets clear of the metric labels and values. Stacked dropdowns can use bottom padding for clearance. Universal supplies the active item to the shared context-menu selection API. Disabled current actions stay checked and are skipped by the directional selection links.
+- Compact commands keep complete words and differentiating suffixes where possible. Notification counts specify queued items. Shortcut feedback and the public list share the same tab and global conflict rules.
+- Windows strict checks and bundle, eight runtime suites, 111 scenes and 23 gallery captures passed. On Debian Linux in a local VM, eight runtime suites, 111 scenes and all 23 gallery captures also passed. Host checks validated the Linux artifacts. No comparison pins or published artwork changed in this pass.
+- Further local checks covered 13 showcase checkpoints, 15 interaction scenarios, 24 overlay positions, portrait interactions and four press-and-release layouts. Studio, physical devices and hosted Ubuntu CI remain unverified. See docs/release-verification.md. No remote changes.

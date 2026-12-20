@@ -146,7 +146,12 @@ try {
         }
     }
     foreach ($viewport in @('390x844', '320x568')) {
-        $captures += @{ Story = 'TopbarLauncher'; Size = $viewport; Device = 'touch'; Play = $true; PortraitHidden = $true; Name = "Portrait-Hidden-$viewport" }
+        $captures += @{ Story = 'TopbarLauncher'; Size = $viewport; Device = 'touch'; Play = $true; Portrait = $true; Name = "Portrait-$viewport" }
+    }
+    $captures += @{
+        Story = 'TopbarLauncher'; Size = '320x568'; Device = 'touch'; Play = $true; Portrait = $true
+        Name = 'Portrait-Restore'; Controls = @{ Minimized = $true }; Time = '1.3'
+        Actions = 'tests/portrait-restore.actions.json'
     }
     foreach ($viewport in @('844x390')) {
         $captures += @{
@@ -271,9 +276,22 @@ try {
                 throw "Expected the original sidebar inset in $destination"
             }
         }
-        if ($capture.PortraitHidden) {
-            $shown = $scene.nodes | Where-Object { $_.visible -and $_.name -in @('MonolithWindow', 'MonolithLauncher') }
-            if ($shown) { throw "Expected portrait to hide Monolith in $destination" }
+        if ($capture.Portrait) {
+            $dimensions = $capture.Size -split 'x'
+            foreach ($id in @('MonolithWindow', 'MonolithLauncher', 'ToggleNavigation', 'Workspace name')) {
+                $item = $scene.nodes | Where-Object { $_.visible -and ($_.name -eq $id -or $_.props.text -eq $id) } | Select-Object -First 1
+                if (!$item) { throw "Missing $id in $destination" }
+                $x, $y, $w, $h = $item.rect
+                $top = if ($id -eq 'MonolithLauncher') { 0 } else { 58 }
+                $bottom = if ($id -eq 'MonolithLauncher') { 58 } else { [int]$dimensions[1] }
+                if ($w -le 0 -or $h -le 0 -or $x -lt 0 -or $y -lt $top -or
+                    $x + $w -gt [int]$dimensions[0] -or $y + $h -gt $bottom) {
+                    throw "$id outside usable bounds in $destination"
+                }
+                if ($id -in @('ToggleNavigation','MonolithLauncher') -and ($w -lt 44 -or $h -lt 44)) {
+                    throw "Small portrait touch target for $id in $destination"
+                }
+            }
         }
         if ($capture.DialogScrolled) {
             $body = $scene.nodes | Where-Object { $_.name -eq 'DialogDescriptionScroll' -and $_.visible }

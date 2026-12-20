@@ -231,10 +231,18 @@ return function(Controls, row, make)
                 local dot = UI.Frame(indicator, 3, 3, 8, 8, section.Window.Theme.Colors.Accent, 4)
                 bead = dot
             end
-            local hover = false
+            local hover, focused = false, false
+            local rim = UI.New("UIStroke", button, {
+                Name = "FocusRim",
+                ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+                Thickness = 1.5,
+                Enabled = false,
+            })
             local function render()
                 local selected = handle:GetValue() == choice.Id
                 local disabled = not button.Interactable
+                rim.Enabled = focused and not disabled
+                rim.Color = role("Focus", C.Focus)
                 local accent = role("Accent", C.Accent)
                 local color = if selected
                     then role("Selected", role("AccentSurface", C.Hover))
@@ -243,14 +251,15 @@ return function(Controls, row, make)
                     button,
                     color,
                     if selected then color:Lerp(accent, 0.14) else role("Hover", C.Hover),
-                    if selected then color:Lerp(accent, 0.28) else role("Pressed", C.Edge),
+                    if selected then color:Lerp(accent, 0.32) else role("Pressed", C.Edge):Lerp(accent, 0.18),
                     window.Motion
                 )
                 -- Keep the opacity transition separate from press feedback.
                 window.Motion:Play(scope, "Hover", button, {
                     BackgroundTransparency = if disabled
                         then (if selected then 0.38 elseif segmented then 0.72 else 1)
-                        elseif selected or hover then 0.05
+                        elseif selected then 0.05
+                        elseif hover then 0.17
                         elseif segmented then 0.45
                         else 1,
                 }, nil, label)
@@ -265,6 +274,14 @@ return function(Controls, row, make)
                 bead.BackgroundColor3 = if disabled then label.TextColor3 else accent
                 bead.BackgroundTransparency = 0
             end
+            scope:Connect(button.SelectionGained, function()
+                focused = true
+                render()
+            end)
+            scope:Connect(button.SelectionLost, function()
+                focused = false
+                render()
+            end)
             scope:Connect(button.MouseEnter, function()
                 hover = button.Interactable
                 render()

@@ -419,20 +419,6 @@ function Window.new(parent, options)
     navToggle.ZIndex = 4
     window.NavToggle = navToggle
     local function layout(compact, landscape)
-        local viewport = (if geometry then geometry.Surface else surface).AbsoluteSize
-        local portrait = viewport.X <= viewport.Y
-            and (Mobile.IsTouch() or (geometry and geometry.TouchMode == "Portrait"))
-        if window.PortraitHidden ~= portrait then
-            window.PortraitHidden = portrait
-            surface.Visible = not portrait
-            if portrait and window.Keybinds then
-                window.Keybinds:Cancel()
-            end
-            if window.Launcher then
-                window.Launcher:Refresh()
-            end
-        end
-
         -- On short touch screens an unbranded rail adds no information.
         -- Put tabs in the title row and leave branded and searchable rails intact.
         local inline = landscape
@@ -650,24 +636,24 @@ function Window.new(parent, options)
     end)
     window.Geometry = geometry
     local screen = if owner:IsA("ScreenGui") then owner else owner:FindFirstAncestorWhichIsA("ScreenGui")
-    local function fitLandscapeSurface()
+    local function fitTouchSurface()
         if owner == parent and screen then
-            Mobile.FitLandscapeSurface(surface, owner, screen)
+            Mobile.FitTouchSurface(surface, owner, screen)
         end
     end
     if owner == parent and screen then
-        scope:Connect(owner:GetPropertyChangedSignal("AbsoluteSize"), fitLandscapeSurface)
-        scope:Connect(owner:GetPropertyChangedSignal("AbsolutePosition"), fitLandscapeSurface)
+        scope:Connect(owner:GetPropertyChangedSignal("AbsoluteSize"), fitTouchSurface)
+        scope:Connect(owner:GetPropertyChangedSignal("AbsolutePosition"), fitTouchSurface)
         if screen ~= owner then
-            scope:Connect(screen:GetPropertyChangedSignal("AbsoluteSize"), fitLandscapeSurface)
-            scope:Connect(screen:GetPropertyChangedSignal("AbsolutePosition"), fitLandscapeSurface)
+            scope:Connect(screen:GetPropertyChangedSignal("AbsoluteSize"), fitTouchSurface)
+            scope:Connect(screen:GetPropertyChangedSignal("AbsolutePosition"), fitTouchSurface)
         end
-        scope:Connect(screen:GetPropertyChangedSignal("ScreenInsets"), fitLandscapeSurface)
+        scope:Connect(screen:GetPropertyChangedSignal("ScreenInsets"), fitTouchSurface)
         local ok, signal = pcall(GuiService.GetPropertyChangedSignal, GuiService, "TopbarInset")
         if ok then
-            scope:Connect(signal, fitLandscapeSurface)
+            scope:Connect(signal, fitTouchSurface)
         end
-        fitLandscapeSurface()
+        fitTouchSurface()
     end
     geometry:Layout()
     scope:Connect(window.Nav:GetPropertyChangedSignal("AbsoluteWindowSize"), function()
@@ -679,7 +665,7 @@ function Window.new(parent, options)
         local ok, signal = pcall(Input.GetPropertyChangedSignal, Input, property)
         if ok then
             scope:Connect(signal, function()
-                fitLandscapeSurface()
+                fitTouchSurface()
                 geometry:Layout()
             end)
         end
@@ -1415,6 +1401,7 @@ function Window:AcquireModal(close)
         return nil, "Window is destroyed"
     end
     self.Modal = close
+    self.Notifications:_layout()
     if self.Keybinds then
         self.Keybinds:Cancel()
     end
@@ -1424,6 +1411,7 @@ function Window:AcquireModal(close)
     return function()
         if self.Modal == close then
             self.Modal = nil
+            self.Notifications:_advance()
         end
     end
 end
@@ -1433,6 +1421,7 @@ function Window:_closeModal()
     self.Modal = nil
     if close then
         local ok, reason = pcall(close)
+        self.Notifications:_advance()
         if not ok then
             warn("[Monolith] Modal cleanup: " .. tostring(reason))
         end
@@ -1479,6 +1468,7 @@ function Window:TrackPopup(close)
     end
     local previous = self.Popup
     self.Popup = close
+    self.Notifications:_layout()
     if previous and previous ~= close then
         previous()
     end
@@ -1488,6 +1478,7 @@ end
 function Window:UntrackPopup(close)
     if self.Popup == close then
         self.Popup = nil
+        self.Notifications:_advance()
     end
 end
 
@@ -1496,11 +1487,12 @@ function Window:_closePopup()
     self.Popup = nil
     if close then
         close()
+        self.Notifications:_advance()
     end
 end
 
 function Window:IsVisible()
-    return self.Visible and not self.PortraitHidden and not self.Closing and not self.Scope.closed
+    return self.Visible and not self.Closing and not self.Scope.closed
 end
 
 function Window:SetVisible(visible)
@@ -1702,6 +1694,9 @@ function Window:_show(tab)
     local previous = self.Active
     self:_fitFocusedInput(true)
     self.Active = tab
+    if self.Notifications then
+        self.Notifications.Reposition()
+    end
     for _, entry in ipairs(self.Tabs) do
         entry.Page.Visible = entry == tab
         entry.Paint()

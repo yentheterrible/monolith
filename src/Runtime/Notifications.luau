@@ -37,6 +37,21 @@ function Notifications.new(window)
     window.Scope:Connect(window.Overlay:GetPropertyChangedSignal("Visible"), function()
         self:_layout()
     end)
+    local function reposition()
+        if self.Closed or #self.Active == 0 or self.PendingLayout then
+            return
+        end
+        self.PendingLayout = true
+        task.defer(function()
+            self.PendingLayout = false
+            if not self.Closed then
+                self:_layout()
+            end
+        end)
+    end
+    window.Scope:Connect(window.Root:GetPropertyChangedSignal("AbsolutePosition"), reposition)
+    window.Scope:Connect(window.Root:GetPropertyChangedSignal("AbsoluteSize"), reposition)
+    self.Reposition = reposition
     return self
 end
 
@@ -129,8 +144,85 @@ function Notifications:_exit(item)
     end)
 end
 
+-- Rank a fixed set of placements on layout changes only. Ignore hidden pages
+-- and clipped rows. Explicit protected controls take precedence over chrome.
+local function placement(window, active, limit, bounds, width, height, preferredTop)
+    local origin = window.Overlay.AbsolutePosition
+    local root = window.Root
+    local p, size = root.AbsolutePosition - origin, root.AbsoluteSize
+    local center = math.round((bounds.X - width) / 2)
+    local far = bounds.X - width - 16
+    local choices = {}
+    local function add(x, top, gap)
+        x = math.clamp(x, 8, math.max(8, bounds.X - width - 8))
+        local y = if top then gap else bounds.Y - gap - height
+        if y < 7 or y + height > bounds.Y - 7 then
+            return
+        end
+        table.insert(choices, { X = x, Y = y, Top = top, Gap = gap, Cost = 0 })
+    end
+    if preferredTop then
+        add(center, true, 8)
+    end
+    add(far, false, 16)
+    add(far, true, 16)
+    add(math.round(p.X + size.X * 0.6 - width / 2), true, 12)
+    add(center, true, 10)
+    add(16, false, 16)
+    add(16, true, 16)
+    add(center, false, 10)
+    local function protect(x, y, w, h, weight)
+        for _, c in choices do
+            if c.X < x + w + 4 and c.X + width > x - 4 and c.Y < y + h + 4 and c.Y + height > y - 4 then
+                c.Cost += weight
+            end
+        end
+    end
+    for i, item in ipairs(active) do
+        if i > limit then
+            break
+        end
+        local avoid = item.Avoid
+        if avoid and avoid.Parent and avoid.Visible then
+            local offset = avoid.AbsolutePosition - origin
+            protect(offset.X, offset.Y, avoid.AbsoluteSize.X, avoid.AbsoluteSize.Y, 100000)
+        end
+    end
+    local first = choices[1]
+    if not first or (first.Cost == 0 and (first.X >= p.X + size.X + 4 or first.Y >= p.Y + size.Y + 4)) then
+        return preferredTop, if preferredTop then center else 16, if preferredTop then 8 else 16
+    end
+    UI.VisitContent(window, bounds, protect)
+    if preferredTop then
+        for _, choice in choices do
+            if not choice.Top then
+                choice.Cost += 8
+            end
+        end
+    end
+    local best = first
+    for _, choice in choices do
+        if choice.Cost < best.Cost then
+            best = choice
+        end
+    end
+    return best.Top, bounds.X - best.X - width, best.Gap
+end
+
 function Notifications:_layout()
     if #self.Active == 0 then
+        return
+    end
+    -- A shield owns input for the whole window. Keep pending alerts and their
+    -- remaining lifetimes intact until the popup or modal releases that input.
+    if self.Window.Modal or self.Window.Popup or not self.Window.Overlay.Visible or not self.Window.Surface.Visible then
+        for _, item in ipairs(self.Active) do
+            item.Pinned = nil
+            item.Panel.Visible = false
+            if item.UpdateTimer then
+                item.UpdateTimer(false)
+            end
+        end
         return
     end
     local bounds = self.Window.Overlay.AbsoluteSize
@@ -143,12 +235,14 @@ function Notifications:_layout()
         end
     end
     local height = 0
+    local pending = math.max(0, #self.Active - limit) + #self.Queue
     local leaving = next(self.Exits) ~= nil
     for index, item in ipairs(self.Active) do
         local visible = index <= limit and (not leaving or item.Panel.Visible)
         item.Panel.Visible = visible
+        item.ShowCount(if index == 1 then pending else 0)
         if item.UpdateTimer then
-            item.UpdateTimer(visible and self.Window.Surface.Visible and self.Window.Overlay.Visible)
+            item.UpdateTimer(visible)
         end
         if index <= limit then
             height += item.Height + 8
@@ -172,24 +266,8 @@ function Notifications:_layout()
     local scale = math.clamp(math.min((bounds.X - 32) / 320, available / height), 0.1, 1)
     local inset, right = 16, 16
     if not (launcher and launcher.Visible) then
-        -- A single banner above the content leaves landscape charts reachable.
-        top = Mobile.IsTouch() and bounds.Y < 560 and bounds.X > bounds.Y
-        if top then
-            -- Center short-screen banners between the title and window controls.
-            right = math.max(16, math.round((bounds.X - 320 * scale) / 2))
-        end
-        local first = self.Active[1]
-        local avoid = first.Avoid
-        if not top and avoid and avoid.Parent and avoid.Visible then
-            local offset = avoid.AbsolutePosition - self.Window.Overlay.AbsolutePosition
-            if
-                offset.X + avoid.AbsoluteSize.X > bounds.X - 336
-                and offset.Y + avoid.AbsoluteSize.Y > bounds.Y - height - inset
-                and offset.Y >= height + 24
-            then
-                inset = math.max(inset, bounds.Y - offset.Y + 10)
-            end
-        end
+        local short = Mobile.IsTouch() and bounds.Y < 560 and bounds.X > bounds.Y
+        top, right, inset = placement(self.Window, self.Active, limit, bounds, 320 * scale, (height - 8) * scale, short)
     end
     local y = if top then inset else -inset
     local drift = 0
@@ -291,6 +369,15 @@ function Notifications:_mount(item)
     description.TextWrapped = true
     description.TextYAlignment = Enum.TextYAlignment.Top
     description.TextTruncate = Enum.TextTruncate.AtEnd
+    local count = UI.Label(panel, "", 188, 10, 78, 24, 13, C.Muted)
+    count.Name = "NotificationQueueCount"
+    count.TextXAlignment = Enum.TextXAlignment.Right
+    count.Visible = false
+    item.ShowCount = function(n)
+        count.Visible = n > 0
+        count.Text = if n > 0 then n .. " queued" else ""
+        title.Size = UDim2.fromOffset(textWidth - (if n > 0 then 80 else 0), 24)
+    end
     local close = UI.Button(scope, panel, "", function()
         item:Dismiss()
     end, 44, 44)
@@ -301,7 +388,7 @@ function Notifications:_mount(item)
     local function guard(button)
         local held, over, selected = false, false, false
         local function sync()
-            if scope.closed or not item.Panel then
+            if scope.closed or not item.Panel or not item.Panel.Visible then
                 return
             end
             local pinned = held or over or selected
@@ -402,6 +489,7 @@ function Notifications:_mount(item)
         UI.TintIcon(icon, tint)
         UI.TintIcon(closeIcon, window.Theme:Color("MutedIcon", window.Theme:Color("Muted", C.Muted)))
         progress.BackgroundColor3 = tint
+        count.TextColor3 = window.Theme:Color("Muted", C.Muted)
         title.TextColor3 = window.Theme:Color("Text", C.Text)
         description.TextColor3 = window.Theme:Color("Muted", C.Muted)
     end
@@ -423,6 +511,7 @@ function Notifications:_mount(item)
         local singleLine = body == 0 and not item.Action
         local center = if singleLine then (if track.Visible then 23 else 29) else 22
         title.Position = UDim2.fromOffset(textLeft, center - 12)
+        count.Position = UDim2.fromOffset(188, center - 12)
         close.Position = UDim2.fromOffset(272, center - 22)
         if iconSlot then
             iconSlot.Position = UDim2.fromOffset(15, center - 12)
@@ -464,7 +553,26 @@ function Notifications:_mount(item)
         UI.New("UIPadding", action, { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) })
         paint()
     end
+    item.ShowSuccess = function()
+        if iconSlot then
+            iconSlot:Destroy()
+        end
+        iconSlot = UI.Frame(panel, 15, 10, 24, 24)
+        icon = drawSymbol(iconSlot, "lucide:check", colors.Success, 17)
+        textLeft, textWidth = 44, 222
+        title.Text = item.Title
+        description.Text = ""
+        body, contentHeight = 0, 46
+        track.Visible = false
+        paint()
+        placeContent()
+        self:_layout()
+    end
     table.insert(self.Active, item)
+    if item.Avoid then
+        scope:Connect(item.Avoid:GetPropertyChangedSignal("AbsolutePosition"), self.Reposition)
+        scope:Connect(item.Avoid:GetPropertyChangedSignal("AbsoluteSize"), self.Reposition)
+    end
     if item.Duration > 0 then
         local timer, started
         local remaining = item.Duration
@@ -588,12 +696,28 @@ function Notifications:Push(options)
         Scope = Scope.new(),
     }
     function item.SetProgress(notice, value)
-        if notice.Scope.closed or not validProgress(value) then
+        if notice.Scope.closed or notice.Completed or not validProgress(value) then
             return false
         end
         notice.Progress = value
         if notice.PaintProgress then
             notice.PaintProgress()
+        end
+        return true
+    end
+    -- Finish a progress-only task in its existing queue slot and retain its
+    -- lifetime. An action must be dismissed explicitly by its owner.
+    function item.Complete(notice, title)
+        if notice.Scope.closed or notice.Progress == nil or notice.Action or type(title) ~= "string" or title == "" then
+            return false
+        end
+        notice.Title, notice.Description, notice.Kind = title, "", "Success"
+        notice.Progress, notice.Icon, notice.Completed = nil, nil, true
+        if notice.Record then
+            notice.Record.Title, notice.Record.Description, notice.Record.Kind = title, "", "Success"
+        end
+        if notice.ShowSuccess then
+            notice.ShowSuccess()
         end
         return true
     end
@@ -610,6 +734,7 @@ function Notifications:Push(options)
         manager:_exit(notice)
         notice.Scope:Destroy()
         notice.PaintProgress = nil
+        notice.ShowCount, notice.ShowSuccess, notice.Record = nil, nil, nil
         notice.Action = nil
         notice.Pinned = nil
         notice.Avoid = nil
@@ -627,7 +752,11 @@ function Notifications:Push(options)
     if item.Error then
         return nil, item.Error
     end
-    table.insert(self.History, 1, { Title = item.Title, Description = item.Description, Kind = item.Kind })
+    item.Record = { Title = item.Title, Description = item.Description, Kind = item.Kind }
+    table.insert(self.History, 1, item.Record)
+    if #self.Active == 1 then
+        self.Reposition()
+    end
     if #self.History > 50 then
         table.remove(self.History)
     end

@@ -129,6 +129,7 @@ return {
             readings[i] = text(summary, "", x, 84, 96, 44, 27, white, "Bold")
         end
         local chosen = blue
+        local rings = {}
         local preset = {}
         local configurations = { { 2, 4, 11 }, { 3, 8, 16 }, { 1, 2, 5 } }
         local titles = { "Classic", "Open", "Micro" }
@@ -137,6 +138,9 @@ return {
         local function paint()
             for i, slider in sliders do
                 readings[i].Text = slider:GetValue() .. " px"
+            end
+            for hex, ring in rings do
+                ring.Enabled = string.upper(chosen) == string.upper(hex)
             end
             visible.TextColor3 = Color3.fromHex(chosen):Lerp(Color3.new(1, 1, 1), 0.56)
             mode.Text = "Custom · " .. titles[basePreset]
@@ -167,7 +171,7 @@ return {
         hud:Toggle({ Title = "Hit indicator", Default = true })
         hud:Toggle({ Title = "Damage numbers", Default = false })
         local input = group(236, "Input", "mouse-pointer-2")
-        input:Keybind({ Title = "Focus", Default = Enum.KeyCode.F })
+        input:Keybind({ Title = "Focus key", Default = Enum.KeyCode.F })
         input:Toggle({ Title = "Hold to focus", Default = true })
         local assist = group(360, "Accessibility", "contrast")
         hudContrast = assist:Toggle({
@@ -210,9 +214,17 @@ return {
         setPreset(1)
         text(main, "Quick colors", 267, 437, 130, 30, 14, muted, "Medium")
         for i, hex in { blue, "5EE6C8", "D2F568", "FFD580", "FF7C86", "CA97FF", "F4F6FF" } do
-            button(main, "Hue" .. i, 414 + (i - 1) * 28, 443, 18, 18, hex, 9, function()
+            local quick = button(main, "Hue" .. i, 414 + (i - 1) * 28, 443, 18, 18, hex, 9, function()
                 picker:SetValue(Color3.fromHex(hex))
             end)
+            local rim = box(quick, -3, -3, 24, 24, "000000", 12)
+            rim.BackgroundTransparency = 1
+            local ring = Instance.new("UIStroke")
+            ring.Color = Color3.fromHex(white)
+            ring.Thickness = 1.5
+            ring.Enabled = hex == blue
+            ring.Parent = rim
+            rings[hex] = ring
         end
         if props.controls.Detail then
             setPreset(2)

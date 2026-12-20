@@ -267,14 +267,15 @@ return {
         local quests = K.section(tabs[3], pages[3], 0, 0, 356)
         local tree = quests:TreeView({
             Title = "Quest journal",
+            Current = "vault",
             Nodes = {
                 {
                     Id = "main",
                     Title = "Story • The sunken city",
                     Children = {
-                        { Id = "gate", Title = "Done · Open the eastern gate" },
-                        { Id = "shards", Title = "Done · Collect three sigil shards" },
-                        { Id = "vault", Title = "Active · Return to the vault" },
+                        { Id = "gate", Title = "✓  Open the eastern gate" },
+                        { Id = "shards", Title = "✓  Collect three sigil shards" },
+                        { Id = "vault", Title = "Next  ·  Return to the vault" },
                     },
                 },
                 {
@@ -287,7 +288,7 @@ return {
         })
         tree:SetExpanded("main", true)
         local tracker = K.section(tabs[3], pages[3], 374, 0, 290)
-        tracker:Progress({ Title = "Story · 2 of 3", Default = 2 / 3 })
+        tracker:Progress({ Title = "Story · 2 of 3 complete", Default = 2 / 3 })
         tracker:Progress({ Title = "Bounties", Default = 0.4 })
         tracker:Progress({ Title = "Daily requests", Default = 0.75 })
         local goal = pages[3]
@@ -296,7 +297,7 @@ return {
         icon(goal, "coins", 377, 265, 17)
         text(goal, "600 gold    •    1,250 XP", 404, 260, 245, 26, 15, gold, "Medium")
         local track = K.section(tabs[3], goal, 374, 300, 290)
-        local tracking = track:Toggle({ Title = "Track quest", Default = true })
+        local tracking = track:Toggle({ Title = "Track story quest", Default = true })
         local travel = K.section(tabs[4], pages[4], 0, 0, 664)
         travel:ListBox({ Title = "Waypoints", Options = { "Moonfall", "Sunken city", "Eastern gate", "Old port" } })
         local dashboard = pages[1]

@@ -4,6 +4,76 @@ local UI = require(script.Parent.UI)
 local Material = require(script.Parent.Material)
 local C = UI.Color
 
+local Text = game:GetService("TextService")
+
+-- Keep the discriminating suffix in view even for very long shared prefixes.
+local function summary(value, width, size)
+    local function fits(text)
+        return Text:GetTextSize(text, size, Enum.Font.BuilderSans, Vector2.new(16384, 100)).X * 1.14 <= width
+    end
+    local count = utf8.len(value)
+    if not count or count == 0 or (count < 160 and fits(value)) then
+        return value, false
+    end
+    -- Read only whole words near each end. Work backwards from the suffix
+    -- so even a long shared prefix leaves room for the distinguishing ID.
+    local function words(edge)
+        local result = {}
+        for word, finish in edge:gmatch("(%S+)()") do
+            if finish > 512 then
+                break
+            end
+            table.insert(result, word)
+            if #result == 10 then
+                break
+            end
+        end
+        return result
+    end
+    local left, right = words(value:sub(1, 512)), words(value:sub(-512):reverse())
+    local head = left[1]
+    local ending = right[1] and right[1]:reverse()
+    if head and ending and #head + #ending < #value then
+        if fits(head .. " … " .. ending) then
+            local i, j = 2, 2
+            while true do
+                local nextHead = left[i] and head .. " " .. left[i]
+                local nextEnd = right[j] and right[j]:reverse() .. " " .. ending
+                if #head >= #ending and nextEnd and fits(head .. " … " .. nextEnd) then
+                    ending = nextEnd
+                    j += 1
+                elseif nextHead and fits(nextHead .. " … " .. ending) then
+                    head = nextHead
+                    i += 1
+                else
+                    break
+                end
+            end
+            return head .. " … " .. ending, true
+        elseif fits("… " .. ending) then
+            return "… " .. ending, true
+        elseif fits(head .. " …") then
+            return head .. " …", true
+        end
+    end
+    local function shorten(n)
+        local tail = math.ceil(n * 0.42)
+        return value:sub(1, (utf8.offset(value, n - tail + 1) or 1) - 1)
+            .. "…"
+            .. value:sub(utf8.offset(value, -tail) or 1)
+    end
+    local low, high = 1, math.min(count, 140)
+    while low < high do
+        local mid = math.ceil((low + high) / 2)
+        if fits(shorten(mid)) then
+            low = mid
+        else
+            high = mid - 1
+        end
+    end
+    return shorten(low), true
+end
+
 local Palette = {}
 Palette.__index = Palette
 
@@ -285,10 +355,12 @@ function Palette:Open()
         end
         local panelHeight = 430
         local destination
+        local reading = false
         local function fit()
             local size = cover.AbsoluteSize
             local compact = size.X > 0 and size.X < 640
             local width = if compact then math.clamp(size.X - 24, 320, 540) else 540
+            search.PlaceholderText = if width < 420 then "Search commands" else "Search commands and settings..."
             panel.Size = UDim2.fromOffset(width, panelHeight)
             if size.X > 24 and size.Y > 24 then
                 local factor = math.min(1, (size.X - 24) / width, (size.Y - 24) / panelHeight)
@@ -305,17 +377,61 @@ function Palette:Open()
             local device = Input:GetLastInputType()
             local gamepad = string.find(device.Name, "Gamepad") ~= nil
             local touch = device == Enum.UserInputType.Touch or (Input.TouchEnabled and not Input.KeyboardEnabled)
-            keys.Visible = not compact and not touch and not gamepad
-            footer.Visible = not keys.Visible
+            keys.Visible = not compact and not touch and not gamepad and not reading
+            footer.Visible = not keys.Visible and not reading
             footer.Text = if gamepad then "A to open" elseif touch then "Tap a result to open" else "Enter to open"
         end
-        scope:Connect(cover:GetPropertyChangedSignal("AbsoluteSize"), fit)
+
         scope:Connect(Input.LastInputTypeChanged, fit)
         fit()
         local rows = {}
         local results = {}
         local selected = 1
         local first = 1
+        local details = UI.New("ScrollingFrame", panel, {
+            Name = "CommandDetails",
+            Position = list.Position,
+            Size = list.Size,
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ScrollBarThickness = 4,
+            CanvasSize = UDim2.new(),
+            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            ScrollingDirection = Enum.ScrollingDirection.Y,
+            Visible = false,
+        })
+        local full = UI.Label(details, "", 10, 4, 1, 20, 15)
+        full.RichText = true
+        local function escaped(value)
+            return (value:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+        end
+        full.Size = UDim2.new(1, -26, 0, 20)
+        full.TextWrapped = true
+        full.AutomaticSize = Enum.AutomaticSize.Y
+        full.TextYAlignment = Enum.TextYAlignment.Top
+        local paint
+        local function inspect(index)
+            local result = results[index]
+            if not result then
+                return
+            end
+            selected = index
+            full.Text = "<b>"
+                .. escaped(result.Title)
+                .. "</b>\n\n"
+                .. escaped(result.Category)
+                .. "\n"
+                .. escaped(result.Description)
+            details.CanvasPosition = Vector2.zero
+            details.Visible = true
+            paint()
+        end
+        local function returnToList()
+            details.Visible = false
+            paint()
+        end
+        local done = UI.Button(scope, panel, "Back", returnToList, 82, 44)
+        done.Name = "Back to results"
         local function activate(index)
             local result = results[index]
             if result then
@@ -348,17 +464,55 @@ function Palette:Open()
             category.TextXAlignment = Enum.TextXAlignment.Right
             category.TextTruncate = Enum.TextTruncate.AtEnd
             local marker = UI.Frame(button, 2, 7, 3, 32, C.Accent, 2)
-            rows[index] = { Marker = marker, Button = button, Title = title, Detail = detail, Category = category }
+            local more = UI.Button(scope, list, "•••", function()
+                inspect(first + index - 1)
+            end, 44, 44)
+            more.Name = "Details " .. index
+            more.Position = UDim2.new(1, -44, 0, (index - 1) * 48 + 1)
+            more.BackgroundTransparency = 0.6
+            more.TextSize = 13
+            local row =
+                { Marker = marker, Button = button, Title = title, Detail = detail, Category = category, More = more }
+            rows[index] = row
+            local hover, down = false, false
+            local function highlight()
+                button.BackgroundTransparency = if down
+                    then 0.12
+                    elseif marker.Visible then 0
+                    elseif hover then 0.48
+                    else 1
+                button.BackgroundColor3 =
+                    window.Theme:Color(if down then "Pressed" else "Hover", if down then C.Edge else C.Hover)
+            end
+            row.Highlight = highlight
+            UI.BindPress(scope, button, function(value)
+                down = value
+                highlight()
+            end)
+            scope:Connect(button.MouseEnter, function()
+                hover = true
+                highlight()
+            end)
+            scope:Connect(button.MouseLeave, function()
+                hover = false
+                highlight()
+            end)
             scope:Connect(button.Activated, function()
                 activate(first + index - 1)
             end)
         end
         local back, nextPage
-        local function paint()
-            first = math.clamp(first, math.max(1, selected - 5), math.max(1, selected))
+        paint = function()
+            first = math.floor((selected - 1) / 6) * 6 + 1
             local visibleCount = math.max(1, math.min(6, #results - first + 1))
-            local footerY = 92 + visibleCount * 48 + 2
-            local paginated = #results > 6
+            local slots = math.max(1, math.min(6, #results))
+            local footerY = 92 + (if details.Visible then math.max(3, slots) else slots) * 48 + 2
+            details.Size = UDim2.new(1, -24, 0, footerY - 96)
+            reading = details.Visible
+            list.Visible = not reading
+            done.Visible = details.Visible
+            done.Position = UDim2.new(1, -94, 0, footerY)
+            local paginated = #results > 6 and not details.Visible
             list.Size = UDim2.new(1, -24, 0, visibleCount * 48)
             footer.Position = UDim2.fromOffset(20, footerY)
             keys.Position = footer.Position
@@ -373,20 +527,45 @@ function Palette:Open()
             nextPage.TextTransparency = if nextPage.Interactable then 0 else 0.6
             panelHeight = footerY + 52
             fit()
+            if details.Visible then
+                label.Text = "Command details  ·  " .. selected .. " of " .. #results
+                keys.Visible = false
+                footer.Visible = false
+                return
+            end
             label.Text = if #results == 0
                 then "No matching results"
                 else string.format("Results  ·  %d–%d of %d", first, first + visibleCount - 1, #results)
             for index, row in ipairs(rows) do
                 local result = results[first + index - 1]
                 row.Button.Visible = result ~= nil
-                if result then
-                    row.Title.Text = result.Title
-                    row.Detail.Text = result.Description
+                if not result then
+                    row.More.Visible = false
+                    row.Result = nil
+                elseif row.Result ~= result or row.Width ~= panel.Size.X.Offset then
+                    row.Result, row.Width = result, panel.Size.X.Offset
+                    row.More.Visible = false
+                    local width = panel.Size.X.Offset - 24
+                    local title, cutTitle = summary(result.Title, width * 0.7 - 20, 15)
+                    local detail, cutDetail = summary(result.Description, width * 0.7 - 20, 12)
+                    local category, cutCategory = summary(result.Category, width * 0.3 - 12, 14)
+                    if cutTitle or cutDetail or cutCategory then
+                        row.More.Visible = true
+                        width -= 48
+                        title = summary(result.Title, width * 0.7 - 20, 15)
+                        detail = summary(result.Description, width * 0.7 - 20, 12)
+                        category = summary(result.Category, width * 0.3 - 12, 14)
+                    end
+                    row.Button.Size = UDim2.fromOffset(width, 46)
+                    row.Title.Text = title
+                    row.Detail.Text = detail
                     row.Title.Position = UDim2.fromOffset(12, if row.Detail.Text == "" then 12 else 2)
-                    row.Category.Text = result.Category
+                    row.Category.Text = category
+                end
+                if result then
                     row.Marker.Visible = first + index - 1 == selected
                     row.Title.FontFace = if row.Marker.Visible then UI.Bold else UI.Medium
-                    row.Button.BackgroundTransparency = if row.Marker.Visible then 0 else 1
+                    row.Highlight()
                 end
             end
         end
@@ -420,14 +599,26 @@ function Palette:Open()
             scope:Connect(button.SelectionLost, fit)
         end
         local function refresh()
+            details.Visible = false
             results = self:Search(search.Text)
             selected = 1
             first = 1
             paint()
         end
+        scope:Connect(cover:GetPropertyChangedSignal("AbsoluteSize"), paint)
         scope:Connect(search:GetPropertyChangedSignal("Text"), refresh)
         scope:Connect(Input.InputBegan, function(input)
-            if input.KeyCode == Enum.KeyCode.Escape then
+            if details.Visible then
+                if
+                    input.KeyCode == Enum.KeyCode.Escape
+                    or input.KeyCode == Enum.KeyCode.ButtonB
+                    or input.KeyCode == Enum.KeyCode.F1
+                then
+                    returnToList()
+                end
+            elseif input.KeyCode == Enum.KeyCode.F1 then
+                inspect(selected)
+            elseif input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB then
                 self:Close()
             elseif input.KeyCode == Enum.KeyCode.Down then
                 move(1)
@@ -453,6 +644,7 @@ function Palette:Open()
         UI.BindOverlay(scope, panel, window)
         local function tint(colors)
             UI.TintIcon(icon, colors.MutedIcon or colors.Muted or C.Muted)
+            details.ScrollBarImageColor3 = colors.Muted or C.Muted
             for _, row in ipairs(rows) do
                 row.Marker.BackgroundColor3 = colors.Accent
             end

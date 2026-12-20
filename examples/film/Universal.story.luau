@@ -142,7 +142,11 @@ return {
                             search.Text = roster[selected][2]
                         end,
                     },
-                    { Title = "Set player role", Disabled = roster[selected][3] == "Player", Callback = changeRole },
+                    {
+                        Title = "Change role to Player",
+                        Disabled = roster[selected][3] == "Player",
+                        Callback = changeRole,
+                    },
                     {
                         Title = "Clear search",
                         Callback = function()
@@ -174,6 +178,7 @@ return {
                 Actions = {
                     {
                         Title = "Studio",
+                        Selected = current == "Studio",
                         Disabled = current == "Studio",
                         Callback = function()
                             switch("Studio")
@@ -181,6 +186,7 @@ return {
                     },
                     {
                         Title = "Focus",
+                        Selected = current == "Focus",
                         Disabled = current == "Focus",
                         Callback = function()
                             switch("Focus")

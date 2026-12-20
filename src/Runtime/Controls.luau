@@ -170,7 +170,10 @@ local function row(section, options, widgets, scope, handle)
                 item.PlaceholderColor3 = color("Placeholder", C.Muted)
             end
             if entry.Face then
-                item.FontFace = Appearance.Font(style.Typography, entry.Face)
+                -- Choice labels own the weight of the selected item across theme repaints.
+                if family ~= "SegmentedControl" and family ~= "RadioGroup" then
+                    item.FontFace = Appearance.Font(style.Typography, entry.Face)
+                end
                 if entry.Foreground then
                     item.TextColor3 = color(entry.Foreground, entry.BaseText)
                 end
@@ -629,11 +632,23 @@ function Controls.Dropdown(section, options)
             visibleRows = math.min(visibleRows, math.max(1, if beside or available < 2 then full else available))
         end
         local chrome = window.Root:FindFirstChild("WindowControls") or window.Rail:FindFirstChild("WindowControls")
-        local panel, scope, finish = UI.Popup(window.Overlay, control, width, visibleRows * rowHeight + 12, function()
-            if close then
-                close(true)
-            end
-        end, window.Material, "Dropdown", window.Motion, nil, chrome)
+        local panel, scope, finish = UI.Popup(
+            window.Overlay,
+            control,
+            width,
+            visibleRows * rowHeight + 12,
+            function()
+                if close then
+                    close(true)
+                end
+            end,
+            window.Material,
+            "Dropdown",
+            window.Motion,
+            nil,
+            chrome,
+            if handle.SearchDescription and handle.SearchDescription ~= "" then handle.Root else nil
+        )
         handle.Scope:Own(scope)
         local function dismiss(animated)
             if scope.closed or close ~= dismiss then
@@ -990,45 +1005,69 @@ end
 function Controls.Keybind(section, options)
     local mode = options.Mode or "Press"
     assert(mode == "Press" or mode == "Hold" or mode == "Toggle", "Invalid keybind mode")
-    local handle = make(section, options, "K", Keybinds.Normalize)
+    -- Keep Backspace bindable unless the caller explicitly enables clearing.
+    local allowClear = options.AllowClear == true
+    local handle = make(section, options, "K", function(value)
+        if allowClear and value == "" then
+            return ""
+        end
+        return Keybinds.Normalize(value)
+    end)
     local manager = section.Window.Keybinds
-    local control, entry
+    local control, entry, restore
+    local function cancelFeedback()
+        if restore then
+            task.cancel(restore)
+            restore = nil
+        end
+    end
+    handle.Scope:Give(cancelFeedback)
+    local function caption(value)
+        return if value == "" then "Unbound" else value
+    end
+    local function hint(message)
+        if not handle.Scope.closed then
+            control.Text = message
+        end
+    end
+    local function finish(key)
+        if handle.Scope.closed then
+            return
+        end
+        local message = "Cancelled"
+        if key then
+            local binding = if allowClear and key == "Backspace" then "" else key
+            local accepted = handle:SetValue(binding)
+            if handle.Scope.closed then
+                return
+            end
+            message = if not accepted then "Unsupported" elseif binding == "" then "Cleared" else "Set · " .. binding
+            if accepted and binding ~= "" then
+                if entry.Conflict then
+                    message = "Conflict · " .. binding
+                end
+            end
+        end
+        cancelFeedback()
+        hint(message)
+        restore = task.delay(1.2, function()
+            restore = nil
+            manager:RefreshConflicts()
+        end)
+    end
     control = UI.Button(handle.Scope, nil, "", function()
         if manager.Recording and manager.Recording.Entry == entry then
             manager:CancelCapture()
-        elseif
-            manager:Capture(entry, function(key)
-                if not handle.Scope.closed then
-                    if key then
-                        handle:SetValue(key)
-                    end
-                    if handle.Scope.closed then
-                        return
-                    end
-                    local binding = handle:GetValue()
-                    local conflict = false
-                    for _, candidate in manager:List() do
-                        if candidate.Key == binding and candidate.Conflict then
-                            conflict = true
-                            break
-                        end
-                    end
-                    local feedback = if not key
-                        then "Cancelled"
-                        elseif conflict then "In use · " .. binding
-                        else "Set · " .. binding
-                    control.Text = feedback
-                    task.delay(1.2, function()
-                        if not handle.Scope.closed and control.Text == feedback then
-                            control.Text = handle:GetValue()
-                        end
-                    end)
-                end
-            end)
-        then
-            control.Text = "Press a key"
+        elseif manager:Capture(entry, finish, hint) then
+            cancelFeedback()
+            hint("Press a key")
         end
     end, 104, UI.ControlHeight(section.Window))
+    if allowClear then
+        function handle:Clear()
+            return self:SetValue("")
+        end
+    end
     control.FontFace = UI.Medium
     control.TextSize = 14
     control.TextTruncate = Enum.TextTruncate.AtEnd
@@ -1038,8 +1077,24 @@ function Controls.Keybind(section, options)
         control,
         { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = C.Edge, Thickness = 1.5, Transparency = 0.22 }
     )
+    local conflict = UI.New("UIStroke", control, {
+        Name = "FocusRim",
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+        Color = C.Accent,
+        Thickness = 2,
+        Enabled = false,
+    })
+    local function paintConflict()
+        conflict.Color = section.Window.Theme:Color("Warning", Color3.fromHex("E5BF82"))
+    end
+    section.Window.Theme:BindColors(handle.Scope, { Warning = true }, paintConflict)
+    paintConflict()
     handle.Paint = function(value)
-        control.Text = value
+        cancelFeedback()
+        control.Text = caption(value)
+        if entry then
+            manager:RefreshConflicts()
+        end
     end
     handle.Close = function()
         if manager.Recording and manager.Recording.Entry == entry then
@@ -1058,6 +1113,7 @@ function Controls.Keybind(section, options)
     end
     handle.Root = row(section, options, { control }, handle.Scope, handle)
     entry = manager:Register({
+        Tab = if options.Global then nil else section.Tab,
         Title = options.Title,
         Id = options.Id,
         GetChord = function()
@@ -1072,6 +1128,16 @@ function Controls.Keybind(section, options)
         end,
         Callback = options.OnPressed or function() end,
     }, handle.Scope)
+    entry.ShowConflict = function(active)
+        conflict.Enabled = active
+        if not restore and not (manager.Recording and manager.Recording.Entry == entry) then
+            local binding = caption(handle:GetValue())
+            control.Text = if not active
+                then binding
+                elseif #binding <= 5 then "Conflict · " .. binding
+                else "!  " .. binding
+        end
+    end
     handle.Paint(handle:GetValue())
     return handle
 end
