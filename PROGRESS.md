@@ -115,3 +115,13 @@ Started at `16238f7`. Runtime checkpoint `1dd022a`. See the [audit, evidence and
 - Open verification remains Studio and physical devices, particularly motion under load. No changes to regression references or publication.
 - Refined title and icon alignment, wrapping, progress spacing, action sizing and dismiss feedback. Added an action-only hit area regression check. The strict suite and bundle check passed again. In the Windows notification gallery, the pixel difference is confined to the notification contents.
 - Reviewed all six presets and replayed Ascend and Universal offline. The four 177-frame queue tests and a 399-frame retry flow kept at least 8 px between panels. See local captures under `.dev-tools/notify/polished` and `.dev-tools/notify/review`.
+
+## Second visual review checkpoint
+
+Resume from `codex/monolith-ui-refinements` at implementation commit `79aed26`. This checkpoint supersedes the earlier test counts. Keep the reviewed baselines unchanged and leave merging and release to the owner.
+
+- Notifications now limit crowded stacks, support a GUI object to avoid, pause reflow on interaction, and give queued errors priority. The source and bundle press tests hold Resume while an error arrives, then verify exactly one activation.
+- Runtime work also covers dropdown sizing, picker feedback, palette pagination, sliders, stepper limits, key capture feedback, dialogs, scrolling and resizing. Spectre shares contrast settings, Ascend distinguishes quest states and equipment, Velocity labels time deltas, and Universal preserves the shortcut and tint across profile changes.
+- Windows passed `pwsh -NoProfile -File tools/check-native.ps1 -StrictTypes` with 8 emulator runs and 110 offline native renders, including bundle verification. All 13 showcase replay checkpoints passed. `node tools/gallery.mjs inspect` passed.
+- `node tools/gallery.mjs check` still fails exact image comparison at Monolith-Hub. All 23 revised Windows images differ from Windows main, and neither Windows set matches the pinned Linux hashes. Review pixel differences on Linux with `source tools/cloud-env.sh` and `node tools/gallery.mjs check` before considering any reference update.
+- Remaining work includes checking controller focus, simultaneous touches, key clearing and unsupported input, safe areas, and performance in Studio and on physical devices. Review edge positioning and package the updated evidence. The earlier preview ZIP predates this pass. Local Windows captures are under `.dev-tools/refine/next`, `.dev-tools/notify/review`, and `.dev-tools/checks`. They are generated artifacts outside Git.
