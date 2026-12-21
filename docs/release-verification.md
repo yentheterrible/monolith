@@ -85,8 +85,8 @@ Touch play-mode coverage includes a simulated 58 px top bar, portrait mounting a
 
 ## Visual refinement verification
 
-The visual pass supersedes the capture results above. On Windows the strict suite passed formatting, lint, compilation, bundle consistency, Roblox-aware analysis, eight harnesses and 112 native cases. The added seek case clicks the waveform at 75% and requires the corresponding timecode. The portrait harness now checks input height and resize clearance.
+The visual pass supersedes the capture results above. On Windows the strict suite passed formatting, lint, compilation, bundle consistency, Roblox-aware analysis, eight harnesses and 114 native cases. The added seek case clicks the waveform at 75% and requires the corresponding timecode. The portrait harness checks input height and resize clearance. Signal Desk also checks full row visibility for Source at 320 × 568 and Mute output after a simulated drag at 390 × 844.
 
-The local Debian VM ran eight harnesses and 112 scene-only cases. Host assertions passed. Both platforms rendered all 23 full gallery images and passed scene inspection. An independent comparison of the fresh Windows and Linux exports found identical dimensions, exact alpha and maximum per-channel RGB differences of two.
+The local Debian VM ran eight harnesses and 114 scene-only cases. Host assertions passed. Both platforms rendered all 23 full gallery images and passed scene inspection. An independent comparison of the fresh Windows and Linux exports found identical dimensions, exact alpha and maximum per-channel RGB differences of two.
 
 **The historical visual gate still fails.** The checks in `tools/compare-gallery.ps1` reject the new Monolith Hub on both platforms. Every Windows fixture differs from the pre-refinement manifest. The updates deliberately change shared surfaces, chrome, type and controls. The previous review pins and publication artwork remain unchanged. Review the supplied pairs before making a separate decision about reference adoption. Studio, live clients, hardware input and hosted Ubuntu CI remain open.

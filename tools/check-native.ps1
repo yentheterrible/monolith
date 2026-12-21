@@ -54,6 +54,8 @@ try {
 
     Write-Host 'Roblox UI renderer captures'
     $captures = @(
+        @{ Story = 'SignalDesk'; Name = 'SignalDesk-Portrait'; Size = '320x568'; Device = 'touch'; Play = $true; Strip = 'Source' },
+        @{ Story = 'SignalDesk'; Name = 'SignalDesk-Scrolled'; Size = '390x844'; Device = 'touch'; Play = $true; Strip = 'Mute output'; Time = '1.55'; Actions = 'tests/signal-scroll.actions.json' },
         @{ Story = 'SignalDesk'; Name = 'SignalDesk-Seek'; Size = '1000x640'; Selected = '02:15.000'; Time = '1.0'; Actions = 'tests/signal-seek.actions.json' },
         @{ Test = $true; Story = 'FrameworkAudit'; Name = 'Audit-Wide'; Size = '1080x580' },
         @{ Test = $true; Story = 'FrameworkAudit'; Name = 'Audit-Stack'; Size = '820x820'; Controls = @{ Narrow = $true; Bundle = $true } },
@@ -275,6 +277,14 @@ try {
             }
             if ([math]::Abs($sidebar.rect[0] - $rect[0] - 8) -gt 1 -or [math]::Abs($sidebar.rect[1] - $rect[1] - 8) -gt 1) {
                 throw "Expected the original sidebar inset in $destination"
+            }
+        }
+        if ($capture.Strip) {
+            $page = $scene.nodes | Where-Object { $_.visible -and $_.class -eq 'ScrollingFrame' -and $_.name -eq 'Signal desk' }
+            $row = $scene.nodes | Where-Object { $_.visible -and $_.name -eq $capture.Strip -and $_.class -eq 'Frame' } | Select-Object -First 1
+            if (!$page -or !$row -or $row.rect[1] -lt $page.rect[1] -or
+                $row.rect[1] + $row.rect[3] -gt $page.rect[1] + $page.rect[3] + 1) {
+                throw "Signal Desk row $($capture.Strip) clipped in $destination"
             }
         }
         if ($capture.Portrait) {

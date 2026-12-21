@@ -39,11 +39,14 @@ local function mount(props)
     local accent = colors(if props.controls.Neutral then "E4E7EB" else "88D7EF")
     local muted = colors("99A9BB")
     local ink = colors("F1F5FA")
+    local bounds = props.target.AbsoluteSize
+    -- Leave room for the complete monitor strip when its controls stack.
+    local portrait = bounds.Y > bounds.X and game:GetService("UserInputService").TouchEnabled
     local window = M.CreateWindow(props.target, {
         Title = "Signal desk",
         ThemePreset = "OLED",
         Theme = { Accent = accent },
-        Size = Vector2.new(894, 524),
+        Size = Vector2.new(894, if portrait then 640 else 524),
         MaxContentWidth = 960,
         Navigation = { Mode = "None", History = false },
         Appearance = { Density = "Compact", Geometry = { Padding = 10, Gap = 7 } },
@@ -60,6 +63,9 @@ local function mount(props)
     -- the samples and the existing bars without a background animation.
     local samples = { Stereo = {}, Left = {}, Right = {} }
     local bins = 176
+    local stride = if portrait then 2 else 1
+    local columnsOnScreen = bins / stride
+    local graphHeight = if portrait and bounds.Y < 700 then 66 else 104
     for index = 1, bins do
         local x = index / bins
         local l = math.abs(math.sin(x * 64) * 0.38 + math.cos(x * 193) * 0.27)
@@ -81,13 +87,18 @@ local function mount(props)
             cursor.Position = UDim2.new(t, 0, 0, 2)
             timecode.Text = string.format("%02d:%02d.000", math.floor(seconds / 60), seconds % 60)
             for index, bar in ipairs(envelope) do
-                bar.BackgroundColor3 = if index / bins <= t then accent else future
+                bar.BackgroundColor3 = if index / columnsOnScreen <= t then accent else future
             end
             lastSeconds = seconds
         end
         if lastMode ~= mode then
             for index, bar in ipairs(envelope) do
-                bar.Size = UDim2.new(0.68 / bins, 0, 0, math.max(3, math.round(84 * values[index])))
+                bar.Size = UDim2.new(
+                    0.68 / columnsOnScreen,
+                    0,
+                    0,
+                    math.max(3, math.round((graphHeight - 20) * values[index * stride]))
+                )
             end
             lastMode = mode
         end
@@ -106,10 +117,11 @@ local function mount(props)
     end
     tab:Content(function(host, scope)
         host.AutomaticSize = Enum.AutomaticSize.None
-        host.Size = UDim2.new(1, 0, 0, 196)
-        local panel = block(host, 0, 0, 1, 196)
+        local extent = graphHeight + 92
+        host.Size = UDim2.new(1, 0, 0, extent)
+        local panel = block(host, 0, 0, 1, extent)
         panel.Position = UDim2.fromOffset(14, 0)
-        panel.Size = UDim2.new(1, -28, 0, 196)
+        panel.Size = UDim2.new(1, -28, 0, extent)
         local track = caption(panel, "Glass Meridian", 0, 36, 28, title, ink)
         local meta = caption(panel, "MIX 04    /    48 kHz    /    24 BIT", 36, 18, 13, mono, muted)
         timecode = caption(panel, "", 0, 36, 26, mono, ink, true)
@@ -120,33 +132,40 @@ local function mount(props)
         graph.Text = ""
         graph.AutoButtonColor = false
         graph.Position = UDim2.fromOffset(0, 62)
-        graph.Size = UDim2.new(1, 0, 0, 104)
+        graph.Size = UDim2.new(1, 0, 0, graphHeight)
         graph.Parent = panel
-        block(graph, 0, 52, 1, 1, colors("2A333C"))
-        for i = 1, bins do
-            local bar = block(graph, (i - 0.5) / bins, 52, 0, 1, accent)
+        block(graph, 0, graphHeight / 2, 1, 1, colors("2A333C"))
+        for i = 1, columnsOnScreen do
+            local bar = block(graph, (i - 0.5) / columnsOnScreen, graphHeight / 2, 0, 1, accent)
             bar.AnchorPoint = Vector2.new(0.5, 0.5)
             envelope[i] = bar
         end
-        cursor = block(graph, 0, 2, 0, 100, ink)
-        cursor.Size = UDim2.fromOffset(2, 100)
+        cursor = block(graph, 0, 2, 0, graphHeight - 4, ink)
+        cursor.Size = UDim2.fromOffset(2, graphHeight - 4)
         local flag = block(cursor, 0, 0, 0, 5, ink)
         flag.Size = UDim2.fromOffset(10, 5)
         flag.Position = UDim2.fromOffset(-4, 0)
         local stamps = {}
         for i = 0, 36 do
-            local tick = block(panel, i / 36, 168, 0, 1, colors("49515C"))
+            local tick = block(panel, i / 36, extent - 28, 0, 1, colors("49515C"))
             tick.Size = UDim2.fromOffset(1, if i % 6 == 0 then 7 else 3)
             if i % 6 == 0 then
-                local label =
-                    caption(panel, string.format("%02d:%02d", math.floor(i / 12), i * 5 % 60), 178, 16, 12, mono, muted)
+                local label = caption(
+                    panel,
+                    string.format("%02d:%02d", math.floor(i / 12), i * 5 % 60),
+                    extent - 18,
+                    16,
+                    12,
+                    mono,
+                    muted
+                )
                 label.Size = UDim2.fromOffset(44, 16)
                 label.AnchorPoint = Vector2.new(if i == 0 then 0 elseif i == 36 then 1 else 0.5, 0)
                 label.TextXAlignment = if i == 0
                     then Enum.TextXAlignment.Left
                     elseif i == 36 then Enum.TextXAlignment.Right
                     else Enum.TextXAlignment.Center
-                label.Position = UDim2.new(i / 36, 0, 0, 178)
+                label.Position = UDim2.new(i / 36, 0, 0, extent - 18)
                 stamps[i] = label
             end
         end
