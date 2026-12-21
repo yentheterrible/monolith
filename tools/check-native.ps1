@@ -54,6 +54,7 @@ try {
 
     Write-Host 'Roblox UI renderer captures'
     $captures = @(
+        @{ Story = 'SignalDesk'; Name = 'SignalDesk-Seek'; Size = '1000x640'; Selected = '02:15.000'; Time = '1.0'; Actions = 'tests/signal-seek.actions.json' },
         @{ Test = $true; Story = 'FrameworkAudit'; Name = 'Audit-Wide'; Size = '1080x580' },
         @{ Test = $true; Story = 'FrameworkAudit'; Name = 'Audit-Stack'; Size = '820x820'; Controls = @{ Narrow = $true; Bundle = $true } },
         @{ Test = $true; Story = 'FrameworkAudit'; Name = 'Audit-OLED'; Size = '640x420'; Controls = @{ Small = $true; Bundle = $true } },

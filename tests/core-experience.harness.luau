@@ -261,6 +261,14 @@ local function checkTouchGeometry(library, gui)
     geometry:Layout()
     assert(geometry.TouchMode == "Portrait" and window:GetGeometry().TouchSize == nil)
     assert(window:IsVisible() and window.Surface.Visible and window.Root.Visible, "Portrait must remain accessible")
+    local portrait = testTab:Section({ Title = "Touch targets" })
+    local field = portrait:Input({ Title = "Field" })
+    assert(field.Root:FindFirstChildWhichIsA("TextBox", true).Size.Y.Offset == 44)
+    assert(
+        testPage.Position.Y.Offset + testPage.Size.Y.Offset < window.Root.WindowResizeGrip.Position.Y.Offset,
+        "Portrait page must clear the resize handle"
+    )
+    portrait:Destroy()
     assert(window:SetGeometry({ TouchSize = Vector2.new(285, 420) }))
     assert(window:GetGeometry().TouchSize == Vector2.new(285, 420))
     window:Destroy()

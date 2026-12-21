@@ -74,10 +74,19 @@ For a publication check, run `pwsh -NoProfile -File tools/compare-gallery.ps1 -P
 For intentional changes, run `node tools/gallery.mjs render` and inspect every staged PNG under `.dev-tools/gallery`. Review differences against the committed images before running `node tools/gallery.mjs publish-reviewed`. Run the check again, then `node tools/gallery.mjs sync-docs ../monolith-docs` with the actual website checkout path. Commit both manifests with their PNGs. CI never updates the references.
 
 
-## Final local verification
+## Previous local verification at efa300f
 
 On Windows, the strict native check passed for the current source and generated bundle, including lint, formatting, bytecode compilation, Roblox-aware analysis, eight runtime harnesses and 111 native render cases. The 23 gallery PNGs passed their exact Windows hashes and scene inspection.
 
 In an isolated x86-64 Debian 13 VM, the pinned Linux REE and RUR 0.21.0 binaries ran all eight harnesses and generated 111 scene-only cases and 23 full PNGs. The host evaluated the returned scenes with the repository assertions and ran the Linux gallery comparator. All passed, with 18 exact historical matches and five portable comparisons. The largest Windows-to-Linux RGB difference across the gallery was two levels per channel. Alpha matched exactly. This did not run hosted Actions or repeat Windows static analysis under Linux.
 
 Touch play-mode coverage includes a simulated 58 px top bar, portrait mounting at 320 × 568 and 390 × 844, a launcher tap from minimized state, landscape resizing, overflowing tabs and dialog scrolling. The stability harness checks selection handoff, disabled row exclusion, directional neighbors and focus restoration on context menus across themes. Simulated inputs do not establish physical gamepad operation. Test controller A/B and D-pad navigation, cutouts, gesture insets, keyboard appearance, live orientation changes, multi-touch and performance in a Roblox client before release.
+
+
+## Visual refinement verification
+
+The visual pass supersedes the capture results above. On Windows the strict suite passed formatting, lint, compilation, bundle consistency, Roblox-aware analysis, eight harnesses and 112 native cases. The added seek case clicks the waveform at 75% and requires the corresponding timecode. The portrait harness now checks input height and resize clearance.
+
+The local Debian VM ran eight harnesses and 112 scene-only cases. Host assertions passed. Both platforms rendered all 23 full gallery images and passed scene inspection. An independent comparison of the fresh Windows and Linux exports found identical dimensions, exact alpha and maximum per-channel RGB differences of two.
+
+**The historical visual gate still fails.** The checks in `tools/compare-gallery.ps1` reject the new Monolith Hub on both platforms. Every Windows fixture differs from the pre-refinement manifest. The updates deliberately change shared surfaces, chrome, type and controls. The previous review pins and publication artwork remain unchanged. Review the supplied pairs before making a separate decision about reference adoption. Studio, live clients, hardware input and hosted Ubuntu CI remain open.

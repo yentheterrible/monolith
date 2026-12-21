@@ -68,7 +68,7 @@ local window = Monolith.CreateWindow(parent, {
 - `SetBranding(options)` applies a new branding configuration. Use `SetLogo(identifier, color)` for a logo-only update, or `SetLogo(false)` to remove the mark.
 - The topbar is independent. Set `Launcher.Topbar.Icon` for a separate app icon, or disable the launcher with `Launcher.Mobile.Enabled = false`. Keep an appropriate restore path if the UI can be minimized on touch.
 - Section headers and rows accept `Icon` and `IconStyle`. `ButtonIcon` puts a glyph inside a section button. Dialogs accept `Icon` on the heading or action, and notifications accept `Icon` on the notice. Omit these fields for text-only content.
-- `WindowControls.Style` offers `TrafficLights`, `Minimal`, `Windows`, `Custom`, and `None`. Minimal and Windows default to minimize, maximize, close. Traffic Lights uses close, minimize, maximize. Pass `Order = { "Minimize", "Close" }` to show just those two controls in that order. Custom icons, colors, sizes and ordering are available per action. Roblox image permissions remain governed by the experience and the account.
+- `WindowControls.Style` defaults to `Monolith` with compact control keys. The legacy `TrafficLights = true` flag still requests the colored circles. Other styles include `TrafficLights`, `Minimal`, `Windows`, `Custom`, and `None`. Minimal and Windows default to minimize, maximize, close. Traffic Lights uses close, minimize, maximize. Pass `Order = { "Minimize", "Close" }` to show just those two controls in that order. Custom icons, colors, sizes and ordering are available per action. Roblox image permissions remain governed by the experience and the account.
 
 [Icon identifiers, providers, and style properties](icons.md)
 

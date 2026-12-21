@@ -43,7 +43,7 @@ local function mount(props)
         Title = "Signal desk",
         ThemePreset = "OLED",
         Theme = { Accent = accent },
-        Size = Vector2.new(894, 506),
+        Size = Vector2.new(894, 524),
         MaxContentWidth = 960,
         Navigation = { Mode = "None", History = false },
         Appearance = { Density = "Compact", Geometry = { Padding = 10, Gap = 7 } },
@@ -56,25 +56,40 @@ local function mount(props)
     local hot = if props.controls.Neutral then ink else colors("F3C984")
     local cursor, timecode, peak
     local seconds, trim, mode, dim, mutedOutput = 74, 2, "Stereo", false, false
+    -- Cache the three channels once. Seeking and changing gain reuse both
+    -- the samples and the existing bars without a background animation.
+    local samples = { Stereo = {}, Left = {}, Right = {} }
+    local bins = 176
+    for index = 1, bins do
+        local x = index / bins
+        local l = math.abs(math.sin(x * 64) * 0.38 + math.cos(x * 193) * 0.27)
+        local r = math.abs(math.sin(x * 81) * 0.34 + math.cos(x * 158) * 0.29)
+        local shape = math.min(1, x * 20, (1 - x) * 14)
+            * math.clamp(1.1 + 0.34 * math.cos(18 * x) - 0.55 * math.cos(33 * x), 0.16, 1.12)
+        samples.Left[index] = (0.23 + l) * shape
+        samples.Right[index] = (0.23 + r) * shape
+        samples.Stereo[index] = (samples.Left[index] + samples.Right[index]) * 0.5
+    end
+    local lastMode, lastSeconds
     local function repaint()
         local gain = if mutedOutput then -60 else trim - (if dim then 12 else 0)
         local t = seconds / 180
-        cursor.Position = UDim2.new(t, 0, 0, 2)
-        timecode.Text = string.format("%02d:%02d.000", math.floor(seconds / 60), seconds % 60)
-        local level = 0
-        for index, bar in ipairs(envelope) do
-            local x = index / #envelope
-            local l = math.abs(math.sin(x * 64) * 0.38 + math.cos(x * 193) * 0.27)
-            local r = math.abs(math.sin(x * 81) * 0.34 + math.cos(x * 158) * 0.29)
-            local source = if mode == "Left" then l elseif mode == "Right" then r else (l + r) * 0.5
-            local v = (0.23 + source)
-                * math.min(1, x * 20, (1 - x) * 14)
-                * math.clamp(1.1 + 0.34 * math.cos(18 * x) - 0.55 * math.cos(33 * x), 0.16, 1.12)
-            if math.abs(x - t) <= 1 / #envelope then
-                level = math.max(level, v)
+        local values = samples[mode]
+        local position = math.clamp(math.floor(t * bins), 1, bins)
+        local level = math.max(values[position], values[position + 1] or 0)
+        if lastSeconds ~= seconds then
+            cursor.Position = UDim2.new(t, 0, 0, 2)
+            timecode.Text = string.format("%02d:%02d.000", math.floor(seconds / 60), seconds % 60)
+            for index, bar in ipairs(envelope) do
+                bar.BackgroundColor3 = if index / bins <= t then accent else future
             end
-            bar.BackgroundColor3 = if x <= t then accent else future
-            bar.Size = UDim2.new(0.68 / #envelope, 0, 0, math.max(3, math.round(84 * v)))
+            lastSeconds = seconds
+        end
+        if lastMode ~= mode then
+            for index, bar in ipairs(envelope) do
+                bar.Size = UDim2.new(0.68 / bins, 0, 0, math.max(3, math.round(84 * values[index])))
+            end
+            lastMode = mode
         end
         if not peak then
             return
@@ -108,8 +123,8 @@ local function mount(props)
         graph.Size = UDim2.new(1, 0, 0, 104)
         graph.Parent = panel
         block(graph, 0, 52, 1, 1, colors("2A333C"))
-        for i = 1, 176 do
-            local bar = block(graph, (i - 0.5) / 176, 52, 0, 1, accent)
+        for i = 1, bins do
+            local bar = block(graph, (i - 0.5) / bins, 52, 0, 1, accent)
             bar.AnchorPoint = Vector2.new(0.5, 0.5)
             envelope[i] = bar
         end

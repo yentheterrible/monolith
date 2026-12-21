@@ -8,7 +8,7 @@ Graphite uses the original `#72B4F1` accent, translucent materials, fine borders
 
 Popups are opaque by default. OLED uses a black base and a neutral near-black sidebar. Light uses brighter neutral surfaces and a softer shadow. High Contrast Dark suppresses wallpaper imagery. Custom accents tint selected controls and navigation in the other built-in themes. Supply `Selected` to choose that fill explicitly. See [wallpaper contrast and automatic colors](navigation-and-appearance.md#contrast-automatic-colors-and-blur).
 
-Grouped and horizontal navigation, touch resizing, and the landscape color editor remain available. On mobile, rotate to landscape to use Monolith.
+Grouped and horizontal navigation, touch resizing, and the landscape color editor remain available. Portrait touch uses a navigation drawer and reserves space below scrollable content for the resize grip. Landscape reserves that space at the trailing edge.
 
 ## Materials
 
@@ -17,17 +17,23 @@ Monolith assigns a material by function. Theme colors still come from the existi
 | Material | Where it appears | Treatment |
 | --- | --- | --- |
 | Foundation | Main window and page backdrop | Subtle directional light and a broad outer shadow. OLED keeps a pure black base. |
-| Surface | Settings groups and content panels | Matte, nearly opaque fill with a uniform edge. Nested groups draw one surface per group. |
+| Surface | Settings groups and content panels | Nearly opaque fill with a broad diagonal highlight, shaded return and fine edge. Nested groups draw one surface per group. |
 | Glass | Sidebar, menus, dropdowns, tooltips and popovers | Directional highlight and fine rim. The sidebar admits some background color. Floating panels stay opaque by default for readability. |
 | Elevated | Dialogs, color editor, command palette, notifications and focused inputs | Stronger separation from the background. Focused inputs keep their own fill and gain a focus ring and a small shadow. |
+
+Surface lighting is on by default. Set `Material.SurfaceLighting = false` to retain uniform group fills. Explicit section pigments stay on the background property and receive a neutral lighting multiplier.
 
 Use `Material.Opacity`, `SidebarOpacity`, `GroupOpacity` and `PopupOpacity` in the window options for independent opacity control. `Opaque = true` takes precedence. `Lighting`, `Shadows` and `Borders` control decorative effects. The focus indicator stays visible when borders are off. Shadows are optional on hosts without UIShadow support. Glass uses native fills, highlights and edges and requires no blur API.
 
 ## Layout and input
 
-Standard row buttons, single-line fields and pickers default to 32 logical pixels tall. On touch tablets with a landscape viewport of at least 1024 × 560, Monolith constructs those controls with 44-pixel targets. Switches and checkboxes keep their compact artwork inside a larger button. Explicit control height overrides still apply to buttons and inputs. Group descriptions default to 16 pixels.
+Standard row buttons, single-line fields and pickers default to 32 logical pixels tall. In portrait touch and on landscape touch tablets with a viewport of at least 1024 × 560, Monolith constructs those controls with 44-pixel targets. Switches and checkboxes keep their compact artwork inside a larger button. Explicit control height overrides still apply to buttons and inputs. Group descriptions default to 16 pixels.
 
 On touch screens a slim scroll indicator stays visible while content extends beyond the page. It follows the current scroll position and disappears when the page fits. Dropdowns can also open beside the trigger to fit more full-height choices and keep window controls visible. Popups reposition when the on-screen keyboard changes the usable area.
+
+Monolith window keys are the default. Explicit legacy traffic lights remain available. The default window radius is 17 px, inset rails and groups use 10 px, and standard button faces use 6 px. A raised index marks the selected navigation destination on the leading edge, or below the text in horizontal navigation. Builder Mono numerals are used for slider readings, progress, chart axes and color channels.
+
+[Signal desk](../examples/SignalDesk.story.luau) demonstrates a waveform inspector with fictional measurements. Seek by clicking the waveform. Switch channels, adjust trim or dim the monitor to change peak readings. The 55/45 control split stacks on narrow surfaces. Set the story control `Neutral` to inspect it without a colored accent.
 
 ## Motion
 
@@ -42,7 +48,7 @@ On touch screens a slim scroll indicator stays visible while content extends bey
 | Dialog or command palette | `Dialog` | 240 ms |
 | Window opening or restore from hidden | `WindowOpen` | 280 ms |
 
-Use seconds in `Duration`. Pass a `Motion` table when creating a window, or replace the settings with `window:SetMotion(options)`. For example, this keeps normal tab motion, shortens the toggle transition and disables dialog motion.
+Window entry, navigation, toggle, menu and dialog transitions use cubic ease-out. Press and hover keep quadratic ease-out. Use seconds in `Duration`. Pass a `Motion` table when creating a window, or replace the settings with `window:SetMotion(options)`. For example, this keeps normal tab motion, shortens the toggle transition and disables dialog motion.
 
 ```luau
 window:SetMotion({
