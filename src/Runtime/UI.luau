@@ -34,11 +34,9 @@ function UI.Finish(target, window, inset)
 end
 
 function UI.SliderThumb(parent, window)
-    local knob = UI.Frame(parent, 0, 2, 12, 18, UI.Color.Text, 4)
+    local knob = UI.Frame(parent, 0, 2, 13, 13, UI.Color.Text, 7)
     knob.AnchorPoint = Vector2.new(0.5, 0.5)
     UI.Finish(knob, window)
-    local line = UI.Frame(knob, 5, 5, 2, 8, UI.Color.Surface, 1)
-    line.BackgroundTransparency = 0.26
     return knob
 end
 
@@ -207,7 +205,7 @@ function UI.StyleButton(button, rest, hover, pressed, motion, transition, target
 end
 
 -- Text fields share a focus treatment without replacing their input color.
-function UI.BindFocus(scope, window, input, resting)
+function UI.BindFocus(scope, window, input, resting, litResting)
     local theme = window.Theme
     UI.Finish(input, window, true)
     local ring = UI.New("UIStroke", input, { Name = "FocusRim", ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
@@ -218,7 +216,13 @@ function UI.BindFocus(scope, window, input, resting)
             then theme:Color("Focus", theme.Colors.Accent)
             else border:Lerp(theme:Color("Text", UI.Color.Text), 0.06)
         ring.Thickness = if focused then 2 else 1
-        ring.Transparency = if focused then 0 elseif window.Material.Borders then resting else 1
+        -- Flat surfaces and high contrast rely on the full outline for separation.
+        local edge = if litResting
+                and window.Material.Lighting
+                and window.ThemePreset ~= "HighContrastDark"
+            then litResting
+            else resting
+        ring.Transparency = if focused then 0 elseif window.Material.Borders then edge else 1
         Material.focus(input, window.Material, focused)
     end
     theme:BindColors(scope, { Focus = true, Accent = true, Border = true, Text = true, Shadow = true }, paint)
@@ -228,12 +232,12 @@ function UI.BindFocus(scope, window, input, resting)
 end
 
 -- Collect semantic targets once per open overlay. Leave swatches and custom fills untouched.
-function UI.BindOverlay(scope, panel, window, primary)
+function UI.BindOverlay(scope, panel, window, primary, entryTransparency)
     local targets = {}
     local C = UI.Color
     for _, item in ipairs(panel:GetDescendants()) do
         if item:IsA("TextBox") then
-            UI.BindFocus(scope, window, item, 0.18)
+            UI.BindFocus(scope, window, item, 0.18, entryTransparency)
         end
         if item:IsA("TextBox") or item:IsA("TextLabel") or item:IsA("TextButton") then
             table.insert(targets, {
@@ -650,19 +654,19 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
         AutoButtonColor = false,
         BackgroundTransparency = 1,
     })
-    local panel = UI.Frame(cover, 0, 0, width, height, UI.Color.Surface, 11)
+    local panel = UI.Frame(cover, 0, 0, width, height, UI.Color.Surface, 15)
     Material.apply(panel, role or "Popup", material or Material.Default)
     local transition = if role == "Dialog" then "Dialog" else "Dropdown"
     panel.Active = true
     local scale = UI.New("UIScale", panel, {})
     local destination, dismissing
     local inset, gap = UI.Metrics.PopupInset, UI.Metrics.PopupGap
-    if role == "Dialog" and width > height then
-        -- Keep the 44 px targets intact when 12 px of clearance fits.
-        inset = math.max(inset, 12)
-    end
     local function position()
         local bounds = UI.PopupBounds(cover)
+        if role == "Dialog" and width > height then
+            -- Use the larger landscape inset only when the targets fit at full scale.
+            inset = if bounds.Y >= height + 24 and bounds.X >= width + 24 then 12 else UI.Metrics.PopupInset
+        end
         if dismissing or bounds.X <= 2 * inset or bounds.Y <= 2 * inset then
             return
         end
@@ -677,10 +681,16 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
         local fieldEnd = anchorOffset.Y + anchor.AbsoluteSize.Y
         local below = math.max(rowBottom, fieldEnd) + gap
         -- On stacked rows the padding below the field is usable space.
+        -- Prefer a clear lower window edge when the menu fits inside it.
+        local bottomLimit = bounds.Y - inset
+        if role == "Dropdown" and owner then
+            local windowBottom = owner.AbsolutePosition.Y - cover.AbsolutePosition.Y + owner.AbsoluteSize.Y
+            bottomLimit = math.min(bottomLimit, windowBottom - 12)
+        end
         if
             row
             and anchorOffset.Y > (rowTop + rowBottom) / 2
-            and below + scaledHeight > bounds.Y - inset
+            and below + scaledHeight > bottomLimit
             and fieldEnd + gap + scaledHeight <= bounds.Y - inset
         then
             below = fieldEnd + gap
@@ -709,7 +719,7 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
         end
         local function place(value, size, limit, axis)
             local low, high = inset, math.max(inset, limit - size - inset)
-            if owner then
+            if owner and role ~= "Dropdown" then
                 local origin = owner.AbsolutePosition[axis] - cover.AbsolutePosition[axis]
                 local start = math.max(low, origin + 14)
                 local finish = math.min(high, origin + owner.AbsoluteSize[axis] - size - 14)
@@ -718,6 +728,29 @@ function UI.Popup(host, anchor, width, height, close, material, role, motion, ow
                 end
             end
             return math.clamp(value, low, high)
+        end
+        if role == "Dialog" then
+            -- Opening from a command can leave the anchor outside the scrolled page.
+            local offscreen = anchorOffset.Y >= bounds.Y
+                or fieldEnd <= 0
+                or anchorOffset.X >= bounds.X
+                or anchorOffset.X + anchor.AbsoluteSize.X <= 0
+            if owner then
+                local origin = owner.AbsolutePosition - cover.AbsolutePosition
+                offscreen = offscreen
+                    or anchorOffset.Y >= origin.Y + owner.AbsoluteSize.Y
+                    or fieldEnd <= origin.Y
+                    or anchorOffset.X >= origin.X + owner.AbsoluteSize.X
+                    or anchorOffset.X + anchor.AbsoluteSize.X <= origin.X
+            end
+            local blocked = above < inset
+                and below + scaledHeight > bounds.Y - inset
+                and anchorOffset.X < scaledWidth + gap + inset
+                and anchorOffset.X + anchor.AbsoluteSize.X + scaledWidth + gap + inset > bounds.X
+            if offscreen or blocked then
+                x = (bounds.X - scaledWidth) / 2
+                y = (bounds.Y - scaledHeight) / 2
+            end
         end
         x = place(x, scaledWidth, bounds.X, "X")
         y = place(y, scaledHeight, bounds.Y, "Y")

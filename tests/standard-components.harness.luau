@@ -317,6 +317,11 @@ local function check(library)
     local canvas = viewport.Root:FindFirstChild("ModelViewport", true)
     assert(canvas.CurrentCamera and canvas:FindFirstChildWhichIsA("Part") ~= part)
     assert(not canvas:FindFirstChildWhichIsA("LocalScript", true) and embedded.Parent == part)
+    for _, name in { "OrbitLeft", "OrbitRight", "ZoomIn", "ZoomOut" } do
+        local button = assert(canvas.Parent:FindFirstChild(name))
+        assert(button.TextSize == 24 and button.Size.Y.Offset == 36)
+    end
+    assert(canvas.Parent.ResetView.TextSize == 16)
     assert(not viewport:SetObject("Invalid"))
     assert(canvas:FindFirstChildWhichIsA("Part"))
     assert(viewport:SetObject(nil) and not canvas:FindFirstChildWhichIsA("Part"))

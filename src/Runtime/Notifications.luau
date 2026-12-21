@@ -327,7 +327,7 @@ function Notifications:_mount(item)
     local actionHeight = if Mobile.IsTouch() then 44 else 32
     local contentHeight = 46 + body + (if item.Action then actionHeight + 10 else 0)
     item.Height = math.max(58, contentHeight + (if item.Progress ~= nil then 8 else 0))
-    local panel = UI.Frame(window.Overlay, 0, 0, 320, item.Height, C.Surface, 10)
+    local panel = UI.Frame(window.Overlay, 0, 0, 320, item.Height, C.Surface, 13)
     item.Panel = panel
     item.Visual = Scope.new()
     -- Promote queued handles immediately, but keep the next panel and its timer

@@ -39,16 +39,21 @@ local function summary(value, width, size)
             while true do
                 local nextHead = left[i] and head .. " " .. left[i]
                 local nextEnd = right[j] and right[j]:reverse() .. " " .. ending
-                if #head >= #ending and nextEnd and fits(head .. " … " .. nextEnd) then
+                -- Extend the shorter side when both words fit individually.
+                local headFits = nextHead and fits(nextHead .. " … " .. ending)
+                if (not headFits or #head >= #ending) and nextEnd and fits(head .. " … " .. nextEnd) then
                     ending = nextEnd
                     j += 1
-                elseif nextHead and fits(nextHead .. " … " .. ending) then
+                elseif headFits then
                     head = nextHead
                     i += 1
                 else
                     break
                 end
             end
+            -- Do not leave a standalone list separator beside the ellipsis.
+            head = head:gsub(" •$", ""):gsub(" ·$", "")
+            ending = ending:gsub("^• ", ""):gsub("^· ", "")
             return head .. " … " .. ending, true
         elseif fits("… " .. ending) then
             return "… " .. ending, true
@@ -316,7 +321,7 @@ function Palette:Open()
         scope:Give(function()
             cover:Destroy()
         end)
-        local panel = UI.Frame(cover, 0, 0, 540, 430, C.Surface, 12)
+        local panel = UI.Frame(cover, 0, 0, 540, 430, C.Surface, 16)
         panel.Name = "CommandPalette"
         panel.Position = UDim2.fromScale(0.5, 0.44)
         panel.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -357,9 +362,9 @@ function Palette:Open()
         local destination
         local reading = false
         local function fit()
-            local size = cover.AbsoluteSize
+            local size = UI.PopupBounds(cover)
             local compact = size.X > 0 and size.X < 640
-            local width = if compact then math.clamp(size.X - 24, 320, 540) else 540
+            local width = if compact then math.clamp(size.X - 24, 296, 540) else 540
             search.PlaceholderText = if width < 420 then "Search commands" else "Search commands and settings..."
             panel.Size = UDim2.fromOffset(width, panelHeight)
             if size.X > 24 and size.Y > 24 then
@@ -367,7 +372,7 @@ function Palette:Open()
                 scale.Scale = factor
                 local half = panelHeight * factor / 2
                 local center = math.clamp(size.Y * 0.44, half + 12, math.max(half + 12, size.Y - half - 12))
-                local position = UDim2.fromScale(0.5, center / size.Y)
+                local position = UDim2.fromScale(0.5, center / cover.AbsoluteSize.Y)
                 if destination ~= position then
                     window.Motion:Cancel(panel)
                     destination = position
@@ -402,6 +407,7 @@ function Palette:Open()
         })
         local full = UI.Label(details, "", 10, 4, 1, 20, 15)
         full.RichText = true
+        full.LineHeight = 1.16
         local function escaped(value)
             return (value:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
         end
@@ -502,17 +508,22 @@ function Palette:Open()
             end)
         end
         local back, nextPage
+        local capacity = #rows
         paint = function()
-            first = math.floor((selected - 1) / 6) * 6 + 1
-            local visibleCount = math.max(1, math.min(6, #results - first + 1))
-            local slots = math.max(1, math.min(6, #results))
-            local footerY = 92 + (if details.Visible then math.max(3, slots) else slots) * 48 + 2
+            -- Fit complete rows before scaling targets. Reserve the same space
+            -- for the last page so the navigation buttons stay under the finger.
+            local height = UI.PopupBounds(cover).Y
+            capacity = if height > 0 then math.clamp(math.floor((height - 146 - 24) / 48), 1, #rows) else #rows
+            first = math.floor((selected - 1) / capacity) * capacity + 1
+            local visibleCount = math.max(1, math.min(capacity, #results - first + 1))
+            local slots = math.clamp(#results, 1, capacity)
+            local footerY = 94 + (if details.Visible then capacity else slots) * 48
             details.Size = UDim2.new(1, -24, 0, footerY - 96)
             reading = details.Visible
             list.Visible = not reading
             done.Visible = details.Visible
             done.Position = UDim2.new(1, -94, 0, footerY)
-            local paginated = #results > 6 and not details.Visible
+            local paginated = #results > capacity and not details.Visible
             list.Size = UDim2.new(1, -24, 0, visibleCount * 48)
             footer.Position = UDim2.fromOffset(20, footerY)
             keys.Position = footer.Position
@@ -522,7 +533,7 @@ function Palette:Open()
             back.Visible = paginated
             nextPage.Visible = paginated
             back.Interactable = first > 1
-            nextPage.Interactable = first + 5 < #results
+            nextPage.Interactable = first + capacity <= #results
             back.TextTransparency = if back.Interactable then 0 else 0.6
             nextPage.TextTransparency = if nextPage.Interactable then 0 else 0.6
             panelHeight = footerY + 52
@@ -537,7 +548,7 @@ function Palette:Open()
                 then "No matching results"
                 else string.format("Results  ·  %d–%d of %d", first, first + visibleCount - 1, #results)
             for index, row in ipairs(rows) do
-                local result = results[first + index - 1]
+                local result = index <= capacity and results[first + index - 1] or nil
                 row.Button.Visible = result ~= nil
                 if not result then
                     row.More.Visible = false
@@ -552,10 +563,28 @@ function Palette:Open()
                     if cutTitle or cutDetail or cutCategory then
                         row.More.Visible = true
                         width -= 48
+                    end
+                    -- On phones, preserve the command ending and move its
+                    -- category onto the secondary line alongside the description.
+                    local stacked = width < 300 and row.More.Visible
+                    if stacked then
+                        title = summary(result.Title, width - 24, 15)
+                        local secondary = result.Category
+                        if result.Description ~= "" then
+                            secondary = if secondary == ""
+                                then result.Description
+                                else secondary .. " · " .. result.Description
+                        end
+                        detail = summary(secondary, width - 24, 12)
+                    elseif row.More.Visible then
                         title = summary(result.Title, width * 0.7 - 20, 15)
                         detail = summary(result.Description, width * 0.7 - 20, 12)
                         category = summary(result.Category, width * 0.3 - 12, 14)
                     end
+                    row.Category.Visible = not stacked
+                    local span = if stacked then 1 else 0.7
+                    row.Title.Size = UDim2.new(span, -20, 0, 22)
+                    row.Detail.Size = UDim2.new(span, -20, 0, 18)
                     row.Button.Size = UDim2.fromOffset(width, 46)
                     row.Title.Text = title
                     row.Detail.Text = detail
@@ -576,13 +605,13 @@ function Palette:Open()
             end
         end
         back = UI.Button(scope, panel, "‹", function()
-            first = math.max(1, first - 6)
+            first = math.max(1, first - capacity)
             selected = first
             paint()
         end, 44, 44)
         back.Position = UDim2.new(1, -104, 0, 386)
         nextPage = UI.Button(scope, panel, "›", function()
-            first = math.min(#results, first + 6)
+            first = math.min(#results, first + capacity)
             selected = first
             paint()
         end, 44, 44)
@@ -606,6 +635,9 @@ function Palette:Open()
             paint()
         end
         scope:Connect(cover:GetPropertyChangedSignal("AbsoluteSize"), paint)
+        for _, property in ipairs({ "OnScreenKeyboardVisible", "OnScreenKeyboardPosition", "OnScreenKeyboardSize" }) do
+            scope:Connect(Input:GetPropertyChangedSignal(property), paint)
+        end
         scope:Connect(search:GetPropertyChangedSignal("Text"), refresh)
         scope:Connect(Input.InputBegan, function(input)
             if details.Visible then

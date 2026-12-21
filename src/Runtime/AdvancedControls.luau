@@ -116,7 +116,7 @@ return function(Controls, row, make)
         local track = UI.Frame(nil, 0, 0, 132, 8, C.Rule, 4)
         track.Name = "ProgressTrack"
         UI.Finish(track, section.Window, true)
-        local fill = UI.Frame(track, 0, 0, 0, 8, section.Window.Theme.Colors.Accent, 3)
+        local fill = UI.Frame(track, 0, 0, 0, 8, section.Window.Theme.Colors.Accent, 4)
         UI.Finish(fill, section.Window)
         local number = UI.Label(nil, "", 0, 0, 48, 28, 14, C.Muted)
         number.FontFace = UI.Numerals
@@ -246,7 +246,7 @@ return function(Controls, row, make)
                 section.Window.Material,
                 "Dropdown",
                 section.Window.Motion,
-                nil,
+                section.Window.Root,
                 section.Window.Root:FindFirstChild("WindowControls")
                     or section.Window.Rail:FindFirstChild("WindowControls"),
                 if handle.SearchDescription and handle.SearchDescription ~= "" then handle.Root else nil

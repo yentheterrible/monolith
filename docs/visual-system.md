@@ -27,11 +27,15 @@ Use `Material.Opacity`, `SidebarOpacity`, `GroupOpacity` and `PopupOpacity` in t
 
 ## Layout and input
 
+The color editor keeps six numeric fields in two groups. On short portrait screens, hue and transparency keep separate full-width targets. Temporary feedback uses the title area. The color well reclaims empty history space on desktop and compact screens. In low landscape layouts the actions sit below the well when recent colors are present and below the presets otherwise. Hue and transparency show numerical readouts. The handles remain inside the tracks without limiting the drag range. A large editor centers when its trigger is outside the window or no adjacent position fits.
+
+The command palette fits up to six whole result rows above the keyboard. Page controls stay in place on the last page. Narrow results can place the category alongside the description. Open the details button or press F1 for full text.
+
 Standard row buttons, single-line fields and pickers default to 32 logical pixels tall. In portrait touch and on landscape touch tablets with a viewport of at least 1024 × 560, Monolith constructs those controls with 44-pixel targets. Switches and checkboxes keep their compact artwork inside a larger button. Explicit control height overrides still apply to buttons and inputs. Group descriptions default to 16 pixels.
 
 On touch screens a slim scroll indicator stays visible while content extends beyond the page. It follows the current scroll position and disappears when the page fits. Dropdowns can also open beside the trigger to fit more full-height choices and keep window controls visible. Popups reposition when the on-screen keyboard changes the usable area.
 
-Monolith window keys are the default. Explicit legacy traffic lights remain available. The default window radius is 17 px, inset rails and groups use 10 px, and standard button faces use 6 px. A raised index marks the selected navigation destination on the leading edge, or below the text in horizontal navigation. Builder Mono numerals are used for slider readings, progress, chart axes and color channels.
+Traffic lights are the default window controls. Use `WindowControls = { Style = "Monolith" }` for compact keys. Switches use a 40 × 22 track with a circular 16 px thumb. Single and range sliders use circular 13 px handles. The default window uses a 22 px radius with a 16 px inset rail. Section bodies use 13 px and row actions and navigation tabs use 8 px. The desktop history pill is 62 × 28 with a 14 px radius and a centered pair of 30 px targets. Compact navigation retains two 44 × 40 targets. A raised index marks the selected navigation destination on the leading edge, or below the text in horizontal navigation. Builder Mono numerals are used for slider readings, progress, chart axes and color channels.
 
 [Signal desk](../examples/SignalDesk.story.luau) demonstrates a waveform inspector with fictional measurements. Seek by clicking the waveform. Switch channels, adjust trim or dim the monitor to change peak readings. The 55/45 control split stacks on narrow surfaces. Set the story control `Neutral` to inspect it without a colored accent.
 

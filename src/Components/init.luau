@@ -302,7 +302,7 @@ function Components.Section(parent: Instance, options: Options, material: Materi
         label = copy(header, options, theme.Heading, labelWidth, UI.Bold)
         actions = controls(header, options.Actions, 1 - labelWidth, theme.Gap)
     end
-    local body = frame(section, "Body", theme.Surface, theme.Radius)
+    local body = frame(section, "Body", theme.Surface, if options.Theme then theme.Radius else 13)
     Material.apply(body, "Section", material or Material.Default, if options.Theme then theme.Surface else nil)
     body:SetAttribute("MonolithGroupedRows", true)
     if options.Dividers ~= false then

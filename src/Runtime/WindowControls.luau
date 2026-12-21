@@ -17,8 +17,7 @@ end
 function Chrome.Validate(raw, legacy)
     raw = raw or {}
     assert(type(raw) == "table", "WindowControls must be a table")
-    local style = raw.Style
-        or (if legacy == false then "None" elseif legacy == true then "TrafficLights" else "Monolith")
+    local style = raw.Style or (if legacy == false then "None" else "TrafficLights")
     local keys = style == "Monolith"
     assert(styles[style], "Invalid window control style")
     local alignment = raw.Alignment or (if keys or style == "TrafficLights" then "Left" else "Right")

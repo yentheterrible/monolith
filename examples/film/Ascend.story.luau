@@ -1,6 +1,6 @@
 local K = require(game:GetService("ReplicatedStorage").FilmKit)
 local box, text = K.box, K.text
-local gold, ink, muted = "EDCE90", "F6EFFC", "BDB2CF"
+local gold, ink, muted = "EDCE90", "F6F4FA", "C5C1D1"
 local button = K.buttons(gold)
 local tiers = { Legendary = gold, Epic = "CBA7FF", Rare = "89BFFB", Uncommon = "81D7B5" }
 local inventory = {
@@ -45,30 +45,30 @@ local inventory = {
     },
 }
 return {
-    controls = { Matte = "1C1924", Second = false, Detail = false, Isolate = false, Replay = false },
+    controls = { Matte = "1B1B21", Second = false, Detail = false, Isolate = false, Replay = false },
     story = function(props)
         local win, p = K.window(props, "Ascend", 900, 560, "Midnight", "181324", gold, "292137", "383048", {
             Navigation = { Mode = "Sidebar", SidebarWidth = 186, GroupSpacing = 12 },
             Branding = { Title = "Ascend", Subtitle = "Season IV", BackgroundColor = Color3.fromHex("47354A") },
             Theme = {
-                Window = Color3.fromHex("191426"),
-                Sidebar = Color3.fromHex("2A213B"),
+                Window = Color3.fromHex("181820"),
+                Sidebar = Color3.fromHex("262430"),
                 Accent = Color3.fromHex(gold),
-                Group = Color3.fromHex("2B233C"),
-                Control = Color3.fromHex("403353"),
-                Selected = Color3.fromHex("523E5D"),
+                Group = Color3.fromHex("2B2935"),
+                Control = Color3.fromHex("393745"),
+                Selected = Color3.fromHex("494154"),
                 SelectedText = Color3.fromHex("FFF0CE"),
-                Input = Color3.fromHex("342943"),
-                Inactive = Color3.fromHex("655878"),
-                Border = Color3.fromHex("655078"),
-                Separator = Color3.fromHex("514061"),
+                Input = Color3.fromHex("2C2B38"),
+                Inactive = Color3.fromHex("635F72"),
+                Border = Color3.fromHex("554E66"),
+                Separator = Color3.fromHex("484352"),
                 Focus = Color3.fromHex(gold),
-                Popup = Color3.fromHex("302440"),
-                Hover = Color3.fromHex("513F63"),
-                Pressed = Color3.fromHex("614E75"),
-                Placeholder = Color3.fromHex("C7BBD9"),
+                Popup = Color3.fromHex("2F2C3A"),
+                Hover = Color3.fromHex("494357"),
+                Pressed = Color3.fromHex("585268"),
+                Placeholder = Color3.fromHex("CDC7D9"),
                 Muted = Color3.fromHex(muted),
-                Icon = Color3.fromHex("D9C9ED"),
+                Icon = Color3.fromHex("DED7ED"),
             },
         })
         win.Brand.Title.FontFace = K.font("Regular", "AccanthisADFStd")
@@ -95,18 +95,18 @@ return {
             return K.icon(win, parent, id, x, y, s, color or gold)
         end
         local header = box(p, 214, 72, 664, 79, "2B223B", 12)
-        K.light(header, "493656", "322641", "2B223A")
-        K.stroke(header, "574364")
-        K.light(win.Rail, "443254", "2D2241", "211930")
+        K.light(header, "41384D", "2E2B3B", "24232F")
+        K.stroke(header, "53485F")
+        K.light(win.Rail, "373344", "292633", "201F29")
         text(header, "42", 16, 11, 56, 37, 35, gold, "Bold", "Center")
         text(header, "LEVEL", 15, 48, 59, 18, 11, gold, "Bold", "Center")
-        box(header, 86, 15, 1, 49, "54425D")
+        box(header, 86, 15, 1, 49, "51485A")
         text(header, "Elara", 105, 9, 160, 24, 19, ink, "Bold")
         text(header, "Ranger", 245, 10, 124, 24, 14, muted, "Medium", "Right")
-        box(header, 105, 40, 264, 6, "544466", 3)
+        box(header, 105, 40, 264, 6, "50485A", 3)
         box(header, 105, 40, 198, 6, gold, 3)
         text(header, "9,450 / 12,600 XP", 105, 49, 264, 21, 15, ink)
-        box(header, 396, 15, 1, 49, "54425D")
+        box(header, 396, 15, 1, 49, "51485A")
         for i, v in { { "Gold", "coins", "18,420" }, { "Session", "clock", "01:38:24" } } do
             local x = 420 + (i - 1) * 125
             icon(header, v[2], x, 16, 16)
@@ -114,14 +114,14 @@ return {
             text(header, v[3], x, 35, 104, 30, 21, ink, "Medium")
         end
         local page = pages[2]
-        local search = K.search(page, 0, 0, 356, 34, "Search inventory", "30263F", ink, muted)
+        local search = K.search(page, 0, 0, 356, 34, "Search inventory", win.Theme:Color("Input"):ToHex(), ink, muted)
         icon(page, "search", 11, 9, 16, muted)
         local category, selected = 1, 2
         local equipped = { 1, 1, 1 }
         local buttons, rows = {}, {}
         local inspect = box(page, 374, 0, 290, 370, "2B233A", 12)
-        K.stroke(inspect, "504062")
-        K.light(inspect, "403051", "30243F", "271F34")
+        K.stroke(inspect, "494355")
+        K.light(inspect, "35303F", "2A2834", "23222D")
         local loadout = {}
         local function updateLoadout()
             for i, slot in loadout do
@@ -148,7 +148,7 @@ return {
                 if not string.find(string.lower(v[1]), string.lower(search.Text), 1, true) then
                     continue
                 end
-                local row = button(page, "Item" .. i, 0, 83 + #rows * 48, 356, 45, "413252", 9, function()
+                local row = button(page, "Item" .. i, 0, 83 + #rows * 48, 356, 45, "3D364C", 9, function()
                     selected = i
                     draw()
                 end)
@@ -177,7 +177,7 @@ return {
             end
             text(inspect, item[2] .. "  •  " .. data[3], 18, 14, 254, 21, 14, tiers[item[2]], "Medium")
             text(inspect, item[1], 17, 34, 257, 41, 27, ink, "Regular", nil, "AccanthisADFStd")
-            box(inspect, 18, 88, 254, 1, "49394F")
+            box(inspect, 18, 88, 254, 1, "484352")
             text(inspect, "Attributes", 18, 99, 141, 26, 16, ink, "Medium")
             text(inspect, "vs. equipped", 155, 100, 117, 24, 13, muted, nil, "Right")
             for i, title in
@@ -209,7 +209,7 @@ return {
                     "Medium",
                     "Right"
                 )
-                box(inspect, 18, y + 36, 254, 1, "3D324B")
+                box(inspect, 18, y + 36, 254, 1, "403C4B")
             end
             local active = selected == equipped[category]
             text(
@@ -302,17 +302,17 @@ return {
         travel:ListBox({ Title = "Waypoints", Options = { "Moonfall", "Sunken city", "Eastern gate", "Old port" } })
         local dashboard = pages[1]
         local character = K.section(tabs[1], dashboard, 0, 119, 356)
-        local equipment = box(dashboard, 0, 0, 356, 105, "302340", 10)
-        K.light(equipment, "443153", "302340", "291F39")
+        local equipment = box(dashboard, 0, 0, 356, 105, "2F2B39", 10)
+        K.light(equipment, "393342", "2F2B39", "272531")
         text(equipment, "Loadout 1", 15, 10, 178, 26, 18, ink, "Bold")
-        local change = button(equipment, "ChangeLoadout", 242, 9, 103, 29, "544060", 7, function()
+        local change = button(equipment, "ChangeLoadout", 242, 9, 103, 29, "4B4359", 7, function()
             win:SelectTab(tabs[2])
         end)
         text(change, "Inventory", 0, 0, 103, 29, 14, gold, "Medium", "Center")
         local categoryLabel = text(equipment, "", 16, 49, 171, 34, 22, ink, "Bold")
         local gradeLabel = text(equipment, "", 181, 50, 158, 32, 15, gold, "Medium", "Right")
-        local panel = box(dashboard, 374, 0, 290, 370, "302440", 11)
-        K.light(panel, "3B2C4B", "2C213D", "251E34")
+        local panel = box(dashboard, 374, 0, 290, 370, "2F2C3A", 11)
+        K.light(panel, "383342", "2A2835", "23222C")
         icon(panel, "shield", 16, 15, 17)
         text(panel, "Equipped", 43, 9, 210, 30, 18, ink, "Bold")
         for i, data in inventory do
@@ -331,15 +331,15 @@ return {
             }
             icon(slot, "chevron-right", 246, 17, 14, muted)
         end
-        box(panel, 15, 207, 260, 1, "554065")
+        box(panel, 15, 207, 260, 1, "4A4255")
         local questTitle = text(panel, "Tracked quest", 16, 219, 215, 24, 14, muted, "Medium")
         text(panel, "The sunken city", 16, 244, 260, 29, 20, ink, "Bold")
-        local questLink = button(panel, "QuestLink", 15, 311, 260, 42, "473455", 8, function()
+        local questLink = button(panel, "QuestLink", 15, 311, 260, 42, "423B50", 8, function()
             win:SelectTab(tabs[3])
         end)
         text(questLink, "Return to the vault", 13, 0, 220, 42, 15, gold, "Medium")
         icon(questLink, "chevron-right", 231, 14, 14, gold)
-        box(panel, 16, 284, 212, 6, "5D486D", 3)
+        box(panel, 16, 284, 212, 6, "565061", 3)
         box(panel, 16, 284, 141, 6, gold, 3)
         text(panel, "2/3", 229, 273, 43, 26, 14, gold, "Medium", "Right")
         updateLoadout()

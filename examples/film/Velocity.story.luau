@@ -27,18 +27,18 @@ return {
             Navigation = { Mode = "Horizontal", History = false },
             WindowControls = { Style = "Minimal" },
             Theme = {
-                Group = Color3.fromHex("252525"),
-                Control = Color3.fromHex("393837"),
-                Input = Color3.fromHex("302F2F"),
-                Hover = Color3.fromHex("494744"),
-                Pressed = Color3.fromHex("55504B"),
-                Inactive = Color3.fromHex("555452"),
+                Group = Color3.fromHex("27292F"),
+                Control = Color3.fromHex("393D44"),
+                Input = Color3.fromHex("2E3036"),
+                Hover = Color3.fromHex("484C54"),
+                Pressed = Color3.fromHex("535860"),
+                Inactive = Color3.fromHex("525760"),
                 Selected = Color3.fromHex("4C3425"),
                 SelectedText = Color3.fromHex("FFE5D0"),
-                Popup = Color3.fromHex("292828"),
-                Border = Color3.fromHex("514F4C"),
-                Separator = Color3.fromHex("464442"),
-                Muted = Color3.fromHex("C8C6C3"),
+                Popup = Color3.fromHex("292C32"),
+                Border = Color3.fromHex("4D5159"),
+                Separator = Color3.fromHex("42464E"),
+                Muted = Color3.fromHex("C6C9D0"),
                 Focus = Color3.fromHex(accent),
             },
         })
@@ -50,12 +50,12 @@ return {
         win.Nav.Size = UDim2.fromOffset(427, 44)
         K.mark(p, "Velocity", 20, 12, 33)
         text(p, "Velocity", 62, 7, 118, 44, 24, ink, "Bold")
-        K.light(win.Root, "292827", "191919", "141415", 104)
+        K.light(win.Root, "24272E", "191B20", "121418", 104)
         local dash = K.page(win, p, live, 0, 0, 760, 420)
         text(dash, "North loop    /    Time trial    /    Lap 9", 23, 65, 420, 28, 16, muted, "Medium")
         local vehicle = text(dash, "Raven GT   •   RWD", 447, 65, 288, 28, 16, ink, "Medium", "Right")
         local instruments = box(dash, 16, 95, 728, 150, "212120", 10)
-        K.light(instruments, "32302F", "232222", "1C1C1D")
+        K.light(instruments, "31343A", "24262C", "1C1D23")
         local speed = text(dash, "184", 20, 86, 198, 102, 100, ink, "Bold")
         text(dash, "km/h", 178, 141, 80, 33, 23, muted, "Medium")
         local gear = text(dash, "4", 315, 104, 75, 57, 49, accent, "Bold", "Center")
@@ -114,7 +114,7 @@ return {
         text(analysis, "Δ vs. best (s)", 193, 0, 130, 31, 14, muted, "Medium", "Right")
         local rows = {}
         local info = box(analysis, 363, 0, 357, 328, "282726", 12)
-        K.light(info, "353230", "292827", "201F1F")
+        K.light(info, "35373E", "24272E", "202227")
         local function show(index)
             for i, row in rows do
                 row.BackgroundTransparency = if i == index then 0 else 1
@@ -190,7 +190,7 @@ return {
         show(if props.controls.Detail or props.controls.Isolate then 8 else 7)
         local garage = K.page(win, p, settings, 20, 78, 720, 324)
         local spec = box(garage, 0, 0, 252, 320, "262524", 11)
-        K.light(spec, "40342D", "2B2826", "212122")
+        K.light(spec, "3A393C", "2C2D33", "222329")
         text(spec, "NORTH LOOP", 17, 15, 215, 21, 13, accent, "Bold")
         local car = text(spec, "", 16, 46, 224, 44, 29, ink, "Bold")
         local drivetrain = text(spec, "", 18, 89, 218, 24, 15, muted, "Medium")

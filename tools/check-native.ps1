@@ -96,6 +96,7 @@ try {
         @{ Story = 'ChartDetails'; Size = '1120x760' },
         @{ Story = 'ChartDetails'; Size = '480x720' },
         @{ Story = 'DropdownOpen'; Size = '480x720' },
+        @{ Story = 'DropdownClearance'; Size = '320x568'; Test = $true; Device = 'touch'; Play = $true; Time = '1.1' },
         @{ Story = 'LargeDropdown'; Size = '1440x900' },
         @{ Story = 'LargeDropdown'; Size = '390x844' },
         @{ Story = 'LargeDropdown'; Size = '1120x760'; Actions = 'tests/large-dropdown.actions.json'; Selected = 'Project 0987' },
@@ -180,6 +181,12 @@ try {
         @{ Story = 'Applications'; Size = '844x390'; Name = 'Mobile-Hub-Landscape'; Controls = @{ Application = 'Mobile'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Display' },
         @{ Story = 'Applications'; Size = '844x390'; Name = 'Mobile-Dense-Landscape'; Controls = @{ Application = 'Mobile'; Page = 'Settings'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Settings'; PageSelected = $true; ScrollTarget = 'Accent color'; Actions = 'tests/showcase-content-scroll.actions.json' },
         @{ Story = 'Applications'; Size = '844x390'; Name = 'Landscape-Color'; Controls = @{ Application = 'Mobile'; Overlay = 'Color'; NativeClient = $true }; Device = 'touch'; Play = $true; Contained = 'ColorEditor' },
+        @{ Story = 'Applications'; Size = '667x375'; Name = 'Color-667x375'; Controls = @{ Application = 'Mobile'; Overlay = 'Color'; NativeClient = $true }; Device = 'touch'; Play = $true; Contained = 'ColorEditor' },
+        @{ Story = 'Applications'; Size = '568x320'; Name = 'Color-568x320'; Controls = @{ Application = 'Mobile'; Overlay = 'Color'; NativeClient = $true }; Device = 'touch'; Play = $true; Contained = 'ColorEditor' },
+        @{ Story = 'Applications'; Size = '740x360'; Name = 'Color-740x360'; Controls = @{ Application = 'Mobile'; Overlay = 'Color'; NativeClient = $true }; Device = 'touch'; Play = $true; Contained = 'ColorEditor' },
+        @{ Story = 'Applications'; Size = '430x932'; Name = 'Color-430x932'; Controls = @{ Application = 'Mobile'; Overlay = 'Color'; NativeClient = $true }; Device = 'touch'; Play = $true; Contained = 'ColorEditor' },
+        @{ Story = 'Applications'; Size = '320x568'; Name = 'Color-320x568'; Controls = @{ Application = 'Mobile'; Overlay = 'Color'; NativeClient = $true }; Device = 'touch'; Play = $true; Contained = 'ColorEditor' },
+        @{ Story = 'Applications'; Size = '390x844'; Name = 'Color-390x844'; Controls = @{ Application = 'Mobile'; Overlay = 'Color'; NativeClient = $true }; Device = 'touch'; Play = $true; Contained = 'ColorEditor' },
         @{ Story = 'Applications'; Size = '667x375'; Name = 'Mobile-Horizontal'; Controls = @{ Application = 'Compact'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'HorizontalNavigation' },
         @{ Story = 'Applications'; Size = '844x390'; Name = 'Hub-Landscape-Scroll'; Controls = @{ Application = 'Hub'; NativeClient = $true }; Device = 'touch'; Play = $true; AppNode = 'Settings'; PageSelected = $true; ScrollTarget = 'Hide window'; Actions = 'tests/showcase-landscape-scroll.actions.json' },
         @{ Story = 'Applications'; Size = '1120x760'; Name = 'Hub-Dialog'; Controls = @{ Application = 'Hub'; Overlay = 'Dialog' }; AppNode = 'Dialog' },
@@ -416,6 +423,38 @@ try {
                 $panel.rect[1] -lt $top -or ($panel.rect[1] + $panel.rect[3]) -gt ($scene.viewport.height - $margin)) {
                 throw "Overlay extends beyond the viewport margins in $destination"
             }
+        }
+        if ($capture.Contained -eq 'ColorEditor' -and $capture.Play) {
+            foreach ($track in @('HueTrack', 'TransparencyTrack')) {
+                $bar = $scene.nodes | Where-Object { $_.name -eq $track -and $_.visible } | Select-Object -First 1
+                if (!$bar -or $bar.rect[3] -lt 43.99 -or ($scene.viewport.width -eq 320 -and $bar.rect[2] -lt 279.99)) {
+                    throw "Short or missing $track in $destination"
+                }
+            }
+            $channels = @($scene.nodes | Where-Object { $_.visible -and $_.class -eq 'TextBox' -and $_.name -cin @('R','G','B','H','S','V') } | Sort-Object { $_.rect[0] })
+            if ($channels.Count -ne 6) { throw "Missing color channels in $destination" }
+            $well = $scene.nodes | Where-Object { $_.visible -and $_.name -eq 'SaturationAndBrightness' } | Select-Object -First 1
+            if ($capture.Size -eq '568x320' -and (!$well -or $well.rect[2] -lt 174 -or $well.rect[3] -lt 72)) {
+                throw "Compact landscape color well is too small in $destination"
+            }
+            $cursor = $scene.nodes | Where-Object { $_.visible -and $_.name -eq 'ColorCursor' } | Select-Object -First 1
+            if (!$cursor -or !$well -or $cursor.rect[0] -lt $well.rect[0] -or $cursor.rect[1] -lt $well.rect[1] -or
+                ($cursor.rect[0] + $cursor.rect[2]) -gt ($well.rect[0] + $well.rect[2]) -or
+                ($cursor.rect[1] + $cursor.rect[3]) -gt ($well.rect[1] + $well.rect[3])) {
+                throw "Color cursor missing or outside the color well in $destination"
+            }
+            $caption = $scene.nodes | Where-Object { $_.visible -and $_.props.text -eq 'Presets' -and $_.path -like '*ColorEditor*' } | Select-Object -First 1
+            $edge = $panel.rect[0]
+            foreach ($channel in $channels) {
+                if (!$caption -or $caption.rect[1] -lt $channel.rect[1] + $channel.rect[3] + 3.99) {
+                    throw "Presets caption crowds the channel inputs in $destination"
+                }
+                if ($channel.rect[2] -lt 43.99 -or $channel.rect[3] -lt 43.99 -or $channel.rect[0] -lt $edge + 3.99) {
+                    throw "Undersized or crowded color channels in $destination"
+                }
+                $edge = $channel.rect[0] + $channel.rect[2]
+            }
+            if ($edge -gt $panel.rect[0] + $panel.rect[2]) { throw "Color channels overflow in $destination" }
         }
         if ($capture.Preset -and !($scene.nodes | Where-Object { $_.props.text -eq $capture.Preset -and $_.visible })) {
             throw "Incorrect theme rendered for $destination"

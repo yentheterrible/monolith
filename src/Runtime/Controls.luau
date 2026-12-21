@@ -402,6 +402,7 @@ function Controls.Button(section, options)
             ),
         UI.ControlHeight(section.Window)
     )
+    UI.Round(button, 8)
     local handle = {}
     local root = row(section, options, { button }, scope, handle)
     UI.ButtonIcon(section.Window.Icons, button, options.ButtonIcon, button.TextColor3)
@@ -426,12 +427,10 @@ function Controls.Toggle(section, options)
         handle:SetValue(not handle:GetValue())
     end, 40, 22)
     local face = UI.ButtonFace(control, section.Window)
-    UI.Round(face, 8)
+    UI.Round(face, 11)
     UI.Finish(face, section.Window, true)
-    local dot = UI.Frame(face, 3, 3, 16, 16, C.Text, 5)
+    local dot = UI.Frame(face, 3, 3, 16, 16, C.Text, 8)
     UI.Finish(dot, section.Window)
-    local notch = UI.Frame(dot, 7, 4, 2, 8, C.Window, 1)
-    notch.BackgroundTransparency = 0.46
     local window = section.Window
     local painted
     handle.Paint = function(value)
@@ -456,7 +455,6 @@ function Controls.Toggle(section, options)
         dot.BackgroundColor3 = if value
             then colors.AccentForeground or window.Theme.Colors.AccentForeground or Color3.fromHex("F2F5FA")
             else colors.Text or Color3.fromHex("EDEEF0")
-        notch.BackgroundColor3 = Theme.Foreground(dot.BackgroundColor3)
         local position = UDim2.fromOffset(if value then 21 else 3, 3)
         if painted == nil then
             dot.Position = position
@@ -497,18 +495,32 @@ function Controls.Slider(section, options)
     end)
     local suffix = if type(options.Suffix) == "string" then options.Suffix else ""
     local height = UI.ControlHeight(section.Window, 28)
+    -- Leave room for a sign or a unit without expanding the whole row.
+    local function valueText(n)
+        return string.format("%.4g", n) .. suffix
+    end
+    local characters = math.max(utf8.len(valueText(min)) or 0, utf8.len(valueText(max)) or 0)
+    local valueWidth = math.clamp(characters * 9 + 8, if height == 44 then 44 else 43, 84)
+    local trackWidth = 198 - valueWidth - 8
     local control = UI.Frame(nil, 0, 0, 198, height)
     control.Name = "Slider"
-    local target = UI.Frame(control, 0, 0, 147, height)
+    local target = UI.Frame(control, 0, 0, trackWidth, height)
     target.Name = "SliderTrack"
-    local track = UI.Frame(target, 0, height / 2 - 2, 147, 4, C.Rule, 2)
+    local track = UI.Frame(target, 0, height / 2 - 2, trackWidth, 4, C.Rule, 2)
     local fill = UI.Frame(track, 0, 0, 0, 4, section.Window.Theme.Colors.Accent:Lerp(C.Rule, 0.06), 2)
     section.Window.Theme:Bind(handle.Scope, function(accent)
         fill.BackgroundColor3 = accent:Lerp(C.Rule, 0.06)
     end)
     UI.Finish(track, section.Window, true)
     local dot = UI.SliderThumb(track, section.Window)
-    local number = UI.Entry(control, "", 155, if height == 28 then 2 else 0, 43, UI.ControlHeight(section.Window, 24))
+    local number = UI.Entry(
+        control,
+        "",
+        trackWidth + 8,
+        if height == 28 then 2 else 0,
+        valueWidth,
+        UI.ControlHeight(section.Window, 24)
+    )
     number.Name = "SliderValue"
     UI.BindFocus(handle.Scope, section.Window, number, 1)
     number.TextSize = 14
@@ -526,14 +538,14 @@ function Controls.Slider(section, options)
             handle:SetValue(typed)
         end
         number.BackgroundTransparency = 0.52
-        number.Text = string.format("%.4g", handle:GetValue()) .. suffix
+        number.Text = valueText(handle:GetValue())
     end)
     handle.Paint = function(value)
         local fraction = (value - min) / (max - min)
         fill.Size = UDim2.new(fraction, 0, 0, 4)
         dot.Position = UDim2.new(fraction, 0, 0, 2)
         if not number:IsFocused() then
-            number.Text = string.format("%.4g", value) .. suffix
+            number.Text = valueText(value)
         end
     end
     handle.Scope:Connect(number.InputBegan, function(input)
@@ -658,7 +670,7 @@ function Controls.Dropdown(section, options)
             window.Material,
             "Dropdown",
             window.Motion,
-            nil,
+            window.Root,
             chrome,
             if handle.SearchDescription and handle.SearchDescription ~= "" then handle.Root else nil
         )
@@ -1089,7 +1101,7 @@ function Controls.Keybind(section, options)
     UI.New(
         "UIStroke",
         control,
-        { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = C.Edge, Thickness = 1.5, Transparency = 0.22 }
+        { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = C.Edge, Thickness = 1, Transparency = 0.55 }
     )
     local conflict = UI.New("UIStroke", control, {
         Name = "FocusRim",

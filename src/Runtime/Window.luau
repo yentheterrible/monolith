@@ -140,7 +140,7 @@ function Window.new(parent, options)
     scope:Give(function()
         surface:Destroy()
     end)
-    local root = UI.Frame(surface, 0, 0, WIDTH, HEIGHT, C.Window, 17)
+    local root = UI.Frame(surface, 0, 0, WIDTH, HEIGHT, C.Window, 22)
     root.Name = "MonolithWindow"
     root.Position = UDim2.fromScale(0.5, 0.5)
     root.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -153,7 +153,7 @@ function Window.new(parent, options)
     local overlay = UI.Frame(surface, 0, 0, 0, 0)
     overlay.Size = UDim2.fromScale(1, 1)
     overlay.ZIndex = 10
-    local rail = UI.Frame(root, 8, 8, RAIL, HEIGHT - 16, Color3.new(1, 1, 1), 10)
+    local rail = UI.Frame(root, 8, 8, RAIL, HEIGHT - 16, Color3.new(1, 1, 1), 16)
     rail.Name = "WindowSidebar"
     rail.Size = UDim2.new(0, RAIL, 1, -16)
     rail.Visible = navigationMode ~= "None" and navigationMode ~= "Horizontal" and navigationMode ~= "Custom"
@@ -292,7 +292,7 @@ function Window.new(parent, options)
         window.Nav.Position = UDim2.fromOffset(9, 148)
         window.Nav.Size = UDim2.new(1, -18, 1, -161)
     end
-    local history = UI.Frame(root, WIDTH - 82, 15, 62, 28, C.Surface, 6)
+    local history = UI.Frame(root, WIDTH - 82, 15, 62, 28, C.Surface, 14)
     history.Position = UDim2.new(1, -82, 0, 15)
     history.Visible = if nav.History == nil then navigationMode ~= "None" else nav.History
     local function paintHistory()
@@ -300,7 +300,6 @@ function Window.new(parent, options)
     end
     theme:BindColors(scope, { Control = true }, paintHistory)
     paintHistory()
-    history.BackgroundTransparency = 0.25
     local historyDivider = UI.Frame(history, 30, 7, 1, 14, C.Edge)
     historyDivider.BackgroundTransparency = 0.68
     window.Back = chrome(history, "Back", 0, -1, function()
@@ -311,7 +310,7 @@ function Window.new(parent, options)
     end)
     for _, button in ipairs({ window.Back, window.Forward }) do
         button.BackgroundTransparency = 1
-        UI.Round(button, 6)
+        UI.Round(button, 14)
         scope:Connect(button.MouseEnter, function()
             button.BackgroundTransparency = if button.Interactable then 0.38 else 1
         end)
@@ -596,9 +595,9 @@ function Window.new(parent, options)
         local appearanceSettings = appearance.Settings
         local dimensions = appearanceSettings.Geometry
         railWidth = nav.SidebarWidth or dimensions.SidebarWidth or RAIL
-        UI.Round(root, dimensions.Radius or 17)
+        UI.Round(root, dimensions.Radius or 22)
         if window.Wallpaper and window.Wallpaper.Parent == root then
-            UI.Round(window.Wallpaper, dimensions.Radius or 17)
+            UI.Round(window.Wallpaper, dimensions.Radius or 22)
         end
         window.Title.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Bold)
         identity.FontFace = Appearance.Font(appearanceSettings.Typography, UI.Medium)
@@ -1766,6 +1765,7 @@ function Window:_createTab(options, parent)
     self.Navigation:Validate(parent, options)
     local tab = setmetatable({ Window = self, Title = options.Title, order = 0, Scope = Scope.new() }, Tab)
     local button = UI.ButtonBase(self.Nav, "", RAIL - 18, 43)
+    UI.Round(button, 8)
     tab.Scope:Connect(button.Activated, function()
         if not self:SelectTab(tab) and self.Compact and self.Active == tab then
             self:_setDrawer(false)
@@ -1792,7 +1792,7 @@ function Window:_createTab(options, parent)
         if type(identifier) ~= "number" and type(identifier) ~= "string" then
             return false, "Expected an icon identifier or image asset ID"
         end
-        local nextTile = UI.Frame(button, 10, 0, 25, 25, Color3.fromHex("313C4A"), 6)
+        local nextTile = UI.Frame(button, 10, 0, 24, 24, Color3.fromHex("313C4A"), 6)
         nextTile.Name = "NavigationIcon"
         local nextIcon = self.Icons:CreateInterface(nextTile, identifier, C.Muted, 16, true)
         if not nextIcon then
@@ -1809,7 +1809,7 @@ function Window:_createTab(options, parent)
     tab.ReplaceIcon = setIcon
     tab.UpdateIndent = function(indent, reserve)
         label.TextSize = if self.CondensedSidebar then 15 elseif self.LandscapeSidebar then 16 else 18
-        local x = indent + (if tile or reserve then 45 else 13)
+        local x = indent + (if tile or reserve then 41 else 13)
         label.Position = UDim2.fromOffset(x, 1)
         label.Size = UDim2.new(1, -x - 8, 1, -2)
         if tile then
@@ -2317,6 +2317,9 @@ local function themedRow(section, options, create)
             scope:Destroy()
         end)
         local base = row.Root.BackgroundColor3
+        if row.Value then
+            UI.Finish(row.Root, section.Window, true)
+        end
         local function paint()
             local colors = section.Style and section.Style.Colors
             local function color(role, fallback)

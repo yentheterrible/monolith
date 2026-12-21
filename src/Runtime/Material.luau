@@ -52,20 +52,20 @@ local recipes: { [Kind]: Recipe } = {
     Foundation = {
         Transmission = 1,
         Angle = 117,
-        Highlight = 0.063,
-        Shade = 0.14,
+        Highlight = 0.043,
+        Shade = 0.105,
         Rim = 0.52,
-        Shadow = { 42, 13, 0.46 },
+        Shadow = { 38, 11, 0.49 },
     },
-    Surface = { Transmission = 0.45, Angle = 112, Highlight = 0.054, Shade = 0.12, Rim = 0.68 },
-    Glass = { Transmission = 1.35, Angle = 123, Highlight = 0.102, Shade = 0.12, Rim = 0.52, Shadow = { 19, 6, 0.51 } },
+    Surface = { Transmission = 0.45, Angle = 112, Highlight = 0.034, Shade = 0.085, Rim = 0.78 },
+    Glass = { Transmission = 1.35, Angle = 123, Highlight = 0.072, Shade = 0.098, Rim = 0.56, Shadow = { 19, 5, 0.55 } },
     Elevated = {
         Transmission = 0,
         Angle = 103,
-        Highlight = 0.073,
+        Highlight = 0.059,
         Shade = 0.084,
         Rim = 0.32,
-        Shadow = { 32, 11, 0.38 },
+        Shadow = { 30, 9, 0.42 },
     },
 }
 local kinds: { [Role]: Kind } = {
@@ -224,19 +224,23 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
         -- Shape the light within each material. Keep the middle stop tied
         -- to the exact theme pigment so live edits never compound a tint.
         local strength = if bright then (if kind == "Surface" then 0.016 else 0.032) else recipe.Shade
-        local highlight =
-            base:Lerp(Color3.new(1, 1, 1), if black or neutralRail then 0 elseif bright then 0.57 else recipe.Highlight)
-        local shade = base:Lerp(Color3.new(), if neutralRail then 0 else strength)
+        -- Achromatic rails only catch a few levels of white. Reflect cool
+        -- ambient light on dark pigments without tinting true black or greys.
+        local achromatic = base.R == base.G and base.G == base.B
+        local source = if bright or achromatic then Color3.new(1, 1, 1) else Color3.fromRGB(217, 231, 255)
+        local gain = if black then 0 elseif bright then 0.52 elseif neutralRail then 0.019 else recipe.Highlight
+        local highlight = base:Lerp(source, gain)
+        local shade = base:Lerp(Color3.new(), strength)
         local stop = ColorSequenceKeypoint.new
         local stops
         if kind == "Foundation" then
-            stops = { stop(0, base:Lerp(highlight, 0.38)), stop(0.14, highlight), stop(0.48, base), stop(1, shade) }
+            stops = { stop(0, base:Lerp(highlight, 0.75)), stop(0.11, highlight), stop(0.52, base), stop(1, shade) }
         elseif kind == "Glass" then
-            stops = { stop(0, highlight), stop(0.38, base), stop(0.82, shade), stop(1, shade:Lerp(base, 0.55)) }
+            stops = { stop(0, highlight), stop(0.42, base), stop(0.90, shade), stop(1, shade:Lerp(base, 0.36)) }
         elseif kind == "Elevated" then
             stops = { stop(0, highlight), stop(0.29, base), stop(0.72, base:Lerp(shade, 0.38)), stop(1, shade) }
         else
-            stops = { stop(0, highlight), stop(0.57, base), stop(1, shade) }
+            stops = { stop(0, highlight), stop(0.49, base), stop(0.94, shade), stop(1, shade:Lerp(base, 0.32)) }
         end
         -- A local section override also serves as a readable background
         -- property for consumers. Modulate that authored pigment in place.
@@ -265,7 +269,7 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
         -- Avoid a second bright outline parallel to the window edge.
         -- Keep strong user-supplied and high-contrast borders intact.
         if role == "Sidebar" and rim.Color.G < 0.65 then
-            rim.Transparency = 0.68
+            rim.Transparency = if bright then 0.55 else 0.74
         end
         if settings.Lighting then
             local falloff = rim:FindFirstChildOfClass("UIGradient") or Instance.new("UIGradient")
@@ -273,13 +277,28 @@ function Material.apply(target: GuiObject, role: Role, settings: Settings, custo
             -- A grazing reflection catches the upper edge and dies away
             -- towards the shadow. The lower return stays barely visible.
             local fade = NumberSequenceKeypoint.new
-            falloff.Transparency = NumberSequence.new({
-                fade(0, 0.12),
-                fade(0.16, 0),
-                fade(0.49, 0.50),
-                fade(0.82, 0.76),
-                fade(1, 0.46),
-            })
+            if kind == "Surface" then
+                -- Narrow reflection on the light-facing shoulder. Use the
+                -- existing rim so nested groups don't acquire a second edge.
+                if not bright and rim.Color.G < 0.65 then
+                    rim.Transparency = 0.60
+                end
+                falloff.Transparency = NumberSequence.new({
+                    fade(0, 0.52),
+                    fade(0.13, 0),
+                    fade(0.32, 0.61),
+                    fade(0.65, 0.84),
+                    fade(1, 0.68),
+                })
+            else
+                falloff.Transparency = NumberSequence.new({
+                    fade(0, 0.12),
+                    fade(0.16, 0),
+                    fade(0.49, 0.36),
+                    fade(0.82, 0.62),
+                    fade(1, 0.46),
+                })
+            end
             falloff.Parent = rim
         end
         rim.Parent = target

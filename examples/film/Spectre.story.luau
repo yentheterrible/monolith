@@ -11,7 +11,7 @@ return {
             SidebarSearch = true,
             Theme = {
                 Sidebar = Color3.fromHex("111111"),
-                Group = Color3.fromHex("141619"),
+                Group = Color3.fromHex("161616"),
                 Inactive = Color3.fromHex("484B50"),
                 Border = Color3.fromHex("45484C"),
                 Separator = Color3.fromHex("32353A"),
@@ -22,7 +22,7 @@ return {
                 Control = Color3.fromHex("23262A"),
             },
         })
-        K.light(win.Root, "14202E", "000000", "000000", 120)
+        K.light(win.Root, "11141C", "000000", "000000", 120)
         K.light(win.Rail, "222222", "121212", "090909")
         local function icon(parent, id, x, y, col)
             return K.icon(win, parent, id, x, y, 16, col or muted)

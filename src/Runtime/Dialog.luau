@@ -73,7 +73,11 @@ function Dialog.Open(window, options)
             cover:Destroy()
         end)
         local body = options.Description or ""
-        local bodyWidth = 352
+        local available = cover.AbsoluteSize.X
+        local panelWidth = if available > 0 then math.clamp(available - 24, 296, 392) else 392
+        local bodyWidth = panelWidth - 40
+        local actionHeight = if window.Geometry.TouchMode then UI.Metrics.Touch else 34
+        local actionWidth = math.min(112, math.floor((panelWidth - 36 - 8 * (#actions - 1)) / #actions))
         local bodyHeight = if body == ""
             then 0
             else math.ceil(
@@ -84,8 +88,8 @@ function Dialog.Open(window, options)
             + (if bodyHeight > bodyVisible then 16 else 0)
             + bodyVisible
             + (if bodyHeight > 0 then 12 else 0)
-        local panelHeight = footerY + 52
-        local panel = UI.Frame(cover, 0, 0, 392, panelHeight, UI.Color.Surface, 12)
+        local panelHeight = footerY + actionHeight + 18
+        local panel = UI.Frame(cover, 0, 0, panelWidth, panelHeight, UI.Color.Surface, 13)
         panel.Name = "Dialog"
         panel.AnchorPoint = Vector2.new(0.5, 0.5)
         panel.Position = UDim2.fromScale(0.5, 0.5)
@@ -96,7 +100,7 @@ function Dialog.Open(window, options)
         local scale = UI.New("UIScale", panel, {})
         local function fit()
             local size = cover.AbsoluteSize
-            scale.Scale = math.clamp(math.min((size.X - 24) / 392, (size.Y - 24) / panelHeight), 0.1, 1)
+            scale.Scale = math.clamp(math.min((size.X - 24) / panelWidth, (size.Y - 24) / panelHeight), 0.1, 1)
         end
         scope:Connect(cover:GetPropertyChangedSignal("AbsoluteSize"), fit)
         fit()
@@ -108,7 +112,8 @@ function Dialog.Open(window, options)
                 iconSlot:Destroy()
             end
         end
-        local title = UI.Label(panel, options.Title, if icon then 46 else 18, 13, if icon then 328 else 356, 36, 23)
+        local title =
+            UI.Label(panel, options.Title, if icon then 46 else 18, 13, panelWidth - (if icon then 64 else 36), 36, 23)
         title.FontFace = UI.Bold
         title.TextTruncate = Enum.TextTruncate.AtEnd
         local description, scrollBody
@@ -120,13 +125,14 @@ function Dialog.Open(window, options)
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     Position = UDim2.fromOffset(18, 55),
-                    Size = UDim2.fromOffset(356, bodyVisible),
+                    Size = UDim2.fromOffset(bodyWidth + 4, bodyVisible),
                     CanvasSize = UDim2.fromOffset(0, bodyHeight),
                     ScrollingDirection = Enum.ScrollingDirection.Y,
                     ScrollBarThickness = 4,
                 })
                 scrollBody = host
-                local hint = UI.Label(panel, "Scroll for more ↓", 18, 58 + bodyVisible, 350, 18, 13, UI.Color.Muted)
+                local hint =
+                    UI.Label(panel, "Scroll for more ↓", 18, 58 + bodyVisible, bodyWidth, 18, 13, UI.Color.Muted)
                 local function overflow()
                     hint.Visible = host.CanvasPosition.Y + host.AbsoluteWindowSize.Y < bodyHeight - 1
                 end
@@ -169,7 +175,7 @@ function Dialog.Open(window, options)
                         warn("[Monolith] Dialog action: " .. tostring(message))
                     end
                 end
-            end, 112, 34)
+            end, actionWidth, actionHeight)
             local theme = window.Theme
             local primary = #actions == 1 or action.Id == "ok"
             local function paintAction()
@@ -228,7 +234,8 @@ function Dialog.Open(window, options)
             end
             button.TextTruncate = Enum.TextTruncate.AtEnd
             UI.ButtonIcon(window.Icons, button, action.Icon, button.TextColor3)
-            button.Position = UDim2.fromOffset(374 - (#actions - i + 1) * 112 - (#actions - i) * 8, footerY)
+            button.Position =
+                UDim2.fromOffset(panelWidth - 18 - (#actions - i + 1) * actionWidth - (#actions - i) * 8, footerY)
         end
         scope:Connect(Input.InputBegan, function(input)
             if input.KeyCode == Enum.KeyCode.Escape and options.Dismissible ~= false then

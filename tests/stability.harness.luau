@@ -9,6 +9,39 @@ local function check(library)
     local box = field.Root:FindFirstChildWhichIsA("TextBox", true)
     local slider = section:Slider({ Title = "Zoom", Min = 0, Max = 100, Default = 80 })
     local color = section:ColorPicker({ Title = "Accent", Default = Color3.fromHex("72B4F1") })
+    assert(section.Body:FindFirstChildOfClass("UICorner").CornerRadius == UDim.new(0, 13))
+    local history = window.Back.Parent
+    assert(history == window.Forward.Parent and history.BackgroundTransparency == 0)
+    assert(history.Size == UDim2.fromOffset(62, 28))
+    assert(history:FindFirstChildOfClass("UICorner").CornerRadius == UDim.new(0, 14))
+    assert(window.Back.Position == UDim2.fromOffset(0, -1) and window.Forward.Position == UDim2.fromOffset(32, -1))
+    for _, arrow in { window.Back, window.Forward } do
+        assert(arrow.Size == UDim2.fromOffset(30, 30))
+        assert(arrow:FindFirstChildOfClass("UICorner").CornerRadius == UDim.new(0, 14))
+    end
+    local divider = history:FindFirstChildOfClass("Frame")
+    assert(divider.Position == UDim2.fromOffset(30, 7) and divider.Size == UDim2.fromOffset(1, 14))
+    assert(math.abs(divider.BackgroundTransparency - 0.68) < 0.001)
+    local chrome = assert(window.Root:FindFirstChild("WindowControls", true))
+    local lamp = assert(chrome.Close:FindFirstChildOfClass("Frame"))
+    assert(lamp.Size.X.Offset == 14 and lamp.BackgroundColor3 == Color3.fromHex("F66A64"))
+    assert(window:SetWindowControls({ Style = "Monolith" }))
+    local keys = window.Root:FindFirstChild("WindowControls", true)
+    assert(keys.Close:FindFirstChildOfClass("Frame").Size.X.Offset == 24)
+    assert(window:SetWindowControls({}))
+    local function roundThumb(root, size)
+        for _, item in ipairs(root:GetDescendants()) do
+            if item:IsA("Frame") and item.Size == UDim2.fromOffset(size, size) then
+                local corner = item:FindFirstChildOfClass("UICorner")
+                assert(corner and corner.CornerRadius.Offset >= size / 2)
+                assert(not item:FindFirstChildOfClass("Frame"))
+                return
+            end
+        end
+        error("Missing circular control thumb")
+    end
+    roundThumb(toggle.Root, 16)
+    roundThumb(slider.Root, 13)
     local choices = {}
     for i = 1, 1000 do
         choices[i] = "Route " .. tostring(i)
@@ -51,11 +84,31 @@ local function check(library)
     assert(menu:SetValue("Route 999"))
     menu.Close()
     color.Open()
+    local firstEditor = assert(window.Overlay:FindFirstChild("ColorEditor", true))
+    local initialHeight = firstEditor.SaturationAndBrightness.Size.Y.Offset
+    assert(not firstEditor:FindFirstChild("Recent 1", true))
+    assert(firstEditor:FindFirstChild("TransparencyValue", true).Text == "0%")
+    color.Close()
+    for _ = 1, 6 do
+        table.insert(window.RecentColors, color:GetValue())
+    end
+    color.Open()
     local editor = assert(window.Overlay:FindFirstChild("ColorEditor", true))
+    assert(initialHeight > editor.SaturationAndBrightness.Size.Y.Offset)
+    local cursor = editor.TransparencyTrack:FindFirstChild("TransparencyCursor", true)
+    assert(cursor.Position.X.Offset >= cursor.Size.X.Offset / 2)
+    assert(not editor.PreviousChecker.Visible and not editor.CurrentChecker.Visible)
+    local last = assert(editor:FindFirstChild("Recent 6", true))
+    local rule = assert(editor:FindFirstChild("FooterDivider"))
+    local apply = assert(editor:FindFirstChild("Apply"))
+    assert(last:FindFirstChildOfClass("UIStroke").BorderStrokePosition == Enum.BorderStrokePosition.Inner)
+    assert(last.Position.Y.Offset + last.Size.Y.Offset + 3 <= rule.Position.Y.Offset)
+    assert(rule.Position.Y.Offset + rule.Size.Y.Offset + 4 <= apply.Position.Y.Offset)
     local entry = assert(editor:FindFirstChildWhichIsA("TextBox", true))
     assert(window:UseTheme("Midnight"))
     assert(entry.BackgroundColor3 == window:GetTheme().Input)
     color.Close()
+    table.clear(window.RecentColors)
     assert(window.CommandPalette:Open())
     local search = assert(window.Overlay:FindFirstChild("Search", true))
     assert(window:UseTheme("Light"))

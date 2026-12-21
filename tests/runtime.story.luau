@@ -122,6 +122,10 @@ local function check(Monolith, target)
         assert(points[1].Value.R > points[3].Value.R)
         assert(points[2].Value == (shaded:GetTheme().Section or shaded:GetTheme().Group))
         if preset == "OLED" then
+            for _, point in points do
+                local value = point.Value
+                assert(value.R == value.G and value.G == value.B)
+            end
             for _, point in shaded.Root.MaterialLight.Color.Keypoints do
                 assert(point.Value == Color3.new())
             end

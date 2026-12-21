@@ -142,7 +142,8 @@ function Geometry:Layout()
         if not self.Maximized then
             -- Use more of the taller landscape safe area without shrinking controls on short screens.
             local extraHeight = if landscape then math.max(0, viewport.Y - 340) * 0.75 else 0
-            local preferred = if self.Tablet
+            -- Keep compact utilities at their requested height on larger tablets.
+            local preferred = if self.Tablet and self.Size.Y >= DEFAULT.Y
                 then Vector2.new(
                     math.max(self.Size.X, math.round(maximum.X * 0.77)),
                     math.max(self.Size.Y, math.round(maximum.Y * 0.78))

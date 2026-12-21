@@ -29,7 +29,7 @@ function Editor.Equal(a, b)
         and a.Transparency == b.Transparency
 end
 
-local function checker(root, width, height, cell)
+local function checker(root, width, height, cell, radius)
     local colors = { Color3.new(0.68, 0.68, 0.68), Color3.new(0.36, 0.36, 0.36) }
     local stripWidth = cell * 8
     for y = 0, height - 1, cell do
@@ -37,6 +37,25 @@ local function checker(root, width, height, cell)
             local span = math.min(stripWidth, width - x)
             local strip = UI.Frame(root, x, y, span, math.min(cell, height - y), white)
             strip.Name = "CheckerStrip"
+            if radius and (x == 0 or x + span == width) and (y == 0 or y + cell >= height) then
+                local edge = UDim.new(0, radius)
+                local corner = UI.New("UICorner", strip, { CornerRadius = UDim.new() })
+                if y == 0 then
+                    if x == 0 then
+                        corner.TopLeftRadius = edge
+                    end
+                    if x + span == width then
+                        corner.TopRightRadius = edge
+                    end
+                else
+                    if x == 0 then
+                        corner.BottomLeftRadius = edge
+                    end
+                    if x + span == width then
+                        corner.BottomRightRadius = edge
+                    end
+                end
+            end
             local phase = (y / cell) % 2
             local stops = { ColorSequenceKeypoint.new(0, colors[phase + 1]) }
             -- Limit each strip to eight cells to fit the native ColorSequence keypoint budget.
@@ -51,14 +70,44 @@ local function checker(root, width, height, cell)
     end
 end
 
-local function ring(parent, size)
-    local marker = UI.Frame(parent, 0, 0, size, size, nil, size / 2)
-    marker.AnchorPoint = Vector2.new(0.5, 0.5)
-    local outline = UI.Frame(marker, -1, -1, size + 2, size + 2, nil, (size + 2) / 2)
-    UI.New("UIStroke", outline, { Color = black, Thickness = 1.5, Transparency = 0.22 })
-    UI.New("UIStroke", marker, { Color = white, Thickness = 2 })
-    return marker
+-- Keep the full drag range. The marker alone is inset at the endpoints.
+local function marker(parent, name)
+    local face = UI.Frame(parent, 0, 0, 18, 18, white, 9)
+    face.Name = name
+    face.AnchorPoint = Vector2.new(0.5, 0.5)
+    UI.New("UIStroke", face, { Color = black, Thickness = 1, Transparency = 0.46 })
+    return face, UI.Frame(face, 2, 2, 14, 14, white, 7)
 end
+
+local function markerPosition(fraction, span)
+    return math.clamp(math.round(fraction * span), 10, span - 10)
+end
+
+local function hairline(parent)
+    return UI.New("UIStroke", parent, {
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+        BorderStrokePosition = Enum.BorderStrokePosition.Inner,
+        Color = black,
+        Thickness = 1,
+        Transparency = 0.81,
+    })
+end
+
+-- Extra samples near the primary colors smooth the steepest part of
+-- each channel ramp. Construct once for all open editors.
+local function hueSpectrum()
+    local points = {}
+    for sector = 0, 5 do
+        local rising = sector % 2 == 0
+        for _, fraction in { 0, if rising then 0.125 else 0.5, if rising then 0.5 else 0.875 } do
+            local hue = (sector + fraction) / 6
+            table.insert(points, ColorSequenceKeypoint.new(hue, Color3.fromHSV(hue, 1, 1)))
+        end
+    end
+    table.insert(points, ColorSequenceKeypoint.new(1, Color3.fromHSV(1, 1, 1)))
+    return ColorSequence.new(points)
+end
+local spectrum = hueSpectrum()
 
 function Editor.Open(host, anchor, current, options, recent, finish)
     local h, s, v = current.Color:ToHSV()
@@ -69,14 +118,27 @@ function Editor.Open(host, anchor, current, options, recent, finish)
     if viewport.X <= 0 and workspace.CurrentCamera then
         viewport = workspace.CurrentCamera.ViewportSize
     end
-    local wide = viewport.X >= 600 and viewport.Y < 550 and viewport.X > viewport.Y
-    -- Below the desktop panel width, stack channel labels above their
-    -- values instead of shrinking all six numeric targets with UIScale.
-    local narrow = wide or (viewport.X > 0 and viewport.X < 398)
-    local panelWidth = if wide then math.clamp(viewport.X - 32, 568, 750) elseif narrow then 304 else 382
-    local panelHeight = if wide then 308 elseif narrow then 550 else 538
+    local wide = viewport.X >= 568 and viewport.Y < 550 and viewport.X > viewport.Y
+    -- Reserve the same 44 px targets for compact editors. On shorter
+    -- screens reclaim space from the gutters and the color well first.
+    local low = wide and viewport.Y < 316
+    local narrow = wide or (viewport.X > 0 and viewport.X < 398) or options.Window.Geometry.TouchMode == "Portrait"
+    local short = narrow and not wide and viewport.Y > 0 and viewport.Y < 566
+    local hasRecent = #recent > 0
+    local actionsBelowWell = low and hasRecent
+    -- Use the vacant history row for the color well until the first color is saved.
+    local extra = if wide or hasRecent then 0 elseif narrow then 50 else 46
+    local fieldWidth = if wide or viewport.X >= 336 then 320 else 304
+    local panelWidth = if wide then math.clamp(viewport.X - 32, 552, 750) elseif narrow then fieldWidth else 382
+    local panelHeight = if low
+        then math.clamp(viewport.Y - 16, 246, 296)
+        elseif wide then math.clamp(viewport.Y - 16, 300, 308)
+        elseif short then 494
+        elseif narrow then 550
+        else 538
     local side = if narrow then 12 else 16
-    local width = if wide then panelWidth - 372 elseif narrow then 280 else 350
+    local width = if wide then panelWidth - 378 else panelWidth - 2 * side
+    local fieldSpan = if narrow then fieldWidth - 2 * side else width
     local function draft()
         return Editor.Normalize({ Color = Color3.fromHSV(h, s, v), Transparency = transparency })
     end
@@ -92,7 +154,7 @@ function Editor.Open(host, anchor, current, options, recent, finish)
         close(false)
     end, options.Material, "Dialog", options.Motion, options.Window.Root)
     panel.Name = "ColorEditor"
-    local title = UI.Label(panel, options.Title, 14, 9, math.min(270, width), 26, 19)
+    local title = UI.Label(panel, options.Title, side, if low then 2 else 9, math.min(width, panelWidth - 72), 26, 20)
     title.FontFace = UI.Bold
     title.TextTruncate = Enum.TextTruncate.AtEnd
     local x = UI.Button(scope, panel, "", function()
@@ -103,8 +165,16 @@ function Editor.Open(host, anchor, current, options, recent, finish)
     x.BackgroundTransparency = 1
     local closeIcon = drawSymbol(x, "Close", C.Muted, 18)
 
-    local areaHeight = if wide then 128 elseif narrow then 90 else 123
-    local area = UI.Frame(panel, side, 45, width, areaHeight, Color3.fromHSV(h, 1, 1), 7)
+    -- Keep the full drag surface between the title and the two 44 px tracks.
+    -- The low layout also reserves a footer below those tracks.
+    local areaY = if low then 30 elseif wide then 39 else 45
+    local trackBottom = if actionsBelowWell then panelHeight - 48 elseif low then panelHeight - 4 else panelHeight - 28
+    local areaHeight = if wide
+        then trackBottom - areaY - 96
+        elseif short then 64 + extra
+        elseif narrow then 90 + extra
+        else 123 + extra
+    local area = UI.Frame(panel, side, areaY, width, areaHeight, Color3.fromHSV(h, 1, 1), 7)
     area.Name = "SaturationAndBrightness"
     UI.Gradient(
         UI.Frame(area, 0, 0, width, areaHeight, white, 7),
@@ -118,107 +188,159 @@ function Editor.Open(host, anchor, current, options, recent, finish)
         90,
         NumberSequence.new(1, 0)
     )
-    local svCursor = ring(area, 13)
+    hairline(area)
+    local svCursor, svFill = marker(area, "ColorCursor")
 
-    local function slider(y)
+    local function slider(y, name)
         local target = UI.Frame(panel, side, y, width, if narrow then 44 else 32)
-        local bar = UI.Frame(target, 0, if narrow then 24 else 11, width, 10, white, 5)
-        local caption = UI.Label(panel, "", side, if narrow then y else y - 9, 190, 16, 13, C.Muted)
-        return target, bar, caption
+        local bar = UI.Frame(target, 0, if narrow then 23 else 10, width, 12, white, 6)
+        local captionY = if narrow then y else y - 9
+        local caption = UI.Label(panel, name, side, captionY, width - 60, 16, 14)
+        caption.FontFace = UI.Medium
+        local value = UI.Label(panel, "", side + width - 60, captionY, 60, 16, 14, C.Muted)
+        value.TextXAlignment = Enum.TextXAlignment.Right
+        value.FontFace = UI.Numerals
+        hairline(bar)
+        return target, bar, value
     end
-    local hueTarget, hue, hueLabel = slider(if wide then 178 elseif narrow then 136 else 181)
-    hueLabel.Text = "Hue"
-    local stops = {}
-    for index = 0, 6 do
-        table.insert(stops, ColorSequenceKeypoint.new(index / 6, Color3.fromHSV(index / 6, 1, 1)))
-    end
-    UI.Gradient(hue, ColorSequence.new(stops))
-    local hueCursor = ring(hue, 15)
-    local alphaTarget, alpha, alphaLabel = slider(if wide then 222 elseif narrow then 180 else 216)
-    checker(alpha, width, 10, 5)
-    UI.New("UIStroke", alpha, { Color = C.Edge, Transparency = 0.35 })
-    local tint = UI.Frame(alpha, 0, 0, width, 10, current.Color)
+    local hueY = if wide then areaY + areaHeight + 4 elseif narrow then areaHeight + 46 else 181 + extra
+    local hueTarget, hue, hueValue = slider(hueY, "Hue")
+    hueTarget.Name = "HueTrack"
+    UI.Gradient(hue, spectrum)
+    hueValue.Name = "HueValue"
+    local hueCursor, hueFill = marker(hue, "HueCursor")
+    local alphaTarget, alpha, alphaValue = slider(hueY + (if narrow then 44 else 35), "Transparency")
+    alphaTarget.Name = "TransparencyTrack"
+    alphaValue.Name = "TransparencyValue"
+    alpha.BackgroundTransparency = 1
+    checker(alpha, width, 12, 6, 3)
+    local tint = UI.Frame(alpha, 0, 0, width, 12, current.Color, 3)
     UI.Gradient(tint, ColorSequence.new(white), 0, NumberSequence.new(0, 1))
-    local alphaCursor = ring(alpha, 15)
-    local fields = if wide then UI.Frame(panel, panelWidth - 350, -218, 304, 526) else panel
-    local colorY = if narrow then 240 else 266
-    local colorHeight = if narrow then 44 else 28
-    local toolWidth = if narrow then 44 else 32
-    local function preview(left, caption)
-        local cellWidth = if narrow then 49 else 78
-        UI.Label(fields, caption, left, colorY - 20, cellWidth, 17, if narrow then 12 else 13, C.Muted)
-        local tile = UI.Frame(fields, left, colorY, cellWidth, colorHeight, white)
-        checker(tile, cellWidth, colorHeight, 7)
-        return UI.Frame(tile, 0, 0, cellWidth, colorHeight, current.Color, 4)
+    local alphaCursor, alphaFill = marker(alpha, "TransparencyCursor")
+    -- On low landscape screens the actions fit under the well, leaving
+    -- the full height of the other column for four rows of color fields.
+    local fields = if wide then UI.Frame(panel, panelWidth - 366, 0, fieldWidth, panelHeight) else panel
+    local pitch = if wide then math.floor((panelHeight - (if low then 6 else 60)) / 4) else 0
+    local tight = low and pitch < 64
+    local colorY, channelY, presetY, recentY
+    if wide and not hasRecent then
+        local spare = panelHeight - 246
+        colorY = 19 + math.floor(spare / 6)
+        channelY = 80 + math.floor(spare / 2)
+        presetY = 145 + math.floor(spare * 0.8)
+    elseif wide then
+        colorY = if tight then 17 else 19
+        channelY = colorY + pitch - (if tight then 1 else 0)
+        presetY = channelY + pitch + (if tight then 3 else 7)
+        recentY = math.min(presetY + pitch, panelHeight - (if low then 48 else 94))
+    else
+        colorY = (if short then 214 elseif narrow then 240 else 266) + extra
+        channelY = (if short then 274 elseif narrow then 322 else 332) + extra
+        presetY = (if short then 339 else 391) + extra
+        recentY = if short then 399 elseif narrow then 453 else 449
     end
-    local prior = preview(side, "Previous")
-    prior.BackgroundTransparency = current.Transparency
-    local active = preview(if narrow then 65 else 103, "Current")
-    local hexX = if narrow then 118 else 200
-    UI.Label(fields, "Hex · RGB only", hexX, colorY - 20, 162, 17, 13, C.Muted)
-    local hex = UI.Entry(fields, "", hexX, colorY, if narrow then 78 else 90, colorHeight)
+    local colorHeight = if narrow then 44 else 30
+    local toolWidth = if narrow then 44 else 34
+    local previewLabelY = colorY - (if tight or short then 16 elseif wide then 18 else 20)
+    local function preview(left, caption)
+        local cellWidth = if narrow then 48 else 76
+        UI.Label(fields, caption, left, previewLabelY, cellWidth, 17, if narrow then 13 else 14, C.Muted).FontFace =
+            UI.Medium
+        -- One strip per row, with at least 8 px in the last row for the rounded edge.
+        local tile = UI.Frame(fields, left, colorY, cellWidth, colorHeight)
+        tile.Name = caption .. "Checker"
+        checker(tile, cellWidth, colorHeight, if narrow then 9 else 10, 6)
+        tile.Visible = current.Transparency > 0
+        local fill = UI.Frame(fields, left, colorY, cellWidth, colorHeight, current.Color, 6)
+        hairline(fill)
+        fill.BackgroundTransparency = current.Transparency
+        return fill, tile
+    end
+    preview(side, "Previous")
+    local active, activeChecker = preview(if narrow then 63 else 95, "Current")
+    local hexX = if narrow then 119 else 182
+    UI.Label(fields, "Hex (RGB)", hexX, previewLabelY, 94, 17, 14, C.Muted).FontFace = UI.Medium
+    local hex = UI.Entry(fields, "", hexX, colorY, if narrow then fieldWidth - 229 else 100, colorHeight)
+    hex.Name = "Hex"
+    hex.FontFace = UI.Numerals
+    hex.TextSize = if narrow then 15 else 16
     local status = UI.Label(
         if wide then panel else fields,
         "",
         side,
-        if wide then 275 else colorY + colorHeight + 4,
-        width,
+        if short then 14 elseif low then 5 elseif wide then panelHeight - 24 else colorY + colorHeight + 2,
+        if short then panelWidth - 70 else width,
         17,
         13,
         C.Muted
     )
     status.TextTruncate = Enum.TextTruncate.AtEnd
+    local sharedTitle = short or low
+    if sharedTitle then
+        scope:Connect(status:GetPropertyChangedSignal("Text"), function()
+            title.Visible = status.Visible and status.Text == ""
+        end)
+    end
     local rgb, hsv = {}, {}
     local swatches = {}
-    local presetY = if wide then 368 elseif narrow then 388 else 390
-    local recentY = if wide then 431 elseif narrow then 452 else 445
-    local presets = UI.Label(fields, "Presets", side, presetY - 17, 78, 16, 13, C.Muted)
-    local selectedPreset = UI.Label(fields, "", 100, presetY - 17, if narrow then 192 else 215, 16, 13, C.Muted)
+    local presetLabelY = presetY - (if tight then 14 else 17)
+    local presets = UI.Label(fields, "Presets", side, presetLabelY, 78, if tight then 14 else 16, 14)
+    local selectedPreset =
+        UI.Label(fields, "", 100, presetLabelY, fieldSpan + side - 100, if tight then 14 else 16, 13, C.Muted)
     selectedPreset.TextXAlignment = Enum.TextXAlignment.Right
     presets.FontFace = UI.Medium
-    if narrow then
-        -- Keep a visible group break without shrinking the 44 px input targets.
-        local divider = UI.Frame(fields, 151, if wide then 309 else 329, 1, 30, C.Muted)
-        divider.BackgroundTransparency = 0.46
-    else
-        UI.Label(fields, "RGB", 16, 317, 45, 18, 13, C.Muted).FontFace = UI.Medium
-        UI.Label(fields, "HSV", 196, 317, 45, 18, 13, C.Muted).FontFace = UI.Medium
-    end
+    local channelWidth = if narrow then 44 else 52
+    local channelHeight = if narrow then 44 else 34
+    local spacing = if narrow and fieldWidth == 304 then 4 else 6
+    local edge = if narrow and fieldWidth == 304 then 8 else side
+    local center = if narrow then fieldWidth / 2 else panelWidth / 2
+    local divider = UI.Frame(fields, center, channelY + 7, 1, channelHeight - 14, C.Muted)
+    divider.BackgroundTransparency = 0.38
     for i, name in ipairs({ "R", "G", "B", "H", "S", "V" }) do
         local column = (i - 1) % 3
-        local left = (if i <= 3 then (if narrow then 9 else side) else (if narrow then 159 else 196))
-            + column * (if narrow then 46 else 58)
-        local input
-        if narrow then
-            UI.Label(fields, name, left, if wide then 284 else 304, 44, 18, 13, C.Muted).TextXAlignment =
-                Enum.TextXAlignment.Center
-            input = UI.Entry(fields, "", left, if wide then 302 else 322, 44, 44)
-        else
-            UI.Label(fields, name, left, 337, 12, 34, 14, C.Muted)
-            input = UI.Entry(fields, "", left + 14, 337, 41, 34)
-        end
+        local left = if i <= 3
+            then edge + column * (channelWidth + spacing)
+            else 2 * center - edge - channelWidth - (2 - column) * (channelWidth + spacing)
+        local label = UI.Label(
+            fields,
+            name,
+            left,
+            channelY - (if tight then 15 elseif wide or short then 16 else 18),
+            channelWidth,
+            if tight then 15 else 16,
+            14,
+            C.Muted
+        )
+        label.FontFace = UI.Medium
+        label.TextXAlignment = Enum.TextXAlignment.Center
+        local input = UI.Entry(fields, "", left, channelY, channelWidth, channelHeight)
         input.Name = name
         input.FontFace = UI.Numerals
-        input.TextSize = 14
+        input.TextSize = 16
         table.insert(if i <= 3 then rgb else hsv, input)
     end
     local function paint(live)
         local value = draft()
         local color = value.Color
         area.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
-        svCursor.Position = UDim2.fromScale(s, 1 - v)
-        hueCursor.Position = UDim2.fromScale(h, 0.5)
-        alphaCursor.Position = UDim2.fromScale(transparency, 0.5)
-        alphaLabel.Text = "Transparency: " .. math.round(transparency * 100) .. "%"
+        svCursor.Position = UDim2.fromOffset(markerPosition(s, width), markerPosition(1 - v, areaHeight))
+        hueCursor.Position = UDim2.fromOffset(markerPosition(h, width), 6)
+        alphaCursor.Position = UDim2.fromOffset(markerPosition(transparency, width), 6)
+        svFill.BackgroundColor3 = color
+        hueFill.BackgroundColor3 = area.BackgroundColor3
+        alphaFill.BackgroundColor3 = color:Lerp(Color3.new(0.52, 0.52, 0.52), transparency)
+        hueValue.Text = math.round(h * 360) .. "°"
+        alphaValue.Text = math.round(transparency * 100) .. "%"
         tint.BackgroundColor3 = color
         active.BackgroundColor3 = color
         active.BackgroundTransparency = transparency
+        activeChecker.Visible = transparency > 0
         hex.Text = "#" .. color:ToHex():upper()
         local match
         for _, sw in ipairs(swatches) do
             local selected = sw.Hex == hex.Text
             sw.Ring.Enabled = selected
-            sw.Inner.Enabled = selected
+            sw.Check.Visible = selected
             if selected and sw.Preset then
                 match = sw.Preset
             end
@@ -256,7 +378,7 @@ function Editor.Open(host, anchor, current, options, recent, finish)
         if clipboard and clipboard.Write then
             local ok, result = pcall(clipboard.Write, hex.Text)
             status.Text = if ok and result ~= false
-                then "Copied RGB only · transparency unchanged"
+                then (if low or short then "Copied RGB only" else "Copied RGB only · transparency unchanged")
                 else "Clipboard unavailable"
         else
             hex:CaptureFocus()
@@ -265,7 +387,7 @@ function Editor.Open(host, anchor, current, options, recent, finish)
             status.Text = "Use your system copy shortcut"
         end
     end, toolWidth, colorHeight)
-    copy.Position = UDim2.fromOffset(if narrow then 200 else 296, colorY)
+    copy.Position = UDim2.fromOffset(if narrow then fieldWidth - 104 else 290, colorY)
     local paste = UI.Button(scope, fields, "Paste", function()
         local clipboard = options.Clipboard
         if clipboard and clipboard.Read then
@@ -273,53 +395,75 @@ function Editor.Open(host, anchor, current, options, recent, finish)
             status.Text = if ok
                     and type(result) == "string"
                     and fromHex(result)
-                then "Pasted RGB · transparency unchanged"
+                then (if low or short then "Pasted RGB only" else "Pasted RGB · transparency unchanged")
                 else "No valid hex color"
         else
             hex:CaptureFocus()
             status.Text = "Paste into the hex field"
         end
     end, toolWidth, colorHeight)
-    paste.Position = UDim2.fromOffset(if narrow then 248 else 334, colorY)
+    paste.Position = UDim2.fromOffset(if narrow then fieldWidth - 56 else 332, colorY)
 
     local function clipboardIcon(button, identifier, label)
         button.Name = label
         UI.New(
             "UIStroke",
             button,
-            { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = C.Edge, Transparency = 0.45 }
+            { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = C.Edge, Transparency = 0.73 }
         )
         button.TextTransparency = 1
-        local icon = options.Icons:CreateInterface(button, identifier, C.Text)
+        local icon = options.Icons:CreateInterface(button, identifier, C.Text, 18)
         local function tintClipboard(colors)
             UI.TintIcon(icon, colors.Icon or colors.Text or C.Text)
         end
         options.Window.Theme:BindColors(scope, { Icon = true, Text = true }, tintClipboard)
         tintClipboard(options.Window.Theme.Colors)
+        local tipHeight = if sharedTitle or wide then 23 else 20
         local tooltip = UI.Frame(
             if wide then panel else fields,
-            if wide then side elseif narrow then 172 else 246,
-            if wide then 272 else colorY + colorHeight + 1,
+            if short or wide then side elseif narrow then 172 else 246,
+            if short then 10 elseif low then 3 elseif wide then panelHeight - 26 else colorY + colorHeight,
             120,
-            23,
+            tipHeight,
             C.Control,
             6
         )
         tooltip.ZIndex = 5
         tooltip.Visible = false
-        local caption = UI.Label(tooltip, label, 0, 0, 120, 23, 13)
+        local caption = UI.Label(tooltip, label, 0, 0, 120, tipHeight, 13)
         caption.TextXAlignment = Enum.TextXAlignment.Center
         caption.ZIndex = 6
+        local activated = false
         local function show()
+            if activated then
+                return
+            end
             tooltip.Visible = true
+            if sharedTitle then
+                status.Visible = false
+                title.Visible = false
+            end
         end
         local function hide()
             tooltip.Visible = false
+            if sharedTitle then
+                status.Visible = true
+                title.Visible = status.Text == ""
+            end
+        end
+        local function leave()
+            activated = false
+            hide()
         end
         scope:Connect(button.MouseEnter, show)
-        scope:Connect(button.MouseLeave, hide)
+        scope:Connect(button.MouseLeave, leave)
+        -- Keep the result visible even while the pointer or focus stays on the action.
+        scope:Connect(button.Activated, function()
+            hide()
+            activated = true
+        end)
         scope:Connect(button.SelectionGained, show)
-        scope:Connect(button.SelectionLost, hide)
+        scope:Connect(button.SelectionLost, leave)
     end
     clipboardIcon(copy, "lucide:copy", "Copy hex")
     clipboardIcon(paste, "lucide:clipboard", "Paste hex")
@@ -375,24 +519,41 @@ function Editor.Open(host, anchor, current, options, recent, finish)
         paint(true)
     end)
 
-    UI.Label(fields, "Recent", side, recentY - 17, width, 16, 13, C.Muted).FontFace = UI.Medium
+    if hasRecent then
+        UI.Label(
+            fields,
+            "Recent",
+            side,
+            recentY - (if wide then 15 elseif short then 16 else 17),
+            fieldSpan,
+            if wide then 15 else 16,
+            14
+        ).FontFace =
+            UI.Medium
+    end
+    local swatchHeight = if narrow then 44 else 40
     local function swatch(color, label, index, y)
         local control = UI.Button(scope, fields, "", function()
             h, s, v = color:ToHSV()
             paint(true)
-        end, if narrow then 44 else 46, if narrow then 44 else 40)
+        end, if narrow then 44 else 46, swatchHeight)
         control.Name = label
-        control.Position = UDim2.fromOffset(side + (index - 1) * (if narrow then 47 else 51), y)
-        control.BackgroundTransparency = 0.44
-        local sample = UI.Frame(control, if narrow then 5 else 6, if narrow then 8 else 6, 34, 28, color, 4)
-        local border = UI.New("UIStroke", sample, { Color = black, Thickness = 2 })
-        local outer = UI.New(
-            "UIStroke",
-            control,
-            { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = white, Thickness = 1.5 }
-        )
+        control.Position = UDim2.fromOffset(side + math.round((index - 1) * (fieldSpan - control.Size.X.Offset) / 5), y)
+        control.BackgroundTransparency = 0.80
+        UI.Round(control, 8)
+        local sample = UI.Frame(control, 3, 3, control.Size.X.Offset - 6, swatchHeight - 6, color, 6)
+        hairline(sample)
+        local ink = if color.R * 0.299 + color.G * 0.587 + color.B * 0.114 > 0.56 then black else white
+        local check = options.Icons:CreateInterface(sample, "lucide:check", ink, 22)
+            or drawSymbol(sample, "lucide:check", ink, 22)
+        local outer = UI.New("UIStroke", control, {
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+            BorderStrokePosition = Enum.BorderStrokePosition.Inner,
+            Color = white,
+            Thickness = 1.5,
+        })
         table.insert(swatches, {
-            Inner = border,
+            Check = check,
             Ring = outer,
             Hex = "#" .. color:ToHex():upper(),
             Preset = if y == presetY then index else nil,
@@ -412,27 +573,40 @@ function Editor.Open(host, anchor, current, options, recent, finish)
     for index, entry in ipairs(recent) do
         swatch(entry.Color, "Recent " .. index, index, recentY)
     end
-    if #recent == 0 then
-        UI.Label(fields, "No recent colors", side, recentY, if wide then 280 else width, 32, 13, C.Muted)
-    end
+    local footer = if actionsBelowWell then panel else fields
+    local footerY = if wide then panelHeight - 48 elseif short then 447 elseif narrow then 501 else 494
     if not narrow then
-        UI.Frame(fields, 16, 487, 350, 1, C.Rule).BackgroundTransparency = 0.45
+        -- Leave room for the last selected swatch above the footer rule.
+        local dividerY = if hasRecent then recentY + swatchHeight + 3 else 487
+        footerY = math.max(footerY, dividerY + 5)
+        local rule = UI.Frame(fields, 16, dividerY, 350, 1, C.Rule)
+        rule.Name = "FooterDivider"
+        rule.BackgroundTransparency = 0.45
     end
-    local footerY = if wide then 478 elseif narrow then 501 else 494
-    local cancel = UI.Button(scope, fields, "Cancel", function()
+    local actionWidth = if actionsBelowWell then math.min(92, math.floor((width - 8) / 2)) else 92
+    local right = if actionsBelowWell then side + width elseif narrow then fieldWidth - side else 366
+    local cancel = UI.Button(scope, footer, "Cancel", function()
         close(false)
-    end, 92, if narrow then 44 else 36)
-    cancel.Position = UDim2.fromOffset(if narrow then 100 else 174, footerY)
-    local apply = UI.Button(scope, fields, "Apply", function()
+    end, actionWidth, if narrow then 44 else 36)
+    cancel.Position = UDim2.fromOffset(right - 2 * actionWidth - 8, footerY)
+    local apply = UI.Button(scope, footer, "Apply", function()
         close(true)
-    end, 92, if narrow then 44 else 36)
-    apply.Position = UDim2.fromOffset(if narrow then 200 else 274, footerY)
-    UI.BindOverlay(scope, panel, options.Window, apply)
-    local function tintClose(colors)
+    end, actionWidth, if narrow then 44 else 36)
+    apply.Position = UDim2.fromOffset(right - actionWidth, footerY)
+    UI.BindOverlay(scope, panel, options.Window, apply, 0.56)
+    local function tintDetails(colors)
         UI.TintIcon(closeIcon, colors.MutedIcon or colors.Muted or C.Muted)
+        divider.BackgroundColor3 = colors.Separator or C.Muted
+        for _, choice in ipairs(swatches) do
+            choice.Ring.Color = colors.Text or C.Text
+        end
     end
-    options.Window.Theme:BindColors(scope, { MutedIcon = true, Muted = true }, tintClose)
-    tintClose(options.Window.Theme.Colors)
+    options.Window.Theme:BindColors(
+        scope,
+        { MutedIcon = true, Muted = true, Text = true, Separator = true },
+        tintDetails
+    )
+    tintDetails(options.Window.Theme.Colors)
     paint(false)
     return function()
         close(false)

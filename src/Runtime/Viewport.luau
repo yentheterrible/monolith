@@ -130,6 +130,9 @@ function Viewport.Create(scope, options)
     for index, item in ipairs(buttons) do
         local button = UI.Button(scope, panel, item.Title, item.Action, 44, 36)
         button.Name = item.Name
+        if item.Name ~= "ResetView" then
+            button.TextSize = 24
+        end
         button.Size = UDim2.new(0.2, -4, 0, 36)
         button.Position = UDim2.new((index - 1) * 0.2, 2, 0, height + 8)
     end

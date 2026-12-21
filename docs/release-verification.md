@@ -90,3 +90,15 @@ The visual pass supersedes the capture results above. On Windows the strict suit
 The local Debian VM ran eight harnesses and 114 scene-only cases. Host assertions passed. Both platforms rendered all 23 full gallery images and passed scene inspection. An independent comparison of the fresh Windows and Linux exports found identical dimensions, exact alpha and maximum per-channel RGB differences of two.
 
 **The historical visual gate still fails.** The checks in `tools/compare-gallery.ps1` reject the new Monolith Hub on both platforms. Every Windows fixture differs from the pre-refinement manifest. The updates deliberately change shared surfaces, chrome, type and controls. The previous review pins and publication artwork remain unchanged. Review the supplied pairs before making a separate decision about reference adoption. Studio, live clients, hardware input and hosted Ubuntu CI remain open.
+
+## Native review follow-up on b07c4c0
+
+The local follow-up restores traffic lights and circular handles. The stability harness checks both chrome styles and thumb geometry. The touch suite now checks all six numeric fields and their spacing in seven editor layouts from 320 × 568 through 844 × 390, including 568 × 320. Windows strict verification and Debian VM runs each passed 8 runtime suites and 120 native cases. Linux used scene-only cases with host assertions. Both platforms rendered and inspected the 23 gallery fixtures. All current pairs agree within two RGB levels with matching alpha.
+
+The existing reviewed-image comparison still stops at Monolith Hub on each platform. No reference hashes, approved PNGs or published assets changed. Review the new comparisons separately. The native renderer and emulator cannot validate a physical touchscreen, gamepad, keyboard insets or Studio client rendering.
+
+## Original geometry comparison
+
+The local fidelity pass compared 113 shared scenes with the pre-overhaul captures. In the OLED NativeFoundation story at 970 × 630 and 2× scale, the 124 × 60 pixel region at (1632, 148) matched the original in eight states. The replay covered entry, disabled hover, tab switch, hover, mouse down, Back, Forward hover and Forward. The stability harness checks both arrow bounds, the pill and button radii, the divider and the default section radius. Touch checks also cover hue and transparency targets.
+
+The latest Windows and Debian runs repeated the counts above. The older approved-image comparison continues to fail on both systems. See the local Monolith-Fidelity.zip report for original, previous and corrected exports.

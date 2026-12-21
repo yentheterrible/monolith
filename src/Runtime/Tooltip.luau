@@ -65,7 +65,7 @@ function Tooltip.Attach(window, anchor, options)
         local owner = Scope.new()
         visible = owner
         window.Tooltip = hide
-        local box = UI.Frame(window.Overlay, 0, 0, 220, 0, UI.Color.Surface, 5)
+        local box = UI.Frame(window.Overlay, 0, 0, 220, 0, UI.Color.Surface, 6)
         box.Name = "MonolithTooltip"
         box.ZIndex = 8
         box.AutomaticSize = Enum.AutomaticSize.Y

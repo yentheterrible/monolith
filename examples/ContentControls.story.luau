@@ -20,7 +20,7 @@ return function(target)
     section:Image({ Title = "Preview", Image = "rbxassetid://70631241282259" })
     section:ImageGallery({
         Title = "Thumbnails",
-        Images = { "rbxassetid://70631241282259", "rbxassetid://75916995561639" },
+        Images = { "rbxassetid://70631241282259", "rbxassetid://90196769916139" },
     })
     return function()
         window:Destroy()

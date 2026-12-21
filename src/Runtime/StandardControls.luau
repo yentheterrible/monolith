@@ -116,7 +116,7 @@ return function(Controls, row, make)
             end
         end, 24, 24)
         local face = UI.ButtonFace(button, section.Window)
-        UI.Round(face, 5)
+        UI.Round(face, 6)
         UI.Finish(face, section.Window)
         button.TextTransparency = 1
         local tick = section.Window.Icons:CreateInterface(face, "lucide:check", C.Window)

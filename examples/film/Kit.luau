@@ -167,7 +167,6 @@ function K.window(props, name, w, h, preset, base, accent, group, control, confi
         Resizable = false,
         Responsive = false,
         Navigation = { Mode = "None", History = false },
-        WindowControls = { Style = "Monolith" },
         CommandPalette = name == "Universal",
         ThemePreset = preset,
         Theme = {
@@ -271,16 +270,6 @@ end
 -- Arrange actual Monolith sections in a fixed-size artboard. Tab and window still own them.
 function K.section(tab, p, x, y, w)
     local section = tab:Section({})
-    local base = tab.Window.Theme:Color("Group")
-    if base then
-        local light = base.R > 0.85
-        K.light(
-            section.Body,
-            base:Lerp(Color3.new(1, 1, 1), 0.038):ToHex(),
-            base:ToHex(),
-            base:Lerp(Color3.new(), if light then 0.035 else 0.12):ToHex()
-        )
-    end
     section.Root.Parent = p
     section.Root.Position = offset(x, y)
     section.Root.Size = offset(w, 0)

@@ -159,3 +159,31 @@ Resume from `codex/monolith-ui-refinements` at implementation commit `79aed26`. 
 - Verified the bundle, strict Windows pipeline, eight harnesses and 114 scenes per OS using Windows and an isolated Debian VM. Inspected native gallery exports and targeted views at 320 × 568 through 1180 × 820, including control states, overlays and editor layouts. Ran 13 showcase checkpoints, 15 interaction scenarios, 24 overlay placements and 399 notification frames. Six offline recordings were decoded and checked.
 - Shortened the Signal Desk waveform on small portrait screens. The native checks now require the full Source row at 320 × 568 and the full Mute output row after a touch drag at 390 × 844.
 - Outstanding visual gate and live-client limitations are in docs/release-verification.md. After visual approval, evaluate the supplied before/after captures and per-scene changes against the historical manifest. Repeat `node tools/gallery.mjs check`, `node tools/gallery.mjs inspect` and `pwsh -NoProfile -File tools/check-native.ps1 -StrictTypes` on the agreed revision. Keep new pins separate from public artwork.
+
+### Native review follow-up, local work on b07c4c0
+
+- Restored default traffic lights and round switch and slider thumbs. Kept the optional Monolith keys, navigation markers, typography, motion and custom appearance APIs. Adjusted Material, Theme, UI, Window, controls, color editor, palette and dialog behavior. Updated film lighting and accents and regenerated dist/Monolith.luau.
+- The strict Windows suite and Debian VM passed 8 harnesses and 120 native cases each. All 23 current PNG pairs passed cross-platform comparison. Checked seven editor and dialog sizes, 15 command and overlay scenarios and 13 showcase checkpoints. Historical visual comparisons still fail at Monolith Hub. No baseline or publication changes.
+- Continue with the native review ZIP and docs/release-verification.md. Run node tools/bundle.mjs --check, pwsh -NoProfile -File tools/check-native.ps1 -StrictTypes, node tools/gallery.mjs check and node tools/gallery.mjs inspect after source changes. Verify in Studio and on physical devices before release. Keep the work local until explicitly authorized.
+
+### Local fidelity pass on b07c4c0
+
+Restored the original history pill, window and rail contours, section bodies, row actions, tab faces and overlay shapes without changing global radius tokens. Kept the newer chrome options, marker, lighting and touch behavior. Refined OLED neutrality, Spectre reflection, keybind outlines, compact tablet sizing and short portrait color tracks. Regenerated the bundle and extended geometry checks.
+
+Windows strict and Debian replays passed 8 harnesses and 120 cases per platform. The OLED pill matched the pre-overhaul capture in eight replays. All 23 current gallery pairs passed cross-platform tolerance. Historical Monolith Hub comparison still fails on both systems. See docs/release-verification.md and the local Monolith-Fidelity.zip. No approved images changed. Pending Studio and hardware testing. Keep changes local.
+
+### Focused local review on b07c4c0
+
+Adjusted compact color well and caption spacing in ColorEditor, the stacked dropdown inset in UI and its callers, and four Viewport symbols. Replaced the missing second gallery asset in Applications and ContentControls with the second local Craft catalog ID. Regenerated the bundle. Extended checks in DropdownClearance, standard-components and check-native.
+
+Use the local Enter-Monolith.ps1 environment with RUR_VIEWPORT_WORKER set to r-object for 3D captures. Windows strict checks and Debian VM passed 121 cases and 8 suites each. Linux used scene-only cases. All 23 gallery pairs passed cross-platform tolerance. Historical Monolith Hub still differs on both systems. No baseline changed. See Monolith-Focused-Review.zip for the 11 editor sizes and isolated media diagnostics. Follow up in Studio with authenticated image loading and physical touch. No push.
+
+### Color editor quality check on b07c4c0
+
+Corrected the selected swatch and footer clearance with a populated Recent row. Dismissed clipboard hints on activation and matched the checkerboard to rounded previews. Updated the stability harness and bundle. Windows strict and Debian VM replays passed 121 cases and 8 suites each. Checked 26 additional states, 6 transparency cases, 15 stress cases and all 23 current gallery pairs. See Monolith-Quality-Review.zip. The historical Monolith Hub comparison remains open on both systems. No baseline or publication changes. Next verify real input, clipboard callbacks and authenticated thumbnails in Roblox Studio and on hardware.
+
+### Color picker clarity on b07c4c0
+
+Updated Runtime/ColorEditor and UI, regenerated the bundle and added cursor bounds and history checks in stability.harness and check-native.ps1. Windows strict and Debian VM passed 121 cases and 8 suites each. Linux used scene-only checks plus 23 gallery PNGs. Only the two picker images changed against the prior local Windows gallery. All 23 current pairs passed cross-platform tolerance. Historical Monolith-Hub still differs on both systems. No baseline changes or push.
+
+Open Monolith-Color-Picker.zip and use index.html for 45 comparisons and the verification notes. In Studio, repeat the 320 × 568 portrait and 568 × 320 landscape checks with empty and populated history, drag to both endpoints, then check the clipboard callbacks and real-device touch.

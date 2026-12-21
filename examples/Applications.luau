@@ -557,7 +557,7 @@ function Applications.Components(Monolith, parent, options)
     assets:Image({ Title = "Item icon", Image = "rbxassetid://70631241282259" })
     assets:ImageGallery({
         Title = "Item images",
-        Images = { "rbxassetid://70631241282259", "rbxassetid://75916995561639" },
+        Images = { "rbxassetid://70631241282259", "rbxassetid://90196769916139" },
     })
     local scripting = media:Section({ Title = "Debug" })
     scripting:CodeViewer({
