@@ -1,6 +1,6 @@
 # Monolith
 
-A Luau UI library for Roblox, inspired by macOS and Raycast. It has reusable controls, resizable windows, themes and responsive navigation.
+A standalone Luau UI library for Roblox client environments, inspired by macOS and Raycast. It has reusable controls, resizable windows, themes and responsive navigation.
 
 [Documentation](https://monolith.yentheterrible.workers.dev/docs/) · [Gallery](https://monolith.yentheterrible.workers.dev/docs/gallery/) · [Changelog](CHANGELOG.md)
 
@@ -10,14 +10,13 @@ Monolith is still in development (`0.1.0-dev`). The API may change, and testing 
 
 ## Getting started
 
-Monolith is available as a [Roblox package](src/) or a [standalone bundle](dist/Monolith.luau). See the [installation guide](https://monolith.yentheterrible.workers.dev/docs/installation/) to choose the appropriate setup for your environment.
+Monolith's public entry point is the [standalone bundle](dist/Monolith.luau). It targets standalone, executor-hosted Luau clients that provide `loadstring` and the Roblox client APIs. Compatibility with individual hosts has not been verified. The Studio/Rojo project is a development fixture, not the public installation method.
 
-Mount `src/` into `ReplicatedStorage.Monolith` using [the Rojo project](default.project.json), or place the reviewed standalone bundle in a ModuleScript of the same name. From a LocalScript:
+Pass the reviewed contents of `dist/Monolith.luau` as `bundleSource` in your existing host. Use a pinned revision rather than automatically executing a changing remote file. See the [installation guide](https://monolith.yentheterrible.workers.dev/docs/installation/).
 
 ```lua
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Monolith = require(ReplicatedStorage:WaitForChild("Monolith"))
+local Monolith = assert(loadstring(bundleSource))()
 local Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 local Window = Monolith.CreateWindow(Parent, {
@@ -63,7 +62,7 @@ More screenshots are in the [showcase gallery](docs/showcase.md).
 
 ## Development
 
-The implementation is in `src/`. The standalone build is generated from that source.
+The implementation is in `src/`. The standalone build is generated from that source. The Rojo project and Studio fixtures are retained for development and client testing.
 
 ```sh
 node tools/bundle.mjs
