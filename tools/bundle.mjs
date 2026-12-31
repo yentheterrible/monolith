@@ -63,6 +63,7 @@ ${definitions.join('\n')}
 return requireModule("")
 `;
 if (!check) await mkdir(resolve(root, 'dist'), { recursive: true });
+await output('init.luau', bundle);
 await output('dist/Monolith.luau', bundle);
 // Optional Studio fixtures are not part of the public distribution.
 if (process.argv.includes('--studio')) {
