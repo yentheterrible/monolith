@@ -12,10 +12,10 @@ A Luau UI library for Roblox clients, with resizable windows, reusable controls,
 
 ### Initialize
 
-Load [init.luau](init.luau), the standalone entry point. This example is pinned to a specific revision; host compatibility has not been verified.
+Load [init.luau](init.luau), the standalone entry point. This loads the current `main` build. Pin a reviewed commit for reproducible versions. Host compatibility has not been verified.
 
 ```lua
-local Monolith = loadstring(game:HttpGet("https://raw.githubusercontent.com/yentheterrible/monolith/0a10c5d200aeb953fa153e7329ca8e1278746d8e/init.luau"))()
+local Monolith = loadstring(game:HttpGet("https://raw.githubusercontent.com/yentheterrible/monolith/main/init.luau"))()
 ```
 
 ### Create a window

@@ -2,6 +2,10 @@
 
 Preserve Monolith’s default visual identity. Use macOS and Raycast as references for typography, consistent materials, interaction detail and restraint. A settings window is one useful composition. It is never the starting template for every application.
 
+## Future window controls (deferred)
+
+Use one set of macOS-inspired traffic-light controls for the window chrome. Remove the separate conventional close, minimize and maximize buttons when this design is implemented. Keep the existing chrome and behavior until then. Preserve accessible labels, hit targets, keyboard operation and clear window state feedback.
+
 ## Composition and diversity
 
 Start with the user’s task, realistic content and most important decision. Establish one identifiable focal point, clear hierarchy, deliberate spacing and useful density. Arrange coherent surfaces and functional navigation around that purpose. Give each control a reason to exist. Use supporting copy only where it explains an effect or decision.
