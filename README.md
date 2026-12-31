@@ -10,13 +10,13 @@ Monolith is still in development (`0.1.0-dev`). The API may change, and testing 
 
 ## Getting started
 
-Monolith's public entry point is the [standalone bundle](dist/Monolith.luau). It targets standalone, executor-hosted Luau clients that provide `loadstring` and the Roblox client APIs. Compatibility with individual hosts has not been verified. The Studio/Rojo project is a development fixture, not the public installation method.
+Load Monolith from [init.luau](init.luau). It is the standalone client entry point; Studio and Rojo are development fixtures. Compatibility with individual hosts has not been verified.
 
-Pass the reviewed contents of `dist/Monolith.luau` as `bundleSource` in your existing host. Use a pinned revision rather than automatically executing a changing remote file. See the [installation guide](https://monolith.yentheterrible.workers.dev/docs/installation/).
+The example pins a specific revision. See the [installation guide](https://monolith.yentheterrible.workers.dev/docs/installation/).
 
 ```lua
+local Monolith = loadstring(game:HttpGet("https://raw.githubusercontent.com/yentheterrible/monolith/0a10c5d200aeb953fa153e7329ca8e1278746d8e/init.luau"))()
 local Players = game:GetService("Players")
-local Monolith = assert(loadstring(bundleSource))()
 local Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 local Window = Monolith.CreateWindow(Parent, {
@@ -62,7 +62,7 @@ More screenshots are in the [showcase gallery](docs/showcase.md).
 
 ## Development
 
-The implementation is in `src/`. The standalone build is generated from that source. The Rojo project and Studio fixtures are retained for development and client testing.
+The implementation is in `src/`. The standalone `init.luau` and `dist/Monolith.luau` are generated from that source. The Rojo project and Studio fixtures are retained for development and client testing.
 
 ```sh
 node tools/bundle.mjs

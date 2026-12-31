@@ -8,7 +8,7 @@ Monolith is intended for standalone, executor-hosted Luau client interfaces, fro
 
 ## What ships today
 
-[The entry point](src/init.luau) reports `0.1.0-dev`. The public entry point is the [standalone Luau bundle](dist/Monolith.luau), evaluated by a host that supports `loadstring` and Roblox client APIs. The modular package is retained for development and testing. Roblox Instances form the retained GUI.
+The public [init.luau](init.luau) entry point reports `0.1.0-dev` and is generated from `src/`. It is evaluated by a host that supports `loadstring` and Roblox client APIs. The modular package is retained for development and testing. Roblox Instances form the retained GUI.
 
 Windows support responsive navigation, categories, subtabs, search and commands. Sections compose controls, data views and custom content. Value handles expose changes, and profiles support memory storage and host-provided adapters. Dialogs, notifications, menus, tooltips, keybinds and localization support application flows. See the [quick start](README.md#getting-started), [API reference](https://monolith.yentheterrible.workers.dev/docs/controls/) and [component inventory](DESIGN.md#choose-components-by-purpose).
 
