@@ -214,20 +214,24 @@ try {
             [IO.File]::WriteAllText((Join-Path $PWD $controls), (@{ Preset = $capture.Preset } | ConvertTo-Json))
             $renderArgs += @('--controls', $controls)
         }
+        # Scene checks must read the scene from this render, not a prior run.
+        $scenePath = Join-Path $destination 'scene.json'
+        if (Test-Path -LiteralPath $scenePath) { Remove-Item -LiteralPath $scenePath -Force }
+        $artifact = if ($SceneOnly) { 'scene.json' } else { 'render.png' }
+        $artifactPath = Join-Path $destination $artifact
+        if (!$SceneOnly -and (Test-Path -LiteralPath $artifactPath)) { Remove-Item -LiteralPath $artifactPath -Force }
         $report = & $renderer @renderArgs
         $renderStatus = $LASTEXITCODE
-        $artifact = if ($SceneOnly) { 'scene.json' } else { 'render.png' }
         if (Test-Path $destination) {
             $report | Set-Content -Encoding UTF8 (Join-Path $destination 'check-output.json')
         }
         $summary = $report | ConvertFrom-Json
-        $scenePath = Join-Path $destination 'scene.json'
-        $scene = if (Test-Path $scenePath) { Get-Content -Raw $scenePath | ConvertFrom-Json }
+        $scene = if (Test-Path -LiteralPath $scenePath) { Get-Content -Raw -LiteralPath $scenePath | ConvertFrom-Json }
         if ($scene.diagnostics.unavailableFonts.Count) {
             $missing = $scene.diagnostics.unavailableFonts -join ', '
             throw "Missing Studio fonts in $destination ($missing). Run ./tools/install-render-assets.ps1 in this PowerShell session."
         }
-        if ($renderStatus -or $summary.status -ne 'ok' -or $summary.renderErrors.Count -or !$scene -or !(Test-Path (Join-Path $destination $artifact))) {
+        if ($renderStatus -or $summary.status -ne 'ok' -or $summary.renderErrors.Count -or !$scene -or !(Test-Path -LiteralPath $artifactPath)) {
             throw "Render failed for $destination. See renderer output and check-output.json. $($summary.renderErrors -join ', ')"
         }
         if ($capture.Story -eq 'FrameworkAudit') {

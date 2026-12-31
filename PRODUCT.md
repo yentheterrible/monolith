@@ -10,7 +10,7 @@ Roblox developers use Monolith to build native client interfaces, from compact u
 
 [The entry point](src/init.luau) reports `0.1.0-dev`. Developers can mount a modular Roblox package or use the [standalone Luau bundle](dist/Monolith.luau). Both expose the same framework. Roblox Instances form the retained GUI.
 
-Windows support responsive navigation, categories, subtabs, search and commands. Sections compose controls, data views and custom content. Value handles expose changes, and profiles support memory storage and host-provided adapters. Dialogs, notifications, menus, tooltips, keybinds and localization support application flows. See the [API guide](README.md) and [component inventory](DESIGN.md#choose-components-by-purpose).
+Windows support responsive navigation, categories, subtabs, search and commands. Sections compose controls, data views and custom content. Value handles expose changes, and profiles support memory storage and host-provided adapters. Dialogs, notifications, menus, tooltips, keybinds and localization support application flows. See the [quick start](README.md#getting-started), [API reference](https://monolith.yentheterrible.workers.dev/docs/controls/) and [component inventory](DESIGN.md#choose-components-by-purpose).
 
 ## Product principles
 

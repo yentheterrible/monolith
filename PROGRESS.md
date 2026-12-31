@@ -1,3 +1,12 @@
+# Development handoff · 2026-12-31
+
+- Reviewed draft [PR #3](https://github.com/yentheterrible/monolith/pull/3) against current `main`. Linux setup, pinned tools, gallery rendering, comparison and runtime checks now exist in the main branch. Full Linux runtime/pixel checks are opt-in via workflow dispatch.
+- Before this change, [Native checks run 52910441417](https://github.com/yentheterrible/monolith/actions/runs/52910441417) passed the Windows verification, Linux gallery and comparison jobs. The opt-in Linux runtime step was skipped.
+- Ported stale-output handling into `tools/check-native.ps1`: discard the previous scene and, for PNG runs, the previous PNG before rendering. Scene-only runs preserve older PNGs.
+- No library source, distribution or gallery baseline changes. The new native workflow result must be checked before claiming the change passed CI.
+
+The earlier release stabilization notes follow.
+
 # Release stabilization · 2026-12-13
 
 ## Recovery
