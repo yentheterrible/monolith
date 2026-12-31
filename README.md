@@ -1,21 +1,26 @@
 # Monolith
 
-A standalone Luau UI library for Roblox client environments, inspired by macOS and Raycast. It has reusable controls, resizable windows, themes and responsive navigation.
+A Luau UI library for Roblox clients, with resizable windows, reusable controls, themes and responsive navigation.
 
 [Documentation](https://monolith.yentheterrible.workers.dev/docs/) · [Gallery](https://monolith.yentheterrible.workers.dev/docs/gallery/) · [Changelog](CHANGELOG.md)
 
 ![Monolith Hub](docs/previews/Monolith-Hub.png)
 
-Monolith is still in development (`0.1.0-dev`). The API may change, and testing on real devices is incomplete.
+**Status:** `0.1.0-dev`. The API may change, and real-device testing is incomplete.
 
 ## Getting started
 
-Load Monolith from [init.luau](init.luau). It is the standalone client entry point; Studio and Rojo are development fixtures. Compatibility with individual hosts has not been verified.
+### Initialize
 
-The example pins a specific revision. See the [installation guide](https://monolith.yentheterrible.workers.dev/docs/installation/).
+Load [init.luau](init.luau), the standalone entry point. This example is pinned to a specific revision; host compatibility has not been verified.
 
 ```lua
 local Monolith = loadstring(game:HttpGet("https://raw.githubusercontent.com/yentheterrible/monolith/0a10c5d200aeb953fa153e7329ca8e1278746d8e/init.luau"))()
+```
+
+### Create a window
+
+```lua
 local Players = game:GetService("Players")
 local Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
@@ -41,11 +46,7 @@ Section:Toggle({
 })
 ```
 
-The [quick start](https://monolith.yentheterrible.workers.dev/docs/quick-start/) and [component reference](https://monolith.yentheterrible.workers.dev/docs/controls/) cover the rest of the API.
-
-## Component library
-
-See the [component reference](https://monolith.yentheterrible.workers.dev/docs/controls/) for controls, selectors, charts and data views, and the [window reference](https://monolith.yentheterrible.workers.dev/docs/windows/) for lifecycle and geometry.
+See the [installation guide](https://monolith.yentheterrible.workers.dev/docs/installation/), [quick start](https://monolith.yentheterrible.workers.dev/docs/quick-start/), [component reference](https://monolith.yentheterrible.workers.dev/docs/controls/) and [window reference](https://monolith.yentheterrible.workers.dev/docs/windows/) for more examples and API details.
 
 ## Examples
 
@@ -62,12 +63,14 @@ More screenshots are in the [showcase gallery](docs/showcase.md).
 
 ## Development
 
-The implementation is in `src/`. The standalone `init.luau` and `dist/Monolith.luau` are generated from that source. The Rojo project and Studio fixtures are retained for development and client testing.
+The source is in `src/`. Generate and verify both standalone builds (`init.luau` and `dist/Monolith.luau`):
 
 ```sh
 node tools/bundle.mjs
 node tools/bundle.mjs --check
 ```
+
+The Studio and Rojo fixtures are used for development and testing.
 
 See the [Windows](docs/native-development.md) and [Linux](docs/cloud-development.md) setup guides for the native renderer and runtime checks.
 
