@@ -12,10 +12,12 @@ Monolith is still in development (`0.1.0-dev`). The API may change, and testing 
 
 Monolith is available as a [Roblox package](src/) or a [standalone bundle](dist/Monolith.luau). See the [installation guide](https://monolith.yentheterrible.workers.dev/docs/installation/) to choose the appropriate setup for your environment.
 
-With the library loaded as `Monolith`:
+Mount `src/` into `ReplicatedStorage.Monolith` using [the Rojo project](default.project.json), or place the reviewed standalone bundle in a ModuleScript of the same name. From a LocalScript:
 
 ```lua
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Monolith = require(ReplicatedStorage:WaitForChild("Monolith"))
 local Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 local Window = Monolith.CreateWindow(Parent, {
@@ -44,7 +46,7 @@ The [quick start](https://monolith.yentheterrible.workers.dev/docs/quick-start/)
 
 ## Component library
 
-Controls cover standard inputs, selectors, charts, tables, trees and other content views. Windows also provide notifications, dialogs, keybinds, themes and configuration profiles. The [component reference](https://monolith.yentheterrible.workers.dev/docs/controls/) has the available options and examples.
+See the [component reference](https://monolith.yentheterrible.workers.dev/docs/controls/) for controls, selectors, charts and data views, and the [window reference](https://monolith.yentheterrible.workers.dev/docs/windows/) for lifecycle and geometry.
 
 ## Examples
 
